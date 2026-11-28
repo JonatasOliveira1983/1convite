@@ -1889,7 +1889,7 @@ app.get('/api/v1/biblia/audio/:abrev/:capitulo', async (req, res) => {
     if (index !== -1) {
       const bookName = FALLBACK_BOOKS[index];
       const capPad = String(capNumero).padStart(3, '0');
-      const audioUrl = `https://beblia.bible:81/BibleAudio/portuguese/${bookName}/${capPad}.mp3`;
+      const audioUrl = `https://beblia.bible/BibleAudio/portuguese/${bookName}/${capPad}.mp3`;
 
       return res.json({
         url: audioUrl,
@@ -1975,7 +1975,7 @@ app.get('/api/v1/biblia/audio-stream-librivox/:itemId/:fileName', (req, res) => 
 // Proxy de streaming — beblia.bible com fallback automático para LibriVox
 app.get('/api/v1/biblia/audio-stream/:book/:chapter.mp3', (req, res) => {
   const { book, chapter } = req.params;
-  const upstream = `https://beblia.bible:81/BibleAudio/portuguese/${book}/${chapter}.mp3`;
+  const upstream = `https://beblia.bible/BibleAudio/portuguese/${book}/${chapter}.mp3`;
   streamHttpsWithRedirects(upstream, req, res, () => {
     const idx = FALLBACK_BOOKS.indexOf(book.toLowerCase());
     const abrev = idx !== -1 ? FALLBACK_ORDENADOS[idx] : null;
