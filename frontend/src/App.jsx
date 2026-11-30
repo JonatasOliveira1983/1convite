@@ -1246,7 +1246,16 @@ function App() {
   const [bibleAudioPlaying, setBibleAudioPlaying] = useState(false);
   const [bibleAudioDuration, setBibleAudioDuration] = useState(0);
   const [bibleAudioCurrentTime, setBibleAudioCurrentTime] = useState(0);
+  const [bibleAutoAdvance, setBibleAutoAdvance] = useState(() => localStorage.getItem('bible-auto-advance') !== 'false');
+  const [bibleSleepMinutes, setBibleSleepMinutes] = useState(0); // 0 = off, -1 = fim do capítulo, >0 = minutos
+  const [bibleSleepRemainingSec, setBibleSleepRemainingSec] = useState(0);
+  const [bibleChapterLimit, setBibleChapterLimit] = useState(0); // 0 = livre, >0 = meta de capítulos
+  const [bibleChaptersHeardCount, setBibleChaptersHeardCount] = useState(0);
+  const [bibleShowSleepMenu, setBibleShowSleepMenu] = useState(false);
   const bibleAudioRef = useRef(null);
+  const biblePendingAutoPlayRef = useRef(false);
+  const bibleLastInteractionRef = useRef(Date.now());
+  const biblePrevOutputCountRef = useRef(null);
 
   // Destaques, Comentários e Progresso da Bíblia
   const [bibleHighlights, setBibleHighlights] = useState(() => JSON.parse(localStorage.getItem('bible-highlights')) || {});
@@ -2263,7 +2272,11 @@ function App() {
         setBibleLoading(true);
       }
 
-      setBibleAudioPlaying(false);
+      if (!biblePendingAutoPlayRef.current) {
+        setBibleAudioPlaying(false);
+      }
+      setBibleAudioCurrentTime(0);
+      setBibleAudioDuration(0);
       setBibleAudioUrl('');
 
       try {
@@ -2755,12 +2768,58 @@ Em nome de Jesus, Amém.`;
     });
   };
 
-  // ── Áudio da Bíblia ─────────────────────────────────────────
+  // ── Áudio da Bíblia & Reprodução Contínua Inteligente ────────
+  const goToNextBibleChapter = () => {
+    if (bibleSelectedChapter < bibleChaptersCount) {
+      setBibleSelectedChapter(bibleSelectedChapter + 1);
+      return true;
+    }
+    if (Array.isArray(bibleBooks) && bibleBooks.length > 0) {
+      const idx = bibleBooks.findIndex((b) => b.livro_abrev === bibleSelectedBook?.livro_abrev);
+      if (idx !== -1 && idx + 1 < bibleBooks.length) {
+        setBibleSelectedBook(bibleBooks[idx + 1]);
+        setBibleSelectedChapter(1);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const goToPrevBibleChapter = () => {
+    if (bibleSelectedChapter > 1) {
+      setBibleSelectedChapter(bibleSelectedChapter - 1);
+      return true;
+    }
+    if (Array.isArray(bibleBooks) && bibleBooks.length > 0) {
+      const idx = bibleBooks.findIndex((b) => b.livro_abrev === bibleSelectedBook?.livro_abrev);
+      if (idx > 0) {
+        setBibleSelectedBook(bibleBooks[idx - 1]);
+        setBibleSelectedChapter(1);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'biblia') {
+      biblePendingAutoPlayRef.current = false;
+      setBibleAudioPlaying(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    localStorage.setItem('bible-auto-advance', bibleAutoAdvance ? 'true' : 'false');
+  }, [bibleAutoAdvance]);
+
   useEffect(() => {
     if (!bibleAudioRef.current) return;
     if (bibleAudioPlaying) {
       setAudioPlaying(false);
-      bibleAudioRef.current.play().catch(() => setBibleAudioPlaying(false));
+      bibleAudioRef.current.volume = 1;
+      if (bibleAudioUrl) {
+        bibleAudioRef.current.play().catch(() => setBibleAudioPlaying(false));
+      }
       // Se houver som de fundo selecionado, garante que também continue tocando suavemente
       if (activeAmbient !== 'none' && ambientAudioRef.current && ambientAudioRef.current.paused) {
         ambientAudioRef.current.play().catch(() => {});
@@ -2768,7 +2827,96 @@ Em nome de Jesus, Amém.`;
     } else {
       bibleAudioRef.current.pause();
     }
-  }, [bibleAudioPlaying, activeAmbient]);
+  }, [bibleAudioPlaying, activeAmbient, bibleAudioUrl]);
+
+  // Temporizador de Sono (Sleep Timer) com fade-out suave nos últimos 5s
+  useEffect(() => {
+    if (bibleSleepMinutes > 0) {
+      setBibleSleepRemainingSec(bibleSleepMinutes * 60);
+    } else {
+      setBibleSleepRemainingSec(0);
+      if (bibleAudioRef.current) bibleAudioRef.current.volume = 1;
+    }
+  }, [bibleSleepMinutes]);
+
+  useEffect(() => {
+    if (!bibleAudioPlaying || bibleSleepMinutes <= 0) return;
+    const id = setInterval(() => {
+      setBibleSleepRemainingSec((prev) => {
+        if (prev <= 1) {
+          biblePendingAutoPlayRef.current = false;
+          setBibleAudioPlaying(false);
+          setBibleSleepMinutes(0);
+          if (bibleAudioRef.current) bibleAudioRef.current.volume = 1;
+          return 0;
+        }
+        const next = prev - 1;
+        if (next <= 5 && bibleAudioRef.current) {
+          bibleAudioRef.current.volume = Math.max(0.12, next / 5);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [bibleAudioPlaying, bibleSleepMinutes]);
+
+  // Rastreia última interação do usuário (para proteção anti-madrugada)
+  useEffect(() => {
+    const bump = () => { bibleLastInteractionRef.current = Date.now(); };
+    window.addEventListener('pointerdown', bump, { passive: true });
+    return () => window.removeEventListener('pointerdown', bump);
+  }, []);
+
+  // Media Session API (tela de bloqueio, notificação e pausa por sensor de fone)
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || activeTab !== 'biblia') return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `${bibleSelectedBook?.livro_nome || 'Bíblia'} — Capítulo ${bibleSelectedChapter}`,
+        artist: 'Bíblia Sagrada • 1Convite',
+        album: 'Narração Contínua'
+      });
+      navigator.mediaSession.playbackState = bibleAudioPlaying ? 'playing' : 'paused';
+      navigator.mediaSession.setActionHandler('play', () => setBibleAudioPlaying(true));
+      navigator.mediaSession.setActionHandler('pause', () => {
+        biblePendingAutoPlayRef.current = false;
+        setBibleAudioPlaying(false);
+      });
+      navigator.mediaSession.setActionHandler('previoustrack', () => {
+        biblePendingAutoPlayRef.current = bibleAudioPlaying;
+        goToPrevBibleChapter();
+      });
+      navigator.mediaSession.setActionHandler('nexttrack', () => {
+        biblePendingAutoPlayRef.current = bibleAudioPlaying;
+        goToNextBibleChapter();
+      });
+    } catch (e) {}
+  }, [activeTab, bibleSelectedBook, bibleSelectedChapter, bibleAudioPlaying, bibleChaptersCount, bibleBooks]);
+
+  // Pausa automática ao desconectar fone de ouvido / Bluetooth (devicechange)
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    const countOutputs = async () => {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        return devices.filter((d) => d.kind === 'audiooutput').length;
+      } catch {
+        return null;
+      }
+    };
+    countOutputs().then((c) => { biblePrevOutputCountRef.current = c; });
+    const handleDeviceChange = async () => {
+      const nextCount = await countOutputs();
+      const prevCount = biblePrevOutputCountRef.current;
+      biblePrevOutputCountRef.current = nextCount;
+      if (bibleAudioPlaying && prevCount !== null && nextCount !== null && nextCount < prevCount) {
+        biblePendingAutoPlayRef.current = false;
+        setBibleAudioPlaying(false);
+      }
+    };
+    navigator.mediaDevices.addEventListener?.('devicechange', handleDeviceChange);
+    return () => navigator.mediaDevices.removeEventListener?.('devicechange', handleDeviceChange);
+  }, [bibleAudioPlaying]);
 
   const onBibleAudioTimeUpdate = () => { if (bibleAudioRef.current) setBibleAudioCurrentTime(bibleAudioRef.current.currentTime); };
   const onBibleAudioLoadedMetadata = () => { if (bibleAudioRef.current) setBibleAudioDuration(bibleAudioRef.current.duration); };
@@ -6161,11 +6309,11 @@ Em nome de Jesus, Amém.`;
                     className="player-container"
                     style={{
                       marginTop: '16px',
-                      padding: '10px 14px',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: '12px',
-                      background: 'rgba(12, 14, 20, 0.58)',
+                      padding: '12px 14px',
+                      flexDirection: 'column',
+                      alignItems: 'stretch',
+                      gap: '10px',
+                      background: 'rgba(12, 14, 20, 0.62)',
                       backdropFilter: 'blur(16px)',
                       WebkitBackdropFilter: 'blur(16px)',
                       border: '1px solid rgba(255, 255, 255, 0.16)',
@@ -6179,6 +6327,19 @@ Em nome de Jesus, Amém.`;
                       preload="metadata"
                       onTimeUpdate={onBibleAudioTimeUpdate}
                       onLoadedMetadata={onBibleAudioLoadedMetadata}
+                      onCanPlay={() => {
+                        if ((biblePendingAutoPlayRef.current || bibleAudioPlaying) && bibleAudioRef.current?.paused) {
+                          biblePendingAutoPlayRef.current = false;
+                          bibleAudioRef.current.play().catch(() => setBibleAudioPlaying(false));
+                        } else {
+                          biblePendingAutoPlayRef.current = false;
+                        }
+                      }}
+                      onPause={() => {
+                        if (!biblePendingAutoPlayRef.current && bibleAudioRef.current && !bibleAudioRef.current.ended) {
+                          setBibleAudioPlaying(false);
+                        }
+                      }}
                       onError={() => {
                         console.warn('[Audio] Falha ao carregar narração, aplicando música instrumental suave...');
                         if (bibleAudioUrl !== '/piano.mp3') {
@@ -6190,29 +6351,199 @@ Em nome de Jesus, Amém.`;
                       }}
                       onEnded={() => {
                         markChapterAsRead(bibleSelectedBook.livro_abrev, bibleSelectedChapter);
-                        setBibleAudioPlaying(false);
+                        const nextHeard = bibleChaptersHeardCount + 1;
+                        setBibleChaptersHeardCount(nextHeard);
+
+                        // Pausa programada: Fim deste capítulo
+                        if (bibleSleepMinutes === -1) {
+                          biblePendingAutoPlayRef.current = false;
+                          setBibleAudioPlaying(false);
+                          setBibleSleepMinutes(0);
+                          return;
+                        }
+                        // Pausa programada: Meta de capítulos
+                        if (bibleChapterLimit > 0 && nextHeard >= bibleChapterLimit) {
+                          biblePendingAutoPlayRef.current = false;
+                          setBibleAudioPlaying(false);
+                          setBibleChaptersHeardCount(0);
+                          return;
+                        }
+                        // Proteção Anti-Madrugada: 10+ capítulos seguidos e >1h sem tocar na tela
+                        const inactiveMs = Date.now() - bibleLastInteractionRef.current;
+                        if (nextHeard >= 10 && inactiveMs > 60 * 60 * 1000) {
+                          biblePendingAutoPlayRef.current = false;
+                          setBibleAudioPlaying(false);
+                          return;
+                        }
+                        // Continuidade automática para o próximo capítulo / livro
+                        if (bibleAutoAdvance) {
+                          biblePendingAutoPlayRef.current = true;
+                          const moved = goToNextBibleChapter();
+                          if (!moved) {
+                            biblePendingAutoPlayRef.current = false;
+                            setBibleAudioPlaying(false);
+                          }
+                        } else {
+                          biblePendingAutoPlayRef.current = false;
+                          setBibleAudioPlaying(false);
+                        }
                       }}
                     />
-                    <button
-                      className="play-btn"
-                      style={{ width: '46px', height: '46px', flexShrink: 0, background: '#10B981', color: '#052E16' }}
-                      onClick={() => setBibleAudioPlaying(!bibleAudioPlaying)}
-                      aria-label={bibleAudioPlaying ? 'Pausar áudio' : 'Ouvir capítulo'}
-                    >
-                      {bibleAudioPlaying
-                        ? <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5zm5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5z" /></svg>
-                        : <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16" style={{ marginLeft: '2px' }}><path d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z" /></svg>
-                      }
-                    </button>
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                      <div className="progress-bar-container" onClick={handleBibleAudioProgressBarClick} style={{ height: '5px', background: 'rgba(255,255,255,0.22)' }}>
-                        <div className="progress-bar-fill" style={{ width: `${(bibleAudioCurrentTime / (bibleAudioDuration || 1)) * 100}%`, background: '#34D399' }} />
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>
-                        <span>{formatTime(bibleAudioCurrentTime)}</span>
-                        <span>{formatTime(bibleAudioDuration)}</span>
+
+                    <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '12px' }}>
+                      <button
+                        className="play-btn"
+                        style={{ width: '46px', height: '46px', flexShrink: 0, background: '#10B981', color: '#052E16' }}
+                        onClick={() => {
+                          biblePendingAutoPlayRef.current = false;
+                          if (!bibleAudioPlaying) bibleLastInteractionRef.current = Date.now();
+                          setBibleAudioPlaying(!bibleAudioPlaying);
+                        }}
+                        aria-label={bibleAudioPlaying ? 'Pausar áudio' : 'Ouvir capítulo'}
+                      >
+                        {bibleAudioPlaying
+                          ? <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5zm5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5z" /></svg>
+                          : <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16" style={{ marginLeft: '2px' }}><path d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z" /></svg>
+                        }
+                      </button>
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <div className="progress-bar-container" onClick={handleBibleAudioProgressBarClick} style={{ height: '5px', background: 'rgba(255,255,255,0.22)' }}>
+                          <div className="progress-bar-fill" style={{ width: `${(bibleAudioCurrentTime / (bibleAudioDuration || 1)) * 100}%`, background: '#34D399' }} />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>
+                          <span>{formatTime(bibleAudioCurrentTime)}</span>
+                          <span>{formatTime(bibleAudioDuration)}</span>
+                        </div>
                       </div>
                     </div>
+
+                    {/* Controles Inteligentes: Reprodução Contínua & Pausas Automáticas */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                      <button
+                        type="button"
+                        onClick={() => setBibleAutoAdvance((prev) => !prev)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '999px',
+                          border: bibleAutoAdvance ? '1px solid rgba(16,185,129,0.65)' : '1px solid rgba(255,255,255,0.2)',
+                          background: bibleAutoAdvance ? 'rgba(16,185,129,0.2)' : 'rgba(255,255,255,0.06)',
+                          color: bibleAutoAdvance ? '#6EE7B7' : 'rgba(255,255,255,0.75)',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                        <span>{bibleAutoAdvance ? 'Contínuo: Ligado' : 'Contínuo: Desligado'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setBibleShowSleepMenu((prev) => !prev)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '999px',
+                          border: (bibleSleepMinutes !== 0 || bibleChapterLimit > 0) ? '1px solid rgba(245,158,11,0.7)' : '1px solid rgba(255,255,255,0.2)',
+                          background: (bibleSleepMinutes !== 0 || bibleChapterLimit > 0) ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.06)',
+                          color: (bibleSleepMinutes !== 0 || bibleChapterLimit > 0) ? '#FDE68A' : 'rgba(255,255,255,0.82)',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        <span>
+                          {bibleSleepMinutes > 0 && bibleSleepRemainingSec > 0
+                            ? `Sono ${formatTime(bibleSleepRemainingSec)}`
+                            : bibleSleepMinutes === -1
+                            ? 'Fim do cap.'
+                            : bibleChapterLimit > 0
+                            ? `Meta: ${bibleChaptersHeardCount}/${bibleChapterLimit} cap.`
+                            : 'Pausa Auto'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {bibleShowSleepMenu && (
+                      <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(255,255,255,0.14)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div>
+                          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
+                            Temporizador de Sono (com fade-out)
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            {[
+                              { val: 0, label: 'Off' },
+                              { val: -1, label: 'Fim do cap.' },
+                              { val: 15, label: '15 min' },
+                              { val: 30, label: '30 min' },
+                              { val: 45, label: '45 min' },
+                              { val: 60, label: '60 min' },
+                            ].map((opt) => (
+                              <button
+                                key={opt.val}
+                                type="button"
+                                onClick={() => setBibleSleepMinutes(opt.val)}
+                                style={{
+                                  padding: '5px 9px',
+                                  borderRadius: '8px',
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  border: bibleSleepMinutes === opt.val ? '1px solid #F59E0B' : '1px solid rgba(255,255,255,0.16)',
+                                  background: bibleSleepMinutes === opt.val ? '#F59E0B' : 'rgba(255,255,255,0.08)',
+                                  color: bibleSleepMinutes === opt.val ? '#111827' : '#fff'
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
+                            Parar após quantos capítulos
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            {[
+                              { val: 0, label: 'Livre' },
+                              { val: 1, label: '1 cap.' },
+                              { val: 3, label: '3 cap.' },
+                              { val: 5, label: '5 cap.' },
+                              { val: 10, label: '10 cap.' },
+                            ].map((opt) => (
+                              <button
+                                key={opt.val}
+                                type="button"
+                                onClick={() => { setBibleChapterLimit(opt.val); setBibleChaptersHeardCount(0); }}
+                                style={{
+                                  padding: '5px 9px',
+                                  borderRadius: '8px',
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  border: bibleChapterLimit === opt.val ? '1px solid #10B981' : '1px solid rgba(255,255,255,0.16)',
+                                  background: bibleChapterLimit === opt.val ? '#10B981' : 'rgba(255,255,255,0.08)',
+                                  color: bibleChapterLimit === opt.val ? '#052E16' : '#fff'
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4 }}>
+                          Proteções ativas: pausa automática se o fone desconectar, em chamadas/áudios externos, ao trocar de módulo ou após 10 capítulos sem atividade.
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
