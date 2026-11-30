@@ -16,7 +16,7 @@ function getPortalApiBase() {
 }
 
 function formatDurationText(days) {
-  const d = Number(days) || 180;
+  const d = Number(days) || 365;
   if (d >= 360 && d <= 370) return '1 ano gratuito';
   if (d === 180) return '6 meses gratuitos';
   if (d % 365 === 0) {
@@ -40,7 +40,7 @@ export default function ConvitePortalLuz({
   onDismiss 
 }) {
   const [copied, setCopied] = useState(false);
-  const [daysValid, setDaysValid] = useState(180);
+  const [daysValid, setDaysValid] = useState(365);
   const [resolvedSender, setResolvedSender] = useState(senderName);
 
   useEffect(() => {

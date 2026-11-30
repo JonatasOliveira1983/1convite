@@ -138,7 +138,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
     if (res.isAdmin) {
       setSuccessMsg('Conta de Administrador reconhecida! Entrando...');
     } else if (res.isVip) {
-      setSuccessMsg(`Voucher aceito! 6 Meses de Acesso Total liberados.`);
+      setSuccessMsg(`Voucher aceito! 1 Ano Completo de Acesso Total liberado.`);
     } else {
       setSuccessMsg(`Cadastro realizado com sucesso, ${res.user.name}!`);
     }
@@ -293,7 +293,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
               className="c6-btn-secondary"
               onClick={() => { setViewMode('register'); setErrorMsg(''); }}
             >
-              <span>Tenho um Convite VIP (6 Meses Grátis)</span>
+              <span>Tenho um Convite VIP (1 Ano Grátis)</span>
             </button>
 
             {/* Linha 5: Comprar Pacote */}
@@ -446,12 +446,12 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
                 <div className="c6-drawer-field">
                   <label className="c6-drawer-label">
                     <span>Código de Convite VIP *</span>
-                    <span style={{ color: '#FACC15', fontWeight: '800' }}>6 Meses Grátis</span>
+                    <span style={{ color: '#FACC15', fontWeight: '800' }}>1 Ano Grátis</span>
                   </label>
                   <input
                     type="text"
                     className="c6-drawer-input"
-                    placeholder="Ex: REINO6M"
+                    placeholder="Ex: REINO1A"
                     style={{ textTransform: 'uppercase', letterSpacing: '1px', fontWeight: '700', color: '#FEF08A' }}
                     value={vipCode}
                     onChange={(e) => setVipCode(e.target.value)}

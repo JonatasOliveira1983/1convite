@@ -11,13 +11,13 @@ const LAUNCH_VOUCHERS_META = [
   {
     code: 'VIP2026',
     defaultNotes: 'Voucher Promocional de Lançamento 2026',
-    defaultDays: 180,
+    defaultDays: 365,
     defaultMaxUses: 50
   },
   {
     code: 'FAMILIA1C',
     defaultNotes: 'Acesso Especial para Família',
-    defaultDays: 180,
+    defaultDays: 365,
     defaultMaxUses: 10
   }
 ];

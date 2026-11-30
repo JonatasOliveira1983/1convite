@@ -123,8 +123,8 @@ export default function LegalModalPage({ initialTab = 'privacidade', onClose }) 
             <p><strong>Última atualização:</strong> Novembro de 2026 • <strong>Domínio oficial:</strong> 1convite.com.br</p>
             <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>1. Aceitação dos Termos</h3>
             <p>Ao acessar ou utilizar o aplicativo e portal <strong>1Convite</strong>, você concorda integralmente com estes Termos de Uso e com nossa Política de Privacidade.</p>
-            <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>2. Planos Anuais e Vales-Presente (Convites VIP)</h3>
-            <p>Os planos pagos (Básico R$ 67/ano, Mais Popular R$ 97/ano e Avançado R$ 147/ano) têm vigência anual e concedem códigos de convite (1, 5 ou 10 convites conforme o plano) para que o titular presenteie terceiros com 180 dias (6 meses) de acesso gratuito ao aplicativo. Os códigos são de uso pessoal para compartilhamento legítimo, sendo vedada a revenda não autorizada.</p>
+            <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>2. Planos e Vales-Presente (Convites VIP)</h3>
+            <p>Os planos pagos (Assinatura Mensal R$ 27,90/mês e Plano Anual VIP R$ 197,00/ano) concedem códigos de convite (1 convite no Mensal ou 3 convites no Anual) para que o titular presenteie terceiros com 1 ano completo (365 dias) de acesso gratuito ao aplicativo. Os códigos são de uso pessoal para compartilhamento legítimo, sendo vedada a revenda não autorizada.</p>
             <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>3. Saúde e Bem-Estar (Treino Templo)</h3>
             <p>As orientações de exercícios físicos do módulo <strong>Treino Templo</strong> têm caráter educativo e de bem-estar. Consulte um profissional de saúde antes de iniciar atividades físicas intensas.</p>
             <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>4. Propriedade Intelectual</h3>

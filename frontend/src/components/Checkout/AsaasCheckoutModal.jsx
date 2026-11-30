@@ -26,26 +26,40 @@ function formatPhone(val = '') {
 }
 
 const PLANOS_MAP = {
+  mensal: {
+    id: 'mensal',
+    titulo: 'Assinatura Mensal — 1Convite',
+    valorReais: 27.9,
+    valor: 'R$ 27,90/mês',
+    convites: 1,
+  },
+  anual: {
+    id: 'anual',
+    titulo: 'Plano Anual VIP — Reino',
+    valorReais: 197,
+    valor: 'R$ 197/ano',
+    convites: 3,
+  },
   basico: {
-    id: 'basico',
-    titulo: 'Plano Básico — Semente',
-    valorReais: 67,
-    valor: 'R$ 67/ano',
+    id: 'mensal',
+    titulo: 'Assinatura Mensal — 1Convite',
+    valorReais: 27.9,
+    valor: 'R$ 27,90/mês',
     convites: 1,
   },
   popular: {
-    id: 'popular',
-    titulo: 'Plano Mais Popular — Edificação',
-    valorReais: 97,
-    valor: 'R$ 97/ano',
-    convites: 3,
+    id: 'mensal',
+    titulo: 'Assinatura Mensal — 1Convite',
+    valorReais: 27.9,
+    valor: 'R$ 27,90/mês',
+    convites: 1,
   },
   avancado: {
-    id: 'avancado',
-    titulo: 'Plano Avançado — Reino',
-    valorReais: 147,
-    valor: 'R$ 147/ano',
-    convites: 5,
+    id: 'anual',
+    titulo: 'Plano Anual VIP — Reino',
+    valorReais: 197,
+    valor: 'R$ 197/ano',
+    convites: 3,
   },
 };
 
@@ -76,27 +90,27 @@ const OFFERS_MAP = {
   },
   convite_extra: {
     id: 'convite_extra',
-    titulo: 'Convite VIP 1Convite (180 Dias)',
+    titulo: 'Convite VIP 1Convite (1 Ano)',
     valorReais: 24.99,
-    desc: 'Libere 6 meses de acesso VIP gratuito para abençoar outra pessoa.',
+    desc: 'Libere 1 ano completo (365 dias) de acesso VIP gratuito para abençoar outra pessoa.',
   },
   convite_pacote_10: {
     id: 'convite_pacote_10',
     titulo: 'Pacote Sementeira — 10 Convites VIP',
     valorReais: 237.4,
-    desc: '10 Vales-Presente de 180 dias VIP cada com 5% de desconto.',
+    desc: '10 Vales-Presente de 1 ano (365 dias) VIP cada com 5% de desconto.',
   },
   convite_pacote_15: {
     id: 'convite_pacote_15',
     titulo: 'Pacote Colheita — 15 Convites VIP',
     valorReais: 337.35,
-    desc: '15 Vales-Presente de 180 dias VIP cada com 10% de desconto.',
+    desc: '15 Vales-Presente de 1 ano (365 dias) VIP cada com 10% de desconto.',
   },
   convite_pacote_20: {
     id: 'convite_pacote_20',
     titulo: 'Pacote Embaixadores do Reino — 20 Convites VIP',
     valorReais: 424.83,
-    desc: '20 Vales-Presente de 180 dias VIP cada com 15% de desconto.',
+    desc: '20 Vales-Presente de 1 ano (365 dias) VIP cada com 15% de desconto.',
   },
 };
 

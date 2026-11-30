@@ -723,15 +723,16 @@ export default function LandingPage({ onEnterApp }) {
             <span className="sp-kicker">PLANOS & CONVITES DO REINO</span>
             <h2 className="sp-title">Escolha seu Plano e Abençoe Outras Vidas</h2>
             <p className="sp-desc">
-              Todos os planos liberam o ecossistema completo por 1 ano — incluindo o aplicativo <strong>TemploFit</strong> — e geram Vales-Presente VIP de 180 dias para quem você ama.
+              Libere o ecossistema completo — incluindo Bíblia Narrada, I.D.E. Boas Notícias, Café com Deus, Mentores IA e o aplicativo <strong>TemploFit</strong> — e gere Vales-Presente VIP de <strong>1 ano completo (365 dias)</strong> para quem você ama.
             </p>
           </div>
 
-          <div className="sp-plans-grid">
-            {/* Plano Básico */}
-            <div className="sp-plan-card">
+          <div className="sp-plans-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 400px))', justifyContent: 'center' }}>
+            {/* Plano Assinatura Mensal */}
+            <div className="sp-plan-card sp-plan-card-featured">
+              <div className="sp-plan-popular-pill">ASSINATURA MENSAL • CANCELE QUANDO QUISER</div>
               <div className="sp-plan-top-row">
-                <span className="sp-plan-tier">Plano Básico • Anual</span>
+                <span className="sp-plan-tier">Acesso Total • Mensal</span>
                 <span className="sp-plan-templofit-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <span>+</span>
                   <img
@@ -741,52 +742,51 @@ export default function LandingPage({ onEnterApp }) {
                   />
                 </span>
               </div>
-              <h3 className="sp-plan-title">Semente</h3>
-              <p className="sp-plan-subtitle">Para sua transformação espiritual e física diária + 1 pessoa especial.</p>
+              <h3 className="sp-plan-title">Assinatura 1Convite</h3>
+              <p className="sp-plan-subtitle">Para sua transformação espiritual e física diária + 1 pessoa especial por 1 ano.</p>
               <div className="sp-plan-price-row">
                 <span className="sp-plan-currency">R$</span>
-                <span className="sp-plan-amount">67</span>
-                <span className="sp-plan-period">/ano</span>
+                <span className="sp-plan-amount">27,90</span>
+                <span className="sp-plan-period">/mês</span>
               </div>
               <div className="sp-plan-invites-pill">
                 <IconCheck />
-                <span>Inclui 1 Vale-Presente (180 dias grátis)</span>
+                <span>Inclui 1 Vale-Presente (1 ano / 365 dias grátis)</span>
               </div>
               <div className="sp-voucher-fan-stage sp-fan-1" aria-label="1 convite incluído">
                 <div className="sp-fan-card" style={{ '--fan-rot': '-2deg', '--fan-x': '0px', '--fan-z': 2 }}>
                   <div className="sp-mini-gv-top">
                     <img src={appLogoWhite} alt="1Convite" className="sp-mini-gv-brand" />
-                    <span className="sp-mini-gv-seal">180d</span>
+                    <span className="sp-mini-gv-seal">365d</span>
                   </div>
                   <div className="sp-fan-card-center">
                     <span className="sp-mini-gv-kicker">VALE-PRESENTE VIP</span>
-                    <span className="sp-mini-gv-title">Você é Especial</span>
+                    <span className="sp-mini-gv-title">1 Ano Grátis</span>
                   </div>
                   <span className="sp-mini-gv-bar" />
                 </div>
               </div>
               <ul className="sp-plan-features">
-                <li><IconCheck /><span><strong>App TemploFit completo:</strong> treinos por nível, mini-vídeos em loop e mapa muscular</span></li>
-                <li><IconCheck /><span>Bíblia Sagrada ACF Narrada + Café com Deus 365</span></li>
-                <li><IconCheck /><span>7 Mentores Bíblicos (IA), Trilha do Reino, Jogos &amp; Kids + Studio de Cards</span></li>
-                <li><IconCheck /><span>1 Vale-Presente VIP para abençoar alguém com 6 meses grátis</span></li>
+                <li><IconCheck /><span><strong>App TemploFit completo:</strong> jornada 6 meses em casa, mini-vídeos e mapa muscular</span></li>
+                <li><IconCheck /><span>Bíblia Sagrada Narrada Contínua + I.D.E. (28 aulas + 27 Podcasts) + Café com Deus 365</span></li>
+                <li><IconCheck /><span>7 Mentores Bíblicos (IA), Jogos &amp; Kids + Studio de Cards</span></li>
+                <li><IconCheck /><span>1 Vale-Presente VIP para abençoar alguém com 1 ano completo grátis</span></li>
               </ul>
               <button
                 type="button"
-                className="sp-btn-cta-dark"
+                className="sp-btn-cta-green"
                 style={{ width: '100%', justifyContent: 'center', cursor: 'pointer' }}
-                onClick={() => setCheckoutPlan('basico')}
+                onClick={() => setCheckoutPlan('mensal')}
               >
-                <span>Garantir Plano Semente</span>
+                <span>Assinar por R$ 27,90/mês</span>
                 <IconArrowRight />
               </button>
             </div>
 
-            {/* Plano Mais Popular */}
-            <div className="sp-plan-card sp-plan-card-featured">
-              <div className="sp-plan-popular-pill">MAIS POPULAR • MELHOR CUSTO</div>
+            {/* Plano Anual VIP */}
+            <div className="sp-plan-card">
               <div className="sp-plan-top-row">
-                <span className="sp-plan-tier">Mais Popular • Anual</span>
+                <span className="sp-plan-tier">Plano Anual VIP • Melhor Economia</span>
                 <span className="sp-plan-templofit-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <span>+</span>
                   <img
@@ -796,16 +796,16 @@ export default function LandingPage({ onEnterApp }) {
                   />
                 </span>
               </div>
-              <h3 className="sp-plan-title">Edificação</h3>
-              <p className="sp-plan-subtitle">Ideal para equipar toda a sua casa, família e amigos próximos.</p>
+              <h3 className="sp-plan-title">Anual VIP Reino</h3>
+              <p className="sp-plan-subtitle">Equivale a R$ 16,41/mês • Ideal para equipar toda a sua casa e abençoar 3 pessoas.</p>
               <div className="sp-plan-price-row">
                 <span className="sp-plan-currency">R$</span>
-                <span className="sp-plan-amount">97</span>
+                <span className="sp-plan-amount">197</span>
                 <span className="sp-plan-period">/ano</span>
               </div>
               <div className="sp-plan-invites-pill">
                 <IconCheck />
-                <span>Inclui 3 Vales-Presente (180 dias grátis)</span>
+                <span>Inclui 3 Vales-Presente (1 ano / 365 dias cada)</span>
               </div>
               <div className="sp-voucher-fan-stage sp-fan-3" aria-label="3 convites incluídos">
                 {[-13, 0, 13].map((rot, idx) => (
@@ -820,93 +820,29 @@ export default function LandingPage({ onEnterApp }) {
                   >
                     <div className="sp-mini-gv-top">
                       <img src={appLogoWhite} alt="1Convite" className="sp-mini-gv-brand" />
-                      <span className="sp-mini-gv-seal">180d</span>
+                      <span className="sp-mini-gv-seal">365d</span>
                     </div>
                     <div className="sp-fan-card-center">
                       <span className="sp-mini-gv-kicker">VALE VIP #{idx + 1}</span>
-                      <span className="sp-mini-gv-title">Especial</span>
+                      <span className="sp-mini-gv-title">1 Ano Grátis</span>
                     </div>
                     <span className="sp-mini-gv-bar" />
                   </div>
                 ))}
               </div>
               <ul className="sp-plan-features">
-                <li><IconCheck /><span><strong>Tudo do Semente + App TemploFit</strong> de alta performance liberado</span></li>
-                <li><IconCheck /><span>Studio de Cards, Modo Sábado &amp; Respiração Guiada completos</span></li>
-                <li><IconCheck /><span>3 Vales-Presente VIP para abençoar família e amigos (6 meses cada)</span></li>
+                <li><IconCheck /><span><strong>Economia de mais de 40%</strong> em relação ao plano mensal avulso</span></li>
+                <li><IconCheck /><span>Todo o ecossistema 1Convite + TemploFit liberado por 12 meses</span></li>
+                <li><IconCheck /><span>3 Vales-Presente VIP para abençoar família e amigos (1 ano inteiro cada)</span></li>
                 <li><IconCheck /><span>Acesso prioritário a todas as atualizações do ecossistema</span></li>
-              </ul>
-              <button
-                type="button"
-                className="sp-btn-cta-green"
-                style={{ width: '100%', justifyContent: 'center', cursor: 'pointer' }}
-                onClick={() => setCheckoutPlan('popular')}
-              >
-                <span>Garantir Plano Edificação</span>
-                <IconArrowRight />
-              </button>
-            </div>
-
-            {/* Plano Avançado */}
-            <div className="sp-plan-card">
-              <div className="sp-plan-top-row">
-                <span className="sp-plan-tier">Plano Avançado • Anual</span>
-                <span className="sp-plan-templofit-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <span>+</span>
-                  <img
-                    src="/templofit/templofit-logo-darkbg.png"
-                    alt="TemploFit"
-                    style={{ height: '14px', width: 'auto', maxWidth: '92px', objectFit: 'contain', display: 'block' }}
-                  />
-                </span>
-              </div>
-              <h3 className="sp-plan-title">Reino</h3>
-              <p className="sp-plan-subtitle">Para líderes, células, ministérios e famílias grandes multiplicarem a fé.</p>
-              <div className="sp-plan-price-row">
-                <span className="sp-plan-currency">R$</span>
-                <span className="sp-plan-amount">147</span>
-                <span className="sp-plan-period">/ano</span>
-              </div>
-              <div className="sp-plan-invites-pill">
-                <IconCheck />
-                <span>Inclui 5 Vales-Presente (180 dias grátis)</span>
-              </div>
-              <div className="sp-voucher-fan-stage sp-fan-5" aria-label="5 convites incluídos">
-                {[-20, -10, 0, 10, 20].map((rot, idx) => (
-                  <div
-                    key={idx}
-                    className="sp-fan-card"
-                    style={{
-                      '--fan-rot': `${rot}deg`,
-                      '--fan-x': `${(idx - 2) * 24}px`,
-                      '--fan-z': idx === 2 ? 6 : 4 - Math.abs(idx - 2),
-                    }}
-                  >
-                    <div className="sp-mini-gv-top">
-                      <img src={appLogoWhite} alt="1Convite" className="sp-mini-gv-brand" />
-                      <span className="sp-mini-gv-seal">180d</span>
-                    </div>
-                    <div className="sp-fan-card-center">
-                      <span className="sp-mini-gv-kicker">CONVITE #{idx + 1}</span>
-                      <span className="sp-mini-gv-title">VIP Reino</span>
-                    </div>
-                    <span className="sp-mini-gv-bar" />
-                  </div>
-                ))}
-              </div>
-              <ul className="sp-plan-features">
-                <li><IconCheck /><span><strong>Ecossistema completo + App TemploFit</strong> de alta performance por 1 ano</span></li>
-                <li><IconCheck /><span>Bíblia Narrada, Café com Deus 365, Mentores IA, Trilha e Jogos &amp; Kids</span></li>
-                <li><IconCheck /><span>5 Vales-Presente VIP para distribuir na sua célula, igreja ou família</span></li>
-                <li><IconCheck /><span>Cada convidado ganha 6 meses gratuitos com boas-vindas personalizadas</span></li>
               </ul>
               <button
                 type="button"
                 className="sp-btn-cta-dark"
                 style={{ width: '100%', justifyContent: 'center', cursor: 'pointer' }}
-                onClick={() => setCheckoutPlan('avancado')}
+                onClick={() => setCheckoutPlan('anual')}
               >
-                <span>Garantir Plano Reino</span>
+                <span>Garantir Plano Anual (R$ 197)</span>
                 <IconArrowRight />
               </button>
             </div>
@@ -1293,8 +1229,8 @@ export default function LandingPage({ onEnterApp }) {
           <div className="sp-faq-list">
             {[
               {
-                q: 'Como funcionam os convites gratuitos de 180 dias?',
-                a: 'Ao assinar qualquer plano, você recebe códigos exclusivos: 1 convite no Plano Básico (Semente), 3 convites no Plano Popular (Edificação) ou 5 convites no Plano Avançado (Reino). Basta enviar o código para um amigo ou familiar usar no cadastro e ele ganha 6 meses gratuitos no app.'
+                q: 'Como funcionam os convites gratuitos de 1 ano (365 dias)?',
+                a: 'Ao assinar o Plano Mensal (R$ 27,90/mês), você recebe 1 convite VIP exclusivo. No Plano Anual VIP (R$ 197/ano), você recebe 3 convites VIP. Basta enviar o código para um amigo ou familiar usar no cadastro e ele ganha 1 ano completo (365 dias) gratuitos no app.'
               },
               {
                 q: 'Como recebo meu acesso após pagar?',

@@ -385,7 +385,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
                 Você recebeu um presente{userInfo.giftedByName ? ` de ${userInfo.giftedByName}` : ''}. Agora, abençoe outra vida!
               </h1>
               <p className="cv-subtitle">
-                Alguém especial presenteou você com <strong>180 dias gratuitos no 1Convite</strong> porque desejou o melhor para a sua caminhada com Deus. Hoje você também pode ser canal de transformação: dê <strong>6 meses VIP completos</strong> para alguém que ama por apenas <strong>R$ 24,99</strong>.
+                Alguém especial presenteou você com <strong>1 ano (365 dias) gratuito no 1Convite</strong> porque desejou o melhor para a sua caminhada com Deus. Hoje você também pode ser canal de transformação: dê <strong>1 ano VIP completo</strong> para alguém que ama por apenas <strong>R$ 24,99</strong>.
               </p>
             </>
           ) : (
@@ -395,7 +395,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
                 Não guarde a Palavra só para você. Entregue um Convite VIP hoje!
               </h1>
               <p className="cv-subtitle">
-                Cada <strong>Vale-Presente 1Convite</strong> libera <strong>180 dias de acesso VIP completo</strong> (Bíblia Narrada, Café com Deus 365, TemploFit e Mentores Bíblicos) sem o seu convidado pagar nada. Personalize a dedicatória abaixo, baixe o Cartão-Joia em PDF ou envie no WhatsApp.
+                Cada <strong>Vale-Presente 1Convite</strong> libera <strong>1 ano completo (365 dias) de acesso VIP</strong> (Bíblia Narrada, Café com Deus 365, TemploFit e Mentores Bíblicos) sem o seu convidado pagar nada. Personalize a dedicatória abaixo, baixe o Cartão-Joia em PDF ou envie no WhatsApp.
               </p>
             </>
           )}
@@ -415,7 +415,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
             <div className="cv-adm-box">
               <div className="cv-adm-head">
                 <span className="cv-adm-badge">👑 Modo ADM • Emissão Gratuita</span>
-                <p>Gere quantos convites VIP (180 dias) quiser sem pagar, já prontos para PDF e WhatsApp:</p>
+                <p>Gere quantos convites VIP (1 ano / 365 dias) quiser sem pagar, já prontos para PDF e WhatsApp:</p>
               </div>
               <div className="cv-adm-actions">
                 {[1, 5, 10, 20].map((q) => (
@@ -598,7 +598,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
             <span className="cv-kicker-green">Expandir Meus Convites</span>
             <h2>Escolha um Pacote Especial ou compre a quantidade desejada</h2>
             <p>
-              Cada convite dá <strong>6 meses VIP gratuitos</strong> para o seu convidado e fica liberado na hora para baixar em PDF ou enviar pelo WhatsApp.
+              Cada convite dá <strong>1 ano VIP gratuito (365 dias)</strong> para o seu convidado e fica liberado na hora para baixar em PDF ou enviar pelo WhatsApp.
             </p>
           </div>
         </div>

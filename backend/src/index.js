@@ -212,7 +212,7 @@ async function ensureTables() {
           code TEXT PRIMARY KEY,
           max_uses INTEGER DEFAULT 1,
           used_count INTEGER DEFAULT 0,
-          days_valid INTEGER DEFAULT 180,
+          days_valid INTEGER DEFAULT 365,
           active INTEGER DEFAULT 1,
           notes TEXT,
           created_at TEXT
@@ -397,9 +397,9 @@ async function ensureTables() {
       if (totalVouchers === 0) {
         const nowIso = new Date().toISOString();
         const defaults = [
-          ['REINO6M', 100, 0, 180, 1, 'Código de Boas-Vindas do Reino (6 Meses)', nowIso],
-          ['VIP2026', 50, 0, 180, 1, 'Voucher Promocional de Lançamento 2026', nowIso],
-          ['FAMILIA1C', 10, 0, 180, 1, 'Acesso Especial para Família', nowIso],
+          ['REINO1A', 100, 0, 365, 1, 'Código de Boas-Vindas do Reino (1 Ano)', nowIso],
+          ['VIP2026', 50, 0, 365, 1, 'Voucher Promocional de Lançamento 2026 (1 Ano)', nowIso],
+          ['FAMILIA1C', 10, 0, 365, 1, 'Acesso Especial para Família (1 Ano)', nowIso],
         ];
         for (const v of defaults) {
           await client.query(
@@ -2197,7 +2197,7 @@ async function fulfillPaidOrderInternal(paymentId, paidStatus = 'CONFIRMED') {
     const vouchersToCreate = plan
       ? plan.convites
       : (addonOffer?.convites ? addonOffer.convites * orderQty : 0);
-    const voucherDays = plan ? plan.conviteDias : (addonOffer?.conviteDias || 180);
+    const voucherDays = plan ? plan.conviteDias : (addonOffer?.conviteDias || 365);
     const voucherPrefix = plan ? plan.id : 'reino';
     const voucherNotes = plan
       ? `Convite do ${plan.nome} (${cleanEmail})`
@@ -2419,7 +2419,7 @@ app.post('/api/v1/pagamentos/checkout', async (req, res) => {
       : (hasBump ? bumpOffer.entitlements : []);
     const funnelStage = offer ? offer.stage : (hasBump ? 'principal+bump' : 'principal');
     const description = offer
-      ? (isConviteUnit && qty > 1 ? `1Convite - ${qty}x Convites VIP (180 Dias)` : `1Convite - ${offer.nome}`)
+      ? (isConviteUnit && qty > 1 ? `1Convite - ${qty}x Convites VIP (1 Ano)` : `1Convite - ${offer.nome}`)
       : `1Convite - ${plan.nome}${hasBump ? ' + 5 E-books Premium' : ''} (${plan.convites} convite${plan.convites > 1 ? 's' : ''})`;
 
     const orderId = `ord_1c_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -2466,7 +2466,7 @@ app.post('/api/v1/pagamentos/checkout', async (req, res) => {
 
     if (isResendConfigured() && (plan || offer)) {
       const pendingTitle = offer
-        ? (isConviteUnit && qty > 1 ? `${qty}x Convites VIP (180 Dias)` : offer.nome)
+        ? (isConviteUnit && qty > 1 ? `${qty}x Convites VIP (1 Ano)` : offer.nome)
         : (hasBump ? `${plan.nome} + 5 E-books` : plan.nome);
       sendPixPendingEmail({
         to: cleanEmail,
@@ -2709,7 +2709,7 @@ app.post('/api/v1/auth/register', async (req, res) => {
         [cleanName || 'Convidado', cleanContactLower, new Date().toISOString(), cleanVip]
       );
       isVip = true;
-      daysValid = Number(voucher.days_valid) || 180;
+      daysValid = Number(voucher.days_valid) || 365;
       plan = `Membro VIP (${cleanVip})`;
     }
 
@@ -2927,7 +2927,7 @@ app.get('/api/v1/admin/dashboard', requireAdminHeader, async (req, res) => {
       code: v.code,
       maxUses: Number(v.max_uses),
       usedCount: Number(v.used_count || 0),
-      daysValid: Number(v.days_valid || 180),
+      daysValid: Number(v.days_valid || 365),
       active: Boolean(Number(v.active)),
       notes: v.notes || '',
       createdAt: v.created_at
@@ -3129,7 +3129,7 @@ app.post('/api/v1/admin/usuarios/presentear-convites', requireAdminHeader, async
       const code = generateInviteCode('reino');
       await dbRun(
         `INSERT INTO tb_vouchers (code, max_uses, used_count, days_valid, active, notes, gifted_by_name, owner_email, created_at)
-         VALUES ($1, 1, 0, 180, 1, $2, $3, $4, $5)`,
+         VALUES ($1, 1, 0, 365, 1, $2, $3, $4, $5)`,
         [code, `Cortesia ADM (${clean})`, userRow?.name || 'Membro 1Convite', clean, nowIso]
       );
       created.push(code);
@@ -3172,7 +3172,7 @@ app.post('/api/v1/admin/reset-testes', requireAdminHeader, async (req, res) => {
 // ── CONTROLE GERAL DO ADMIN: USUÁRIOS, VENDAS ASAAS, CAMPANHAS & SAÚDE ──
 app.post('/api/v1/admin/usuarios/plano', requireAdminHeader, async (req, res) => {
   try {
-    const { contact, action = 'vip', days = 180, planLabel = '' } = req.body || {};
+    const { contact, action = 'vip', days = 365, planLabel = '' } = req.body || {};
     const cleanContact = String(contact || '').trim().toLowerCase();
     if (!cleanContact) {
       return res.status(400).json({ success: false, message: 'Contato do usuário é obrigatório.' });
@@ -3184,7 +3184,7 @@ app.post('/api/v1/admin/usuarios/plano', requireAdminHeader, async (req, res) =>
       );
       return res.json({ success: true, type: 'gratis' });
     }
-    const numDays = Math.max(1, parseInt(days, 10) || 180);
+    const numDays = Math.max(1, parseInt(days, 10) || 365);
     const expiryTimestamp = Date.now() + numDays * 24 * 60 * 60 * 1000;
     const label = planLabel || `VIP Manual (${numDays} dias)`;
     const allEnts = JSON.stringify({ ebooks: true, mulherVirtuosa: true, pregador: true });
@@ -3332,7 +3332,7 @@ app.get('/api/v1/admin/system-health', requireAdminHeader, async (req, res) => {
 
 app.post('/api/v1/admin/vouchers', requireAdminHeader, async (req, res) => {
   try {
-    const { code, maxUses = 1, daysValid = 180, notes = '' } = req.body || {};
+    const { code, maxUses = 1, daysValid = 365, notes = '' } = req.body || {};
     const cleanCode = (code || '').trim().toUpperCase();
     if (!cleanCode) {
       return res.status(400).json({ success: false, message: 'Informe um código válido.' });
@@ -3344,7 +3344,7 @@ app.post('/api/v1/admin/vouchers', requireAdminHeader, async (req, res) => {
     const nowIso = new Date().toISOString();
     await dbRun(
       'INSERT INTO tb_vouchers (code, max_uses, used_count, days_valid, active, notes, created_at) VALUES ($1, $2, 0, $3, 1, $4, $5)',
-      [cleanCode, Number(maxUses) || 1, Number(daysValid) || 180, (notes || '').trim(), nowIso]
+      [cleanCode, Number(maxUses) || 1, Number(daysValid) || 365, (notes || '').trim(), nowIso]
     );
     res.json({
       success: true,
@@ -3352,7 +3352,7 @@ app.post('/api/v1/admin/vouchers', requireAdminHeader, async (req, res) => {
         code: cleanCode,
         maxUses: Number(maxUses) || 1,
         usedCount: 0,
-        daysValid: Number(daysValid) || 180,
+        daysValid: Number(daysValid) || 365,
         active: true,
         notes: (notes || '').trim(),
         createdAt: nowIso
@@ -3401,8 +3401,8 @@ app.get('/api/v1/admin/sales-funnel', requireAdminHeader, async (req, res) => {
         order: 1,
         title: '1. Página de Vendas (Planos)',
         badge: 'Vitrine Principal',
-        priceLabel: 'R$ 67 • R$ 97 • R$ 147',
-        trigger: 'Exibe apenas os 3 planos principais com acesso completo à Oferta Base + Convites VIP (1, 3 ou 5).',
+        priceLabel: 'R$ 27,90/mês • R$ 197/ano',
+        trigger: 'Exibe a Assinatura Mensal (R$ 27,90/mês + 1 Convite VIP) e o Plano Anual VIP (R$ 197/ano + 3 Convites VIP de 1 ano).',
         offersSummary: 'Bíblia Narrada, Café com Deus 365, Mentores IA, TemploFit (mini-vídeos), Trilha do Reino, Jogos & Kids e Studio de Cards.',
         stats: { initiated: principalRows.length, converted: paidRows.filter((r) => ['principal', 'principal+bump', ''].includes(String(r.funnel_stage || ''))).length },
         revenueReais: paidRows.filter((r) => ['principal', 'principal+bump', ''].includes(String(r.funnel_stage || ''))).reduce((s, r) => s + Number(r.value_cents || 0) / 100, 0),
@@ -3462,7 +3462,7 @@ app.get('/api/v1/vouchers/info/:code', async (req, res) => {
     return res.json({
       success: true,
       code: voucher.code,
-      daysValid: Number(voucher.days_valid) || 180,
+      daysValid: Number(voucher.days_valid) || 365,
       giftedByName: voucher.gifted_by_name || '',
       active: Boolean(Number(voucher.active))
     });
@@ -3498,7 +3498,7 @@ app.post('/api/v1/vouchers/validate', async (req, res) => {
       [guestName || 'Convidado', guestEmail ? String(guestEmail).trim().toLowerCase() : null, new Date().toISOString(), cleanCode]
     );
 
-    const daysValid = Number(voucher.days_valid) || 180;
+    const daysValid = Number(voucher.days_valid) || 365;
     const giftedByName = voucher.gifted_by_name || '';
 
     if (guestEmail && String(guestEmail).includes('@') && isResendConfigured()) {
@@ -3557,7 +3557,7 @@ app.get('/api/v1/convites/meus', async (req, res) => {
       code: v.code,
       maxUses: Number(v.max_uses || 1),
       usedCount: Number(v.used_count || 0),
-      daysValid: Number(v.days_valid || 180),
+      daysValid: Number(v.days_valid || 365),
       active: Boolean(Number(v.active ?? 1)),
       giftedByName: v.gifted_by_name || userRow?.name || '',
       redeemedByName: v.redeemed_by_name || '',

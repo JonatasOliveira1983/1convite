@@ -24,7 +24,7 @@ export default function AdminPanel({ onOpenApp, onOpenLanding, onLogout }) {
   // Vouchers
   const [newCode, setNewCode] = useState('');
   const [newMaxUses, setNewMaxUses] = useState('1');
-  const [newDays, setNewDays] = useState('180');
+  const [newDays, setNewDays] = useState('365');
   const [newNotes, setNewNotes] = useState('');
   const [copiedCode, setCopiedCode] = useState('');
   const [msgFeedback, setMsgFeedback] = useState('');
@@ -114,7 +114,7 @@ export default function AdminPanel({ onOpenApp, onOpenLanding, onLogout }) {
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
-  const handleUserPlanAction = async (contact, action, days = 180) => {
+  const handleUserPlanAction = async (contact, action, days = 365) => {
     setActionBusyId(contact);
     try {
       await adminAuthService.setUserPlanAsync({ contact, action, days });
