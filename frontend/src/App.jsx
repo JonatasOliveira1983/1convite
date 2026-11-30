@@ -1256,6 +1256,36 @@ function App() {
   const biblePendingAutoPlayRef = useRef(false);
   const bibleLastInteractionRef = useRef(Date.now());
   const biblePrevOutputCountRef = useRef(null);
+  const bibleAudioCandidatesRef = useRef([]);
+
+  const buildBebliaAudioUrl = (abrev, cap) => {
+    const abrevList = [
+      'gn', 'ex', 'lv', 'nm', 'dt', 'js', 'jz', 'rt', '1sm', '2sm',
+      '1rs', '2rs', '1cr', '2cr', 'ed', 'ne', 'et', 'jó', 'sl', 'pv',
+      'ec', 'ct', 'is', 'jr', 'lm', 'ez', 'dn', 'os', 'jl', 'am',
+      'ob', 'jn', 'mq', 'na', 'hc', 'sf', 'ag', 'zc', 'ml', 'mt', 'mc',
+      'lc', 'jo', 'atos', 'rm', '1co', '2co', 'gl', 'ef', 'fp', 'cl',
+      '1ts', '2ts', '1tm', '2tm', 'tt', 'fm', 'hb', 'tg', '1pe', '2pe',
+      '1jo', '2jo', '3jo', 'jd', 'ap'
+    ];
+    const enBooks = [
+      'genesis', 'exodus', 'leviticus', 'numbers', 'deuteronomy', 'joshua', 'judges', 'ruth',
+      '1samuel', '2samuel', '1kings', '2kings', '1chronicles', '2chronicles', 'ezra', 'nehemiah',
+      'esther', 'job', 'psalms', 'proverbs', 'ecclesiastes', 'songofsolomon', 'isaiah', 'jeremiah',
+      'lamentations', 'ezekiel', 'daniel', 'hosea', 'joel', 'amos', 'obadiah', 'jonah', 'micah',
+      'nahum', 'habakkuk', 'zephaniah', 'haggai', 'zechariah', 'malachi', 'matthew', 'mark',
+      'luke', 'john', 'acts', 'romans', '1corinthians', '2corinthians', 'galatians', 'ephesians',
+      'philippians', 'colossians', '1thessalonians', '2thessalonians', '1timothy', '2timothy',
+      'titus', 'philemon', 'hebrews', 'james', '1peter', '2peter', '1john', '2john', '3john',
+      'jude', 'revelation'
+    ];
+    let key = String(abrev || '').toLowerCase();
+    if (key === 'at') key = 'atos';
+    if (key === 'job') key = 'jó';
+    const idx = abrevList.indexOf(key);
+    if (idx === -1) return '';
+    return `https://beblia.bible/BibleAudio/portuguese/${enBooks[idx]}/${String(cap).padStart(3, '0')}.mp3`;
+  };
 
   // Destaques, Comentários e Progresso da Bíblia
   const [bibleHighlights, setBibleHighlights] = useState(() => JSON.parse(localStorage.getItem('bible-highlights')) || {});
@@ -2277,13 +2307,20 @@ function App() {
       }
       setBibleAudioCurrentTime(0);
       setBibleAudioDuration(0);
-      setBibleAudioUrl('');
+
+      // Define imediatamente a URL direta oficial da Beblia (HTTPS 443) sem esperar cold start do backend
+      const directBeblia = buildBebliaAudioUrl(bookAbrev, capNum);
+      bibleAudioCandidatesRef.current = directBeblia ? [directBeblia] : [];
+      setBibleAudioUrl(directBeblia || '');
 
       try {
-        const dc = await fetchJson(`${API_BASE}/biblia/capitulos/${bookAbrev}`);
+        const [dc, verses, dataAudio] = await Promise.all([
+          fetchJson(`${API_BASE}/biblia/capitulos/${bookAbrev}`),
+          fetchJson(`${API_BASE}/biblia/texto/${bookAbrev}/${capNum}`),
+          fetchJson(`${API_BASE}/biblia/audio/${bookAbrev}/${capNum}`)
+        ]);
         if (dc) setBibleChaptersCount(dc.total || 50);
-        
-        const verses = await fetchJson(`${API_BASE}/biblia/texto/${bookAbrev}/${capNum}`);
+
         if (verses && Array.isArray(verses) && verses.length > 0) {
           setBibleVerses(verses);
           try {
@@ -2291,19 +2328,32 @@ function App() {
           } catch (e) {}
         }
 
-        // Carrega o áudio garantindo HTTPS apenas em domínios externos (preserva http://localhost)
-        const dataAudio = await fetchJson(`${API_BASE}/biblia/audio/${bookAbrev}/${capNum}`);
-        if (dataAudio) {
-          let secureAudio = dataAudio.proxy || dataAudio.url || '/piano.mp3';
-          if (secureAudio.startsWith('http://') && !secureAudio.includes('localhost') && !secureAudio.includes('127.0.0.1')) {
-            secureAudio = secureAudio.replace('http://', 'https://');
+        const normalizeHttps = (u) => {
+          if (!u) return '';
+          if (u.startsWith('http://') && !u.includes('localhost') && !u.includes('127.0.0.1')) {
+            return u.replace('http://', 'https://');
           }
-          setBibleAudioUrl(secureAudio);
-        } else {
+          return u;
+        };
+
+        if (dataAudio) {
+          const candidates = [
+            normalizeHttps(dataAudio.url),
+            normalizeHttps(dataAudio.proxy),
+            normalizeHttps(dataAudio.fallbackUrl),
+            normalizeHttps(dataAudio.fallbackProxy)
+          ].filter(Boolean);
+          const uniqueCandidates = [...new Set([directBeblia, ...candidates].filter(Boolean))];
+          bibleAudioCandidatesRef.current = uniqueCandidates;
+          if (!directBeblia && uniqueCandidates.length > 0) {
+            setBibleAudioUrl(uniqueCandidates[0]);
+          }
+        } else if (!directBeblia) {
           setBibleAudioUrl('/piano.mp3');
         }
       } catch (e) {
         console.error('[Bíblia] Erro ao carregar dados:', e);
+        if (!directBeblia) setBibleAudioUrl('/piano.mp3');
       } finally {
         setBibleLoading(false);
       }
@@ -6341,6 +6391,19 @@ Em nome de Jesus, Amém.`;
                         }
                       }}
                       onError={() => {
+                        const candidates = bibleAudioCandidatesRef.current || [];
+                        const currIdx = candidates.indexOf(bibleAudioUrl);
+                        const nextUrl = (currIdx !== -1 && currIdx + 1 < candidates.length)
+                          ? candidates[currIdx + 1]
+                          : null;
+                        if (nextUrl && nextUrl !== bibleAudioUrl) {
+                          console.warn('[Audio] Tentando fonte alternativa de narração:', nextUrl);
+                          setBibleAudioUrl(nextUrl);
+                          if (bibleAudioPlaying && bibleAudioRef.current) {
+                            setTimeout(() => bibleAudioRef.current?.play().catch(() => {}), 200);
+                          }
+                          return;
+                        }
                         console.warn('[Audio] Falha ao carregar narração, aplicando música instrumental suave...');
                         if (bibleAudioUrl !== '/piano.mp3') {
                           setBibleAudioUrl('/piano.mp3');
