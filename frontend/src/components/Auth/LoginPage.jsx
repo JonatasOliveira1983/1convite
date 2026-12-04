@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import './LoginPage.css';
 import adminAuthService from '../../services/adminAuthService';
 import appLogoWhite from '../../assets/logomarca_dark.png';
-import loginSunsetBg from '../../assets/auth/login_sunset_bg.jpg';
+import loginSunsetBg from '../../assets/auth/login_sunset_bg.webp';
+import loginSunsetFallback from '../../assets/auth/login_sunset_bg.jpg';
 
 export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLanding, onGoToPlans }) {
   const pendingVip = (() => {
@@ -178,45 +179,50 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
 
   return (
     <div className="c6-login-viewport">
-      {/* Background com Movimento Ken Burns das Crianças no Pôr do Sol */}
-      <img 
-        src={loginSunsetBg} 
-        alt="Crianças no Campo Florido ao Pôr do Sol" 
-        className="c6-bg-media"
-        loading="eager"
-        onError={(e) => {
-          e.currentTarget.onerror = null;
-          e.currentTarget.src = '/assets/auth/login_sunset_bg.jpg';
-        }}
-      />
-      <div className="c6-bg-overlay" />
-
-      {/* ── TOPO: LOGOMARCA OFICIAL ── */}
-      <header className="c6-top-header">
-        {onBackToLanding && (
-          <button
-            type="button"
-            className="c6-back-landing-btn"
-            onClick={onBackToLanding}
-          >
-            ← Página Oficial
-          </button>
-        )}
-        <img 
-          src={appLogoWhite} 
-          alt="1Convite" 
-          className="c6-top-logo"
+      {/* Cena Estática Otimizada (WebP 61KB) das Crianças no Jardim ao Pôr do Sol */}
+      <div className="c6-scene-frame" aria-hidden="true">
+        <img
+          src={loginSunsetBg}
+          alt="Menina e menino de mãos dadas no jardim caminhando em direção ao pôr do sol"
+          className="c6-bg-media"
+          loading="eager"
+          decoding="async"
+          fetchPriority="high"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = loginSunsetFallback;
+          }}
         />
-        <div className="c6-top-tagline">
-          Compartilhando o Reino
-        </div>
-      </header>
+        <div className="c6-bg-overlay" />
+      </div>
 
-      {/* ── CENTRO: PALCO LIVRE PARA A CENA ── */}
-      <div className="c6-center-stage" />
+      <div className="c6-auth-panel">
+        {/* ── TOPO: LOGOMARCA OFICIAL ── */}
+        <header className="c6-top-header">
+          {onBackToLanding && (
+            <button
+              type="button"
+              className="c6-back-landing-btn"
+              onClick={onBackToLanding}
+            >
+              ← Página Oficial
+            </button>
+          )}
+          <img
+            src={appLogoWhite}
+            alt="1Convite"
+            className="c6-top-logo"
+          />
+          <div className="c6-top-tagline">
+            Compartilhando o Reino
+          </div>
+        </header>
 
-      {/* ── BASE: BOTTOM SHEET ESTILO C6 BANK ── */}
-      <div className="c6-bottom-sheet">
+        {/* ── CENTRO: PALCO LIVRE PARA A CENA (MOBILE) ── */}
+        <div className="c6-center-stage" />
+
+        {/* ── BASE: BOTTOM SHEET ESTILO C6 BANK ── */}
+        <div className="c6-bottom-sheet">
         {/* MODO INICIAL (IDÊNTICO AO C6 BANK) */}
         {viewMode === 'initial' && (
           <>
@@ -498,6 +504,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
             </form>
           </div>
         )}
+        </div>
       </div>
     </div>
   );
