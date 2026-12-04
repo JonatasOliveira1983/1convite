@@ -30,14 +30,27 @@
   pointer-events: none;
 }
 
-/* Textura Sutil Estática */
+/* Fagulhas / Partículas Douradas Suaves */
 .portal-particles-layer {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(251, 191, 36, 0.28) 1px, transparent 1px);
-  background-size: 40px 40px;
-  opacity: 0.16;
+  background-image:
+    radial-gradient(rgba(251, 191, 36, 0.45) 1.2px, transparent 1.2px),
+    radial-gradient(rgba(249, 115, 22, 0.35) 1px, transparent 1px);
+  background-size: 42px 42px, 64px 64px;
+  background-position: 0 0, 18px 24px;
+  opacity: 0.28;
+  animation: particlesFloat 22s linear infinite;
   pointer-events: none;
+}
+
+@keyframes particlesFloat {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-42px);
+  }
 }
 
 /* Container do Card */

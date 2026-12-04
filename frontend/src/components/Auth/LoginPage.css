@@ -49,6 +49,29 @@
   pointer-events: none;
 }
 
+/* Fagulhas e bolinhas douradas sutis sobre a cena */
+.c6-particles-layer {
+  position: absolute;
+  inset: -44px 0 0 0;
+  background-image:
+    radial-gradient(rgba(253, 224, 71, 0.55) 1.3px, transparent 1.3px),
+    radial-gradient(rgba(251, 146, 60, 0.45) 1px, transparent 1px);
+  background-size: 44px 44px, 68px 68px;
+  background-position: 0 0, 20px 26px;
+  opacity: 0.34;
+  animation: c6SparksRise 18s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes c6SparksRise {
+  from {
+    transform: translateY(44px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 /* ── TOPO: LOGOMARCA OFICIAL CENTRALIZADA ── */
 .c6-top-header {
   position: relative;

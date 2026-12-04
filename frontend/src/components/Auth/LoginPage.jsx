@@ -194,6 +194,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
           }}
         />
         <div className="c6-bg-overlay" />
+        <div className="c6-particles-layer" />
       </div>
 
       <div className="c6-auth-panel">

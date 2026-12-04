@@ -6,6 +6,7 @@ import imgTreinoTemplo from '../../assets/landing/treino_templo.jpg';
 import imgMeditacaoNarrada from '../../assets/landing/meditacao_narrada.jpg';
 import imgConviteVip from '../../assets/landing/convite_vip.jpg';
 import imgHeroMockup from '../../assets/landing/hero_mockup_1convite.jpg';
+import heroBgImg from '../../assets/landing/hero_bg.webp';
 import bandeirasPagamentoImg from '../../assets/landing/bandeiras-pagamento.png';
 import seloGarantiaImg from '../../assets/landing/selo-garantia-7dias.png';
 import LegalModalPage from '../Legal/LegalModalPage';
@@ -493,14 +494,13 @@ export default function LandingPage({ onEnterApp }) {
         {/* Fundo Vivo em Movimento Dinâmico (Vídeo Cinematográfico + Orbs & Bolinhas Animadas) */}
         <div className="sp-living-bg" aria-hidden="true">
           <div className="sp-video-bg-wrap">
-            <video
+            <img
               className="sp-hero-bg-video"
-              src="/videos/hero-bg.mp4"
-              preload="metadata"
-              autoPlay
-              loop
-              muted
-              playsInline
+              src={heroBgImg}
+              alt="Menina e menino de mãos dadas no jardim caminhando ao pôr do sol"
+              loading="eager"
+              decoding="async"
+              fetchPriority="high"
             />
             <div className="sp-hero-video-scrim" />
           </div>
