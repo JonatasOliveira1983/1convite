@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { TRAIL_CONFIG, TRAIL_DAYS_18M, TRAIL_DAYS_12M, TRAIL_ACTIONS } from '../../data/trailData';
 import { playTrailClick, playTrailComplete, playTrailStreak, playTrailMilestone, playTrailCoin } from './trailSons';
+import { fetchUserModuleProgress, saveUserModuleProgress, isPersistentUser } from '../../services/userProgressService';
 import './TrailHome.css';
 
 function formatDate(dateStr) {
@@ -22,12 +23,46 @@ function isToday(dateStr) {
   return new Date(dateStr).toDateString() === new Date().toDateString();
 }
 
-export default function TrailHome({ onBack, userCoins, setUserCoins }) {
+export default function TrailHome({ onBack, userCoins, setUserCoins, userEmail = '' }) {
   const [duration, setDuration] = useState(() => localStorage.getItem('trail-duration') || '18m');
   const [currentDay, setCurrentDay] = useState(() => parseInt(localStorage.getItem('trail-current-day') || '1'));
   const [streak, setStreak] = useState(() => parseInt(localStorage.getItem('trail-streak') || '0'));
   const [lastDate, setLastDate] = useState(() => localStorage.getItem('trail-last-date') || '');
   const [completedDays, setCompletedDays] = useState(() => JSON.parse(localStorage.getItem('trail-completed') || '[]'));
+
+  useEffect(() => {
+    if (!isPersistentUser(userEmail)) return;
+    let cancelled = false;
+    fetchUserModuleProgress(userEmail, 'trilha').then((cloud) => {
+      if (cancelled || !cloud || typeof cloud !== 'object') return;
+      if (cloud.duration) {
+        setDuration(cloud.duration);
+        try { localStorage.setItem('trail-duration', cloud.duration); } catch {}
+      }
+      if (Array.isArray(cloud.completedDays)) {
+        setCompletedDays((prev) => {
+          const merged = Array.from(new Set([...(prev || []), ...cloud.completedDays]));
+          try { localStorage.setItem('trail-completed', JSON.stringify(merged)); } catch {}
+          return merged;
+        });
+      }
+      if (cloud.currentDay) {
+        const nextDay = Math.max(Number(currentDay || 1), Number(cloud.currentDay || 1));
+        setCurrentDay(nextDay);
+        try { localStorage.setItem('trail-current-day', String(nextDay)); } catch {}
+      }
+      if (cloud.streak) {
+        const nextStreak = Math.max(Number(streak || 0), Number(cloud.streak || 0));
+        setStreak(nextStreak);
+        try { localStorage.setItem('trail-streak', String(nextStreak)); } catch {}
+      }
+      if (cloud.lastDate) {
+        setLastDate(cloud.lastDate);
+        try { localStorage.setItem('trail-last-date', cloud.lastDate); } catch {}
+      }
+    });
+    return () => { cancelled = true; };
+  }, [userEmail]);
   const [showMilestone, setShowMilestone] = useState(null);
   const [expandedDay, setExpandedDay] = useState(null);
   const listRef = useRef(null);
@@ -65,6 +100,13 @@ export default function TrailHome({ onBack, userCoins, setUserCoins }) {
     localStorage.setItem('trail-completed', '[]');
     setLastDate('');
     localStorage.setItem('trail-last-date', '');
+    saveUserModuleProgress(userEmail, 'trilha', {
+      duration: id,
+      currentDay: 1,
+      streak: 0,
+      completedDays: [],
+      lastDate: ''
+    });
   };
 
   const handleCompleteDay = () => {
@@ -112,12 +154,22 @@ export default function TrailHome({ onBack, userCoins, setUserCoins }) {
       setTimeout(() => setShowMilestone(null), 3000);
     }
 
+    let nextCurrentDay = currentDay;
     // Advance day
     if (currentDay < totalDays) {
       const next = currentDay + 1;
+      nextCurrentDay = next;
       setCurrentDay(next);
       localStorage.setItem('trail-current-day', next);
     }
+
+    saveUserModuleProgress(userEmail, 'trilha', {
+      duration,
+      currentDay: nextCurrentDay,
+      streak: newStreak,
+      completedDays: newCompleted,
+      lastDate: isToday(lastDate) ? lastDate : today
+    });
   };
 
   const handlePrevDay = () => {

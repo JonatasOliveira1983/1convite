@@ -28,6 +28,13 @@ const UpgradeVoucherModal = lazyWithRetry(() => import('./components/Upgrade/Upg
 import cafeData from './data/cafe_com_deus_365.json';
 import cafeSinteseData from './data/cafeComDeusSintese365.json';
 import { playNeuralSpeech, stopNeuralSpeech, isNeuralSpeaking } from './services/neuralAudioPlayer';
+import {
+  fetchUserModuleProgress,
+  saveUserModuleProgress,
+  readLocalModuleState,
+  writeLocalModuleState,
+  isPersistentUser
+} from './services/userProgressService';
 import { TRILHAS_DATA, getTrilhaPorTema, getConteudoDiaTrilha } from './data/trilhasCrescimentoData';
 import { DEFAULT_AVATAR_MAN, DEFAULT_AVATAR_WOMAN, getDefaultAvatar } from './utils/defaultAvatars';
 import appLogomarcaLight from './assets/logomarca_oficial.png';
@@ -1287,10 +1294,16 @@ function App() {
     return `https://beblia.bible/BibleAudio/portuguese/${enBooks[idx]}/${String(cap).padStart(3, '0')}.mp3`;
   };
 
-  // Destaques, Comentários e Progresso da Bíblia
+  // Destaques, Comentários e Progresso da Bíblia (isolados por usuário + Turso Cloud)
   const [bibleHighlights, setBibleHighlights] = useState(() => JSON.parse(localStorage.getItem('bible-highlights')) || {});
   const [bibleComments, setBibleComments] = useState(() => JSON.parse(localStorage.getItem('bible-comments')) || {});
-  const [bibleProgress, setBibleProgress] = useState(() => JSON.parse(localStorage.getItem('bible-progress')) || {});
+  const [bibleProgress, setBibleProgress] = useState(() => {
+    const email = localStorage.getItem('1convite_user_email') || '';
+    const saved = readLocalModuleState(email, 'biblia', null, ['bible-progress']);
+    if (saved && saved.progress && typeof saved.progress === 'object') return saved.progress;
+    if (saved && typeof saved === 'object' && !saved.progress) return saved;
+    return {};
+  });
 
   // Calcula progresso de um livro: { percent, readChapters, totalChapters }
   const calcBookProgress = (bookAbrev, totalChapters) => {
@@ -1300,14 +1313,37 @@ function App() {
     return { percent: Math.round((readCount / totalChapters) * 100), readCount, totalChapters };
   };
 
-  // Marca um capítulo como lido/não lido
+  // Marca um capítulo como lido/não lido e sincroniza com Turso
   const markChapterAsRead = (bookAbrev, chapter, value = true) => {
     setBibleProgress(prev => {
       const updated = {
         ...prev,
         [bookAbrev]: { ...(prev[bookAbrev] || {}), [chapter]: value }
       };
-      localStorage.setItem('bible-progress', JSON.stringify(updated));
+      try { localStorage.setItem('bible-progress', JSON.stringify(updated)); } catch {}
+      saveUserModuleProgress(profileEmail, 'biblia', {
+        progress: updated,
+        lastBook: bibleSelectedBook,
+        lastChapter: chapter
+      });
+      return updated;
+    });
+  };
+
+  // Marca ou desmarca todos os capítulos de um livro de uma vez (sincronizado com Turso)
+  const markBookAsRead = (bookAbrev, totalChapters, value = true) => {
+    setBibleProgress(prev => {
+      const bookMap = {};
+      for (let c = 1; c <= totalChapters; c++) {
+        bookMap[c] = value;
+      }
+      const updated = { ...prev, [bookAbrev]: bookMap };
+      try { localStorage.setItem('bible-progress', JSON.stringify(updated)); } catch {}
+      saveUserModuleProgress(profileEmail, 'biblia', {
+        progress: updated,
+        lastBook: bibleSelectedBook,
+        lastChapter: bibleSelectedChapter
+      });
       return updated;
     });
   };
@@ -1384,6 +1420,55 @@ function App() {
 
   const [profileName, setProfileName] = useState(() => localStorage.getItem('1convite_user_name') || 'Membro Convidado');
   const [profileEmail, setProfileEmail] = useState(() => localStorage.getItem('1convite_user_email') || 'membro@1convite.com');
+
+  // Sincroniza progresso da Bíblia por usuário com o Turso Cloud
+  useEffect(() => {
+    if (!isCapacitor && currentPath !== '/app') return;
+    if (!isPersistentUser(profileEmail)) return;
+    let cancelled = false;
+    const localRaw = readLocalModuleState(profileEmail, 'biblia', null, ['bible-progress']);
+    const localProg = localRaw?.progress && typeof localRaw.progress === 'object'
+      ? localRaw.progress
+      : (localRaw && typeof localRaw === 'object' && !localRaw.progress ? localRaw : {});
+
+    fetchUserModuleProgress(profileEmail, 'biblia').then((cloudData) => {
+      if (cancelled) return;
+      const cloudProg = cloudData?.progress && typeof cloudData.progress === 'object'
+        ? cloudData.progress
+        : (cloudData && typeof cloudData === 'object' && !cloudData.progress ? cloudData : {});
+
+      const merged = { ...cloudProg };
+      for (const [bk, chMap] of Object.entries(localProg || {})) {
+        if (!chMap || typeof chMap !== 'object') continue;
+        merged[bk] = { ...(merged[bk] || {}) };
+        for (const [ch, val] of Object.entries(chMap)) {
+          if (val) merged[bk][ch] = true;
+        }
+      }
+
+      setBibleProgress(merged);
+      writeLocalModuleState(profileEmail, 'biblia', {
+        progress: merged,
+        lastBook: cloudData?.lastBook || localRaw?.lastBook || null,
+        lastChapter: cloudData?.lastChapter || localRaw?.lastChapter || null
+      });
+
+      if (cloudData?.lastBook?.livro_abrev && bibleSelectedBook.livro_abrev === 'gn' && bibleSelectedChapter === 1) {
+        setBibleSelectedBook(cloudData.lastBook);
+        if (cloudData.lastChapter) setBibleSelectedChapter(Number(cloudData.lastChapter));
+      }
+
+      // Se havia capítulos locais que não estavam na nuvem, sobe o merge para o Turso
+      if (JSON.stringify(merged) !== JSON.stringify(cloudProg)) {
+        saveUserModuleProgress(profileEmail, 'biblia', {
+          progress: merged,
+          lastBook: cloudData?.lastBook || localRaw?.lastBook || bibleSelectedBook,
+          lastChapter: cloudData?.lastChapter || localRaw?.lastChapter || bibleSelectedChapter
+        });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [profileEmail]);
 
   // Carrega Chaminhas & Itens da Lojinha do Turso Cloud (isolado por usuário e somente no /app)
   useEffect(() => {
@@ -4029,9 +4114,27 @@ Em nome de Jesus, Amém.`;
             <div className="bible-modal-content">
               {/* Barra de progresso do livro */}
               <div style={{ padding: '4px 0 16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{prog.readCount} de {total} capítulos lidos</span>
-                  <span style={{ fontSize: '0.8rem', fontWeight: '700', color: prog.percent === 100 ? '#22c55e' : 'var(--orange)' }}>{prog.percent}%</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <button
+                      type="button"
+                      onClick={() => markBookAsRead(bibleSelectedBook.livro_abrev, total, prog.percent < 100)}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(34, 197, 94, 0.35)',
+                        background: prog.percent === 100 ? 'rgba(148,163,184,0.12)' : 'rgba(34, 197, 94, 0.14)',
+                        color: prog.percent === 100 ? 'var(--text-secondary)' : '#22c55e',
+                        fontSize: '0.72rem',
+                        fontWeight: '700',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {prog.percent === 100 ? 'Desmarcar livro' : 'Marcar livro concluído'}
+                    </button>
+                    <span style={{ fontSize: '0.8rem', fontWeight: '700', color: prog.percent === 100 ? '#22c55e' : 'var(--orange)' }}>{prog.percent}%</span>
+                  </div>
                 </div>
                 <div style={{ height: '6px', background: 'rgba(148,163,184,0.2)', borderRadius: '99px', overflow: 'hidden' }}>
                   <div style={{ height: '100%', width: `${prog.percent}%`, background: prog.percent === 100 ? '#22c55e' : 'var(--orange)', borderRadius: '99px', transition: 'width 0.4s ease' }} />
@@ -10178,6 +10281,7 @@ Em nome de Jesus, Amém.`;
               onBack={() => setActiveTab('dashboard')}
               userCoins={userCoins}
               setUserCoins={setUserCoins}
+              userEmail={profileEmail}
             />
           </div>
         )}
@@ -10295,6 +10399,7 @@ Em nome de Jesus, Amém.`;
             isDarkMode={darkMode}
             initialStep={cafeInitialStep || 1}
             onNavigateTemplo={() => setActiveTab('treino-templo')}
+            userEmail={profileEmail}
           />
         )}
 

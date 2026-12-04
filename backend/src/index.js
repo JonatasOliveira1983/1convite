@@ -343,6 +343,17 @@ async function ensureTables() {
         )
       `);
 
+      // Memória persistente unificada por usuário para todos os módulos (Bíblia, IDE, Café com Deus, Trilha, Mulher Virtuosa)
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_usuario_estado_modulos (
+          user_contact TEXT NOT NULL,
+          module_key TEXT NOT NULL,
+          state_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (user_contact, module_key)
+        )
+      `);
+
       await client.query(`
         CREATE TABLE IF NOT EXISTS tb_mulher_virtuosa (
           id TEXT PRIMARY KEY,
@@ -2918,6 +2929,73 @@ app.get('/api/v1/auth/me', async (req, res) => {
   } catch (err) {
     console.error('Erro em /auth/me:', err);
     res.status(500).json({ success: false, message: 'Erro ao sincronizar perfil.' });
+  }
+});
+
+// ── MEMÓRIA PERSISTENTE UNIFICADA DE PROGRESSO POR USUÁRIO (TURSO) ─────────
+app.get('/api/v1/usuario/progresso', async (req, res) => {
+  try {
+    const cleanContact = String(req.query.contact || req.headers['x-user-email'] || '').trim().toLowerCase();
+    if (!cleanContact || cleanContact === 'convidado@1convite.com.br' || cleanContact === 'membro@1convite.com' || cleanContact === 'guest') {
+      return res.json({ success: true, modules: {} });
+    }
+    const moduleFilter = String(req.query.moduleKey || '').trim().toLowerCase();
+    const rows = moduleFilter
+      ? await dbAll(
+          'SELECT module_key, state_json, updated_at FROM tb_usuario_estado_modulos WHERE LOWER(user_contact) = $1 AND module_key = $2',
+          [cleanContact, moduleFilter]
+        )
+      : await dbAll(
+          'SELECT module_key, state_json, updated_at FROM tb_usuario_estado_modulos WHERE LOWER(user_contact) = $1',
+          [cleanContact]
+        );
+    const modules = {};
+    for (const r of rows || []) {
+      try {
+        modules[r.module_key] = JSON.parse(r.state_json || '{}');
+      } catch {
+        modules[r.module_key] = {};
+      }
+    }
+    res.json({ success: true, modules });
+  } catch (err) {
+    console.error('Erro em GET /usuario/progresso:', err);
+    res.status(500).json({ success: false, message: 'Erro ao carregar progresso do usuário.' });
+  }
+});
+
+app.post('/api/v1/usuario/progresso', async (req, res) => {
+  try {
+    const { contact, moduleKey, state } = req.body || {};
+    const cleanContact = String(contact || req.headers['x-user-email'] || '').trim().toLowerCase();
+    const cleanModule = String(moduleKey || '').trim().toLowerCase();
+    if (!cleanContact || !cleanModule || state === undefined) {
+      return res.status(400).json({ success: false, message: 'Informe contact, moduleKey e state.' });
+    }
+    if (cleanContact === 'convidado@1convite.com.br' || cleanContact === 'membro@1convite.com' || cleanContact === 'guest') {
+      return res.json({ success: true, skipped: true });
+    }
+    const nowIso = new Date().toISOString();
+    const serialized = JSON.stringify(state);
+    const existing = await dbGet(
+      'SELECT user_contact FROM tb_usuario_estado_modulos WHERE LOWER(user_contact) = $1 AND module_key = $2',
+      [cleanContact, cleanModule]
+    );
+    if (existing) {
+      await dbRun(
+        'UPDATE tb_usuario_estado_modulos SET state_json = $1, updated_at = $2 WHERE LOWER(user_contact) = $3 AND module_key = $4',
+        [serialized, nowIso, cleanContact, cleanModule]
+      );
+    } else {
+      await dbRun(
+        'INSERT INTO tb_usuario_estado_modulos (user_contact, module_key, state_json, updated_at) VALUES ($1, $2, $3, $4)',
+        [cleanContact, cleanModule, serialized, nowIso]
+      );
+    }
+    res.json({ success: true, updatedAt: nowIso });
+  } catch (err) {
+    console.error('Erro em POST /usuario/progresso:', err);
+    res.status(500).json({ success: false, message: 'Erro ao salvar progresso do usuário.' });
   }
 });
 

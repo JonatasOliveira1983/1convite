@@ -4,6 +4,7 @@ import cafeData from '../../data/cafe_com_deus_365.json';
 import sinteseData from '../../data/cafeComDeusSintese365.json';
 import { playNeuralSpeech, stopNeuralSpeech, isNeuralSpeaking } from '../../services/neuralAudioPlayer';
 import { markDailyJourneyCompleted } from '../../utils/dailyBadgeTracker';
+import { fetchUserModuleProgress, saveUserModuleProgress, readLocalModuleState, isPersistentUser } from '../../services/userProgressService';
 import './CafeComDeusView.css';
 
 export default function CafeComDeusView({ 
@@ -13,7 +14,8 @@ export default function CafeComDeusView({
   isDarkMode, 
   onToggleDarkMode, 
   initialStep = 1,
-  onNavigateTemplo 
+  onNavigateTemplo,
+  userEmail = ''
 }) {
   // Calcula o dia atual do ano (1 a 365)
   const getDayOfYear = () => {
@@ -46,13 +48,29 @@ export default function CafeComDeusView({
   const [currentStep, setCurrentStep] = useState(initialStep || 1); // 1 = Meditação, 2 = Síntese, 3 = Oração, 4 = Criar 1Convite
 
   const [completedDays, setCompletedDays] = useState(() => {
-    try {
-      const saved = localStorage.getItem('cafe-com-deus-completed');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+    const saved = readLocalModuleState(userEmail, 'cafe_com_deus', null, ['cafe-com-deus-completed']);
+    if (Array.isArray(saved)) return saved;
+    if (Array.isArray(saved?.completedDays)) return saved.completedDays;
+    return [];
   });
+
+  useEffect(() => {
+    if (!isPersistentUser(userEmail)) return;
+    let cancelled = false;
+    fetchUserModuleProgress(userEmail, 'cafe_com_deus').then((cloudData) => {
+      if (cancelled || !cloudData) return;
+      const cloudDays = Array.isArray(cloudData) ? cloudData : (Array.isArray(cloudData.completedDays) ? cloudData.completedDays : []);
+      setCompletedDays((prev) => {
+        const merged = Array.from(new Set([...(prev || []), ...cloudDays]));
+        try { localStorage.setItem('cafe-com-deus-completed', JSON.stringify(merged)); } catch {}
+        if (merged.length !== cloudDays.length) {
+          saveUserModuleProgress(userEmail, 'cafe_com_deus', { completedDays: merged });
+        }
+        return merged;
+      });
+    });
+    return () => { cancelled = true; };
+  }, [userEmail]);
 
   const [showCalendar, setShowCalendar] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(2026, 0, todayDayNumber).getMonth());
@@ -320,6 +338,7 @@ export default function CafeComDeusView({
     } catch (e) {
       console.error(e);
     }
+    saveUserModuleProgress(userEmail, 'cafe_com_deus', { completedDays: updated });
     markDailyJourneyCompleted(nextDone);
   };
 

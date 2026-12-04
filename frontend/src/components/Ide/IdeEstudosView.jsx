@@ -4,6 +4,7 @@ import { IDE_BLOCKS, IDE_LESSONS } from '../../data/ideCurriculum';
 import ideLogo from '../../assets/ide/ide-logo.jpg';
 import ideStudioImg from '../../assets/ide/ide-podcast-studio.jpg';
 import BaptismMap from './BaptismMap';
+import { fetchUserModuleProgress, saveUserModuleProgress, isPersistentUser } from '../../services/userProgressService';
 
 function getIdeApiBase() {
   const isCapacitor = Boolean(
@@ -102,13 +103,37 @@ export default function IdeEstudosView({ userEmail, userName, onBack, onOpenBibl
   });
 
   useEffect(() => {
+    let localMap = {};
     try {
       const raw = localStorage.getItem(storageKey);
-      setProgressMap(raw ? JSON.parse(raw) : {});
+      localMap = raw ? JSON.parse(raw) : {};
+      setProgressMap(localMap);
     } catch {
       setProgressMap({});
     }
-  }, [storageKey]);
+    if (!isPersistentUser(userEmail)) return;
+    let cancelled = false;
+    fetchUserModuleProgress(userEmail, 'ide_estudos').then((cloudMap) => {
+      if (cancelled || !cloudMap || typeof cloudMap !== 'object') return;
+      const merged = { ...cloudMap };
+      for (const [k, v] of Object.entries(localMap || {})) {
+        if (!v || typeof v !== 'object') continue;
+        const c = merged[k] || {};
+        const useLocal = (v.updatedAt || 0) >= (c.updatedAt || 0);
+        merged[k] = {
+          ...(useLocal ? c : v),
+          ...(useLocal ? v : c),
+          completed: Boolean(v.completed || c.completed)
+        };
+      }
+      setProgressMap(merged);
+      try { localStorage.setItem(storageKey, JSON.stringify(merged)); } catch {}
+      if (JSON.stringify(merged) !== JSON.stringify(cloudMap)) {
+        saveUserModuleProgress(userEmail, 'ide_estudos', merged);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [storageKey, userEmail]);
 
   const saveLessonProgress = (lessonNum, patch) => {
     setProgressMap((prev) => {
@@ -126,6 +151,7 @@ export default function IdeEstudosView({ userEmail, userName, onBack, onOpenBibl
       } catch {
         // ignore quota errors
       }
+      saveUserModuleProgress(userEmail, 'ide_estudos', next);
       return next;
     });
   };

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './MulherVirtuosaView.css';
 import { MULHER_VIRTUOSA_DEVOTIONALS } from '../../data/mulherVirtuosaDevotionals';
+import { fetchUserModuleProgress, saveUserModuleProgress, isPersistentUser } from '../../services/userProgressService';
 
 const API_BASE = import.meta.env.VITE_API_URL || (
   typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -51,6 +52,29 @@ export default function MulherVirtuosaView({ onBack, userContact = 'convidado@1c
       return { devocional: true, oracaoFilhos: false, louvorMatinal: true, leituraProverbios: false, aguaSaude: false };
     }
   });
+
+  useEffect(() => {
+    if (!isPersistentUser(userContact)) return;
+    let cancelled = false;
+    fetchUserModuleProgress(userContact, 'mulher_virtuosa').then((cloud) => {
+      if (cancelled || !cloud) return;
+      if (Array.isArray(cloud.leituraConcluida)) {
+        setLeituraConcluida((prev) => {
+          const merged = Array.from(new Set([...(prev || []), ...cloud.leituraConcluida]));
+          try { localStorage.setItem('mv_leitura_done', JSON.stringify(merged)); } catch {}
+          return merged;
+        });
+      }
+      if (cloud.habits && typeof cloud.habits === 'object') {
+        setHabits((prev) => {
+          const merged = { ...prev, ...cloud.habits };
+          try { localStorage.setItem('mulher-virtuosa-habits', JSON.stringify(merged)); } catch {}
+          return merged;
+        });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [userContact]);
 
   const carregarNuvem = async () => {
     try {
@@ -129,12 +153,14 @@ export default function MulherVirtuosaView({ onBack, userContact = 'convidado@1c
     try {
       localStorage.setItem('mulher-virtuosa-habits', JSON.stringify(updated));
     } catch {}
+    saveUserModuleProgress(userContact, 'mulher_virtuosa', { habits: updated, leituraConcluida });
   };
 
   const toggleLeitura = (id) => {
     setLeituraConcluida((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       try { localStorage.setItem('mv_leitura_done', JSON.stringify(next)); } catch {}
+      saveUserModuleProgress(userContact, 'mulher_virtuosa', { habits, leituraConcluida: next });
       return next;
     });
   };
