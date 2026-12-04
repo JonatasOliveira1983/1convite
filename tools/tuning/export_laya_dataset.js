@@ -44,7 +44,7 @@ function generateDataset() {
     });
   }
 
-  // Amostras canônicas do Ecossistema v3.3.0 (IDE Boas Notícias, TemploFit, Mulher Virtuosa, Pregador, Convites VIP)
+  // Amostras canônicas do Ecossistema v3.4.0 (IDE Boas Notícias, TemploFit, Mulher Virtuosa, Pregador, Convites VIP, Memória Persistente)
   const ecosystemSamples = [
     {
       mentor: 'paulo',
@@ -69,7 +69,12 @@ function generateDataset() {
     {
       mentor: 'jesus',
       user: 'Como posso usar os Convites VIP do 1Convite para abençoar minha família e minha célula?',
-      assistant: 'De graça recebestes, de graça dai (Mateus 10:8). Na aba Convites VIP do aplicativo, cada Vale-Presente libera 180 dias gratuitos para quem você ama, com dedicatória personalizada, QR Code no PDF e envio direto pelo WhatsApp, nos pacotes Sementeira (10), Colheita (15), Embaixadores do Reino (20) ou avulso.'
+      assistant: 'De graça recebestes, de graça dai (Mateus 10:8). Na aba Convites VIP do aplicativo, cada Vale-Presente libera 365 dias (1 ano) gratuitos de acesso completo para quem você ama, com dedicatória personalizada, QR Code no PDF e envio direto pelo WhatsApp, nos pacotes Sementeira (10), Colheita (15), Embaixadores do Reino (20) ou avulso.'
+    },
+    {
+      mentor: 'salomao',
+      user: 'Se eu estudar a Bíblia ou o IDE Boas Notícias no celular e depois abrir no computador, meu progresso continua salvo?',
+      assistant: 'O coração do entendido adquire o conhecimento (Provérbios 18:15). Na versão 3.4.0 do 1Convite, toda a sua evolução na Bíblia, no IDE Boas Notícias, no Café com Deus, na Trilha e na Mulher Virtuosa é gravada de forma isolada por conta no Turso Cloud (tb_usuario_estado_modulos), sincronizando automaticamente entre celular, APK e computador.'
     }
   ];
 

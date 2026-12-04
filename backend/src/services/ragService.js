@@ -43,6 +43,16 @@ class RagService {
         title: 'IDE Boas Notícias — Bloco 4: A Igreja, o Batismo e a Consumação do Reino Eterno',
         category: 'IDE Boas Notícias (Aulas 22–28)',
         content: 'O nascimento da Igreja, crer e ser batizado sem barreiras (Marcos 16:15-16), sepultados e ressuscitados com Cristo, nenhuma condenação, volta do Rei e Novos Céus e Nova Terra.'
+      },
+      {
+        title: 'Memória Persistente por Usuário (1Convite v3.4.0)',
+        category: 'Plataforma & Progresso na Nuvem',
+        content: 'Todo o progresso de leitura/audição da Bíblia Sagrada, das 28 aulas do IDE Boas Notícias, do Café com Deus, da Trilha e do Planner Mulher Virtuosa é salvo de forma isolada por user_contact no Turso Cloud (tb_usuario_estado_modulos), mantendo sincronização entre celular, APK Android e computador.'
+      },
+      {
+        title: 'Convites VIP de 1 Ano (365 dias)',
+        category: 'Vouchers & Multiplicação do Reino',
+        content: 'Os Convites VIP do 1Convite concedem 365 dias (1 ano) de acesso total ao ecossistema, incluindo Bíblia, IDE, TemploFit, E-books, Mulher Virtuosa e Biblioteca do Pregador, com redirecionamento direto do cartão do convite para o cadastro.'
       }
     ];
     this.k1 = 1.5;

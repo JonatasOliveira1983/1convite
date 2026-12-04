@@ -132,7 +132,7 @@ export const MCP_TOOLS_CATALOG = [
   },
   {
     name: 'get_payment_plans',
-    description: 'Retorna os planos anuais oficiais do 1Convite (1, 3 e 5 convites VIP de 180 dias) e o status de configuração Asaas/Resend.',
+    description: 'Retorna os planos oficiais do 1Convite (mensal, anual e pacotes de convites VIP de 365 dias) e o status de configuração Asaas/Resend.',
     inputSchema: {
       type: 'object',
       properties: {}
@@ -167,6 +167,22 @@ export const MCP_TOOLS_CATALOG = [
         block: { type: 'integer', description: 'Filtro opcional por bloco (1 a 4)' },
         limit: { type: 'integer', default: 5 }
       }
+    }
+  },
+  {
+    name: 'get_user_progress',
+    description: 'Consulta a evolução salva no Turso Cloud (tb_usuario_estado_modulos) para um usuário específico nos módulos Bíblia, IDE Boas Notícias, Café com Deus, Trilha e Mulher Virtuosa.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        contact: { type: 'string', description: 'E-mail ou WhatsApp cadastrado do usuário' },
+        module_key: {
+          type: 'string',
+          enum: ['biblia', 'ide_estudos', 'cafe_com_deus', 'trilha', 'mulher_virtuosa'],
+          description: 'Filtro opcional de módulo'
+        }
+      },
+      required: ['contact']
     }
   }
 ];
@@ -453,6 +469,34 @@ class McpServer {
             apresentadores: ['Pedro (Instrutor)', 'Lívia (Perguntas & Leitura)'],
             total_encontrado: filtered.length,
             aulas: filtered
+          };
+          break;
+        }
+
+        case 'get_user_progress': {
+          const cleanContact = String(args.contact || '').trim().toLowerCase();
+          if (!cleanContact) throw new Error('Parâmetro contact é obrigatório.');
+          const modFilter = String(args.module_key || '').trim().toLowerCase();
+          const sql = modFilter
+            ? 'SELECT module_key, state_json, updated_at FROM tb_usuario_estado_modulos WHERE LOWER(user_contact) = $1 AND module_key = $2'
+            : 'SELECT module_key, state_json, updated_at FROM tb_usuario_estado_modulos WHERE LOWER(user_contact) = $1';
+          const params = modFilter ? [cleanContact, modFilter] : [cleanContact];
+          const dbRes = await pool.query(sql, params);
+          const modules = {};
+          for (const row of dbRes.rows || []) {
+            try {
+              modules[row.module_key] = {
+                updatedAt: row.updated_at,
+                state: JSON.parse(row.state_json || '{}')
+              };
+            } catch {
+              modules[row.module_key] = { updatedAt: row.updated_at, state: {} };
+            }
+          }
+          result = {
+            contact: cleanContact,
+            total_modulos_salvos: Object.keys(modules).length,
+            modules
           };
           break;
         }

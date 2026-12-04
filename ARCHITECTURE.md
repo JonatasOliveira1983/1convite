@@ -1,13 +1,21 @@
-# ARQUITETURA CANÔNICA DO SISTEMA 1CONVITE (`v3.3.0`)
+# ARQUITETURA CANÔNICA DO SISTEMA 1CONVITE (`v3.4.0`)
 
 > Documento canônico de arquitetura de software, topologia de nuvem, segurança Cloudflare, pagamentos Asaas em Produção, protocolo MCP/RAG e módulos do ecossistema.
-> Atualizado em: 2026-11-28 (`v3.3.0`).
+> Atualizado em: 2026-12-04 (`v3.4.0`).
 
 ---
 
 ## 1. Visão Geral e Ecossistema
 
-O **1Convite (`v3.3.0`)** é uma plataforma completa de edificação cristã diária, estudo bíblico, saúde física e multiplicação do Reino, operando na Web (Desktop e Mobile PWA) e em aplicativo nativo Android (Capacitor 8).
+O **1Convite (`v3.4.0`)** é uma plataforma completa de edificação cristã diária, estudo bíblico, saúde física e multiplicação do Reino, operando na Web (Desktop e Mobile PWA) e em aplicativo nativo Android (Capacitor 8).
+
+### Memória Persistente Unificada por Usuário (`tb_usuario_estado_modulos`)
+- Todo o progresso de uso é isolado por `user_contact` no Turso Cloud via `/api/v1/usuario/progresso` (e exposto para agentes pela ferramenta MCP `get_user_progress`):
+  - `biblia`: capítulos lidos/ouvidos por livro, último livro/capítulo aberto e marcação em lote por livro.
+  - `ide_estudos`: aulas concluídas (28 lições), anotações e progresso do podcast.
+  - `cafe_com_deus`: dias concluídos (365 dias).
+  - `trilha`: plano (`12m`/`18m`), dia atual, sequência (*streak*) e dias concluídos.
+  - `mulher_virtuosa`: hábitos diários e plano de leitura.
 
 ### Módulos Principais do Aplicativo (`/app`)
 1. **IDE Boas Notícias — Identidade, Destino e Eternidade (28 Aulas):**

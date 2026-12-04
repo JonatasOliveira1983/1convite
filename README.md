@@ -1,4 +1,4 @@
-# 1Convite (`v3.3.0`) — Ecossistema Completo
+# 1Convite (`v3.4.0`) — Ecossistema Completo
 
 Plataforma cristã completa que integra a Palavra de Deus, devocionais diários, saúde física (TemploFit), mentoria bíblica (LAYA + RAG BM25), biblioteca do pregador, planner feminino e multiplicação do Reino via Convites VIP.
 
@@ -25,7 +25,9 @@ Plataforma cristã completa que integra a Palavra de Deus, devocionais diários,
 
 - **IDE Boas Notícias (28 Aulas + Podcast Pedro & Lívia):** Jornada bíblica completa de Gênesis ao Apocalipse (**I**dentidade, **D**estino e **E**ternidade), liberada para todos os usuários ativos, com 27 episódios em MP3 gerados via Gemini Studio, Guia de Estudos em lista vertical com Perguntas & Respostas (respostas em vermelho), PDF A4 multi-páginas, Anotações (`Meu Diário`), Quiz, aba separada `Igrejas & Batismo` (GPS + OpenStreetMap + Marco Zero) e Certificado.
 - **Navegação Unificada & Tema:** Menu Lateral retrátil único (`☰`) para Desktop, Mobile e Android, com controle centralizado de **Modo Claro / Modo Escuro**, **Painel ADM** e **Sair da Conta**.
-- **Acesso Fechado & Convites VIP:** Entrada no `/app` exclusiva para assinantes (e-mail e senha de compra ativa) ou portadores de **Código de Convite VIP** (180 dias gratuitos). Inclui gerador de **Voucher Vertical de Luxo** (PNG, PDF e compartilhamento rico no WhatsApp) e compra avulsa ou em pacotes (`Sementeira`, `Colheita`, `Embaixadores`).
+- **Acesso Fechado & Convites VIP (365 dias):** Entrada no `/app` exclusiva para assinantes (e-mail e senha de compra ativa) ou portadores de **Código de Convite VIP** (1 ano / 365 dias gratuitos com acesso total aos módulos). O link do convite redireciona direto para o cadastro com o código preenchido. Inclui gerador de **Voucher Vertical de Luxo** (PNG, PDF e compartilhamento rico no WhatsApp) e pacotes (`Sementeira`, `Colheita`, `Embaixadores`).
+- **Memória Persistente por Usuário (Turso Cloud):** Evolução sincronizada entre celular, APK e computador via `tb_usuario_estado_modulos` (`/api/v1/usuario/progresso`) para **Bíblia Sagrada** (capítulos ouvidos/lidos, último livro/capítulo e botão de conclusão por livro), **IDE Boas Notícias** (28 aulas), **Café com Deus**, **Trilha** e **Mulher Virtuosa**.
+- **UI Unslop & Mídia Leve:** Telas refinadas com foco acessível, alvos de toque confortáveis (`>= 44px`), modo claro corrigido no modal de voucher e cenas em WebP leve (`hero_bg.webp` e `login_sunset_bg.webp`) com partículas/fagulhas.
 - **Bíblia Sagrada (ACF):** 31.106 versículos com navegação rápida mobile (Livro, Capítulo, Versículo, busca sem acentos e filtro AT/NT em ícones SVG), paisagens sonoras simultâneas (Chuva, Ondas, Piano), destaques e anotações. Narração oficial por capítulo via API **Beblia** (`https://beblia.bible/BibleAudio/portuguese/{livro}/{cap}.mp3` — porta HTTPS padrão `443`, sem `:81`) com proxy no backend e fallback automático para **LibriVox / Internet Archive**.
 - **Café com Deus (365 Dias), Desafio do Dia & Trilha 30 Dias:** Meditações guiadas e sistema de **Chaminhas** isolado por conta.
 - **TemploFit (Corpo & Treino):** Jornada 6 Meses em Casa (30 sessões), 19 programas OpenGym, catálogo com +5.600 exercícios, mapa de calor anual, gráfico de peso e recordes pessoais (PR).

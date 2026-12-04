@@ -1,14 +1,13 @@
 {
-  "version": "v3.2.0",
-  "build": "2026112701",
-  "releaseDate": "2026-11-27",
+  "version": "v3.4.0",
+  "build": "2026120401",
+  "releaseDate": "2026-12-04",
   "minAppVersion": "1.0.0",
   "changelog": [
-    "Nova área Convites VIP com Voucher Vertical de Luxo (fundo rajado dourado, dedicatória, QR Code, PDF, PNG e envio com imagem no WhatsApp).",
-    "3 Pacotes Especiais de Convites VIP (Sementeira 10x, Colheita 15x e Embaixadores do Reino 20x) + compra avulsa por R$ 24,99.",
-    "Ativação do Asaas em Produção Real (PIX, Cartão, Webhooks) e fila sequencial anti-429 no Resend com e-mails transacionais otimizados.",
-    "Banco de dados Turso 100% isolado por conta (avatar Admin, chaminhas, lojinha e trilha 30 dias).",
-    "Otimização de performance (58 imagens comprimidas, mentores em 25 KB, code-splitting) e eliminação da tela branca no PWA/Android (#070A10)."
+    "Memória persistente unificada no Turso Cloud (tb_usuario_estado_modulos) isolada por usuário para Bíblia, IDE Boas Notícias, Café com Deus, Trilha e Mulher Virtuosa.",
+    "Botão rápido na Bíblia para marcar/desmarcar livro completo como concluído e sincronização automática de último livro e capítulo entre celular, APK e PC.",
+    "Convites VIP de 365 dias (1 ano) com redirecionamento direto do cartão para o cadastro com código preenchido e liberação automática de acesso total (incluindo módulos extras).",
+    "UI refinada com protocolo Unslop (modo claro do modal de voucher corrigido, alvos de toque >= 44px e foco acessível) e substituição dos vídeos pesados por WebP leve (-8,17 MB) mantendo partículas e fagulhas."
   ],
-  "updateTimestamp": 1795758000000
+  "updateTimestamp": 1796420000000
 }
