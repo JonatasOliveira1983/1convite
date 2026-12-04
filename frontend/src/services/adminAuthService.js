@@ -413,6 +413,10 @@ export const adminAuthService = {
             localStorage.setItem('1convite_user_name', data.user?.name || name.trim());
             localStorage.setItem('1convite_user_email', data.user?.contact || contact.trim());
             localStorage.setItem('1convite-premium', data.isVip ? 'true' : 'false');
+            localStorage.setItem(
+              '1convite_entitlements',
+              JSON.stringify(Array.isArray(data.user?.entitlements) ? data.user.entitlements : [])
+            );
             if (data.user?.plan) localStorage.setItem('1convite_premium_plan', data.user.plan);
             if (data.expiryTimestamp) localStorage.setItem('1convite_premium_expiry', String(data.expiryTimestamp));
           }
@@ -625,11 +629,17 @@ export const adminAuthService = {
 
   async validateVoucherAsync(code) {
     const cleanCode = (code || '').trim().toUpperCase();
+    let guestName = '';
+    let guestEmail = '';
+    try {
+      guestName = localStorage.getItem('1convite_user_name') || '';
+      guestEmail = localStorage.getItem('1convite_user_email') || '';
+    } catch {}
     try {
       const resp = await fetch(`${API_BASE}/vouchers/validate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: cleanCode })
+        body: JSON.stringify({ code: cleanCode, guestName, guestEmail })
       });
       if (resp.ok) {
         const data = await resp.json();

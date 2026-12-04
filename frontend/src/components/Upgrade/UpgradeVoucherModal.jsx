@@ -31,7 +31,7 @@ export default function UpgradeVoucherModal({ isOpen, onClose, onActivatePremium
     if (res.success) {
       setVoucherSuccess('Convite ativado com sucesso! Acesso completo liberado.');
       setTimeout(() => {
-        onActivatePremium(clean);
+        onActivatePremium(clean, res);
         onClose();
       }, 1200);
     } else {

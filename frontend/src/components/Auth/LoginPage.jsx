@@ -116,7 +116,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
       return;
     }
     if (!vipCode.trim()) {
-      setErrorMsg('Para criar conta sem comprar um plano, informe um Código de Convite VIP válido (6 meses grátis) ou adquira um pacote.');
+      setErrorMsg('Para criar conta sem comprar um plano, informe um Código de Convite VIP válido (1 ano grátis) ou adquira um pacote.');
       return;
     }
 
@@ -152,7 +152,10 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
           isAdmin: res.isAdmin,
           isPremium: res.isVip || res.isAdmin,
           plan: res.user.plan,
-          expiry: res.expiryTimestamp
+          expiry: res.expiryTimestamp,
+          entitlements: Array.isArray(res.user.entitlements)
+            ? res.user.entitlements
+            : (res.isVip || res.isAdmin ? ['ebooks', 'pregador', 'mulher_virtuosa'] : [])
         });
       }
     }, 900);

@@ -107,10 +107,12 @@ export default function AdminPanel({ onOpenApp, onOpenLanding, onLogout }) {
     setTimeout(() => setCopiedCode(''), 3000);
   };
 
-  const handleSendWhatsApp = (code, notes = '') => {
-    const link = `${window.location.origin}?convite=vip&de=Jonatas&vip=${code}`;
+  const handleSendWhatsApp = (code, notes = '', daysValid = 365) => {
+    const link = `${window.location.origin}?convite=vip&de=Jonatas&vip=${encodeURIComponent(code)}`;
     const saudacao = notes ? `Olá ${notes}! ` : 'Olá! ';
-    const msg = `${saudacao}Separei um Vale-Presente Digital do 1Convite para você: 6 meses (180 dias) gratuitos de acesso completo! Abra seu convite aqui: ${link} (Código: ${code})`;
+    const d = Number(daysValid) || 365;
+    const periodoTxt = d >= 360 && d <= 370 ? '1 ano (365 dias)' : d === 180 ? '6 meses (180 dias)' : `${d} dias`;
+    const msg = `${saudacao}Separei um Vale-Presente Digital do 1Convite para você: ${periodoTxt} gratuitos de acesso completo! Abra seu convite aqui: ${link} (Código: ${code})`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
@@ -979,7 +981,7 @@ export default function AdminPanel({ onOpenApp, onOpenLanding, onLogout }) {
                           </td>
                           <td>
                             <div className="admin-actions-inline">
-                              <button type="button" className="admin-mini-btn success" onClick={() => handleSendWhatsApp(v.code, v.notes)}>
+                              <button type="button" className="admin-mini-btn success" onClick={() => handleSendWhatsApp(v.code, v.notes, v.daysValid)}>
                                 WhatsApp
                               </button>
                               <button type="button" className="admin-mini-btn info" onClick={() => handleCopyLink(v.code)}>

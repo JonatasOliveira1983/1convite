@@ -2683,7 +2683,7 @@ app.post('/api/v1/auth/register', async (req, res) => {
       return res.json({
         success: false,
         requiresPlan: true,
-        message: 'O acesso ao 1Convite é exclusivo para assinantes ou convidados. Adquira um plano ou informe um Código de Convite VIP válido para usar por 6 meses gratuitos.',
+        message: 'O acesso ao 1Convite é exclusivo para assinantes ou convidados. Adquira um plano ou informe um Código de Convite VIP válido.',
       });
     }
 
@@ -2715,6 +2715,7 @@ app.post('/api/v1/auth/register', async (req, res) => {
 
     const nowIso = new Date().toISOString();
     const expiryTimestamp = isVip ? String(Date.now() + daysValid * 24 * 60 * 60 * 1000) : null;
+    const vipEntitlements = isVip ? ['ebooks', 'pregador', 'mulher_virtuosa'] : [];
     const existing = await dbGet('SELECT * FROM tb_acessos_usuarios WHERE LOWER(contact) = $1', [cleanContactLower]);
 
     let userObj;
@@ -2724,11 +2725,12 @@ app.post('/api/v1/auth/register', async (req, res) => {
       const nextVip = cleanVip || existing.vip_code || null;
       const nextExp = expiryTimestamp || existing.expiry_timestamp || null;
       const nextCount = Number(existing.access_count || 0) + 1;
+      const mergedEnts = Array.from(new Set([...parseEntitlements(existing.entitlements_json), ...vipEntitlements]));
       await dbRun(
         `UPDATE tb_acessos_usuarios
-         SET name = $1, password = COALESCE(NULLIF($2, ''), password), type = $3, plan = $4, vip_code = $5, expiry_timestamp = $6, last_login = $7, access_count = $8
-         WHERE id = $9`,
-        [cleanName, cleanPass, nextType, nextPlan, nextVip, nextExp, nowIso, nextCount, existing.id]
+         SET name = $1, password = COALESCE(NULLIF($2, ''), password), type = $3, plan = $4, vip_code = $5, expiry_timestamp = $6, entitlements_json = $7, last_login = $8, access_count = $9
+         WHERE id = $10`,
+        [cleanName, cleanPass, nextType, nextPlan, nextVip, nextExp, JSON.stringify(mergedEnts), nowIso, nextCount, existing.id]
       );
       userObj = {
         id: existing.id,
@@ -2738,6 +2740,7 @@ app.post('/api/v1/auth/register', async (req, res) => {
         plan: nextPlan,
         vipCode: nextVip,
         expiryTimestamp: nextExp ? Number(nextExp) : null,
+        entitlements: mergedEnts,
         createdAt: existing.created_at,
         lastLogin: nowIso,
         accessCount: nextCount
@@ -2746,9 +2749,9 @@ app.post('/api/v1/auth/register', async (req, res) => {
       const newId = 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
       const type = isVip ? 'vip' : 'gratis';
       await dbRun(
-        `INSERT INTO tb_acessos_usuarios (id, name, contact, password, type, plan, vip_code, expiry_timestamp, created_at, last_login, access_count)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-        [newId, cleanName, cleanContact, cleanPass, type, plan, cleanVip || null, expiryTimestamp, nowIso, nowIso, 1]
+        `INSERT INTO tb_acessos_usuarios (id, name, contact, password, type, plan, vip_code, expiry_timestamp, entitlements_json, created_at, last_login, access_count)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [newId, cleanName, cleanContact, cleanPass, type, plan, cleanVip || null, expiryTimestamp, JSON.stringify(vipEntitlements), nowIso, nowIso, 1]
       );
       userObj = {
         id: newId,
@@ -2758,6 +2761,7 @@ app.post('/api/v1/auth/register', async (req, res) => {
         plan,
         vipCode: cleanVip || null,
         expiryTimestamp: expiryTimestamp ? Number(expiryTimestamp) : null,
+        entitlements: vipEntitlements,
         createdAt: nowIso,
         lastLogin: nowIso,
         accessCount: 1
@@ -3500,10 +3504,26 @@ app.post('/api/v1/vouchers/validate', async (req, res) => {
 
     const daysValid = Number(voucher.days_valid) || 365;
     const giftedByName = voucher.gifted_by_name || '';
+    const vipEntitlements = ['ebooks', 'pregador', 'mulher_virtuosa'];
+    const expiryTimestamp = Date.now() + daysValid * 24 * 60 * 60 * 1000;
+    const cleanGuestEmail = String(guestEmail || '').trim().toLowerCase();
+
+    if (cleanGuestEmail && cleanGuestEmail !== 'convidado@1convite.com.br' && cleanGuestEmail !== 'membro@1convite.com') {
+      const existingUser = await dbGet('SELECT * FROM tb_acessos_usuarios WHERE LOWER(contact) = $1', [cleanGuestEmail]);
+      if (existingUser) {
+        const mergedEnts = Array.from(new Set([...parseEntitlements(existingUser.entitlements_json), ...vipEntitlements]));
+        await dbRun(
+          `UPDATE tb_acessos_usuarios
+           SET type = 'vip', plan = $1, vip_code = $2, expiry_timestamp = $3, entitlements_json = $4
+           WHERE id = $5`,
+          [`Membro VIP (${cleanCode})`, cleanCode, String(expiryTimestamp), JSON.stringify(mergedEnts), existingUser.id]
+        );
+      }
+    }
 
     if (guestEmail && String(guestEmail).includes('@') && isResendConfigured()) {
       sendInviteRedeemedEmail({
-        to: String(guestEmail).trim().toLowerCase(),
+        to: cleanGuestEmail,
         name: guestName || 'Convidado(a)',
         giftedByName,
         voucherCode: cleanCode,
@@ -3515,6 +3535,8 @@ app.post('/api/v1/vouchers/validate', async (req, res) => {
     res.json({
       success: true,
       daysValid,
+      expiryTimestamp,
+      entitlements: vipEntitlements,
       code: cleanCode,
       giftedByName,
     });

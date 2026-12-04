@@ -3281,6 +3281,7 @@ Em nome de Jesus, Amém.`;
           }
           setPortalConviteData(null);
           setIsLoggedIn(false);
+          navigateAppRoute(true);
         }}
         onDismiss={() => {
           setPortalConviteData(null);
@@ -10369,11 +10370,22 @@ Em nome de Jesus, Amém.`;
         <UpgradeVoucherModal
           isOpen={showUpgradeModal}
           onClose={() => setShowUpgradeModal(false)}
-          onActivatePremium={(code) => {
+          onActivatePremium={(code, voucherData) => {
             setIsPremiumUser(true);
+            const nextEnts = Array.isArray(voucherData?.entitlements) && voucherData.entitlements.length
+              ? voucherData.entitlements
+              : ['ebooks', 'pregador', 'mulher_virtuosa'];
+            setUserEntitlements((prev) => Array.from(new Set([...prev, ...nextEnts])));
+            if (voucherData?.expiryTimestamp) {
+              setUserVipExpiry(Number(voucherData.expiryTimestamp));
+            }
             try {
               localStorage.setItem('1convite-premium', 'true');
               localStorage.setItem('1convite-voucher-used', code);
+              localStorage.setItem('1convite_entitlements', JSON.stringify(nextEnts));
+              if (voucherData?.expiryTimestamp) {
+                localStorage.setItem('1convite_premium_expiry', String(voucherData.expiryTimestamp));
+              }
             } catch (e) {
               console.error(e);
             }
