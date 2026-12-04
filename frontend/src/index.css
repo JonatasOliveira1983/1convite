@@ -3053,8 +3053,8 @@ body.dark-mode .memoria-card-back {
   top: calc(env(safe-area-inset-top, 8px) + 10px);
   left: 12px;
   z-index: 1100;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(11, 13, 20, 0.88);
@@ -3066,6 +3066,11 @@ body.dark-mode .memoria-card-back {
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.mobile-menu-fab:active {
+  transform: scale(0.96);
 }
 
 body.light-mode .mobile-menu-fab,
@@ -3122,8 +3127,8 @@ body.light-mode .mobile-menu-fab,
 }
 
 .sidebar-toggle-btn {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -3133,6 +3138,7 @@ body.light-mode .mobile-menu-fab,
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.12s ease;
 }
 
 .sidebar-toggle-btn:hover {
@@ -3152,6 +3158,7 @@ body.light-mode .mobile-menu-fab,
   align-items: center;
   gap: 11px;
   width: 100%;
+  min-height: 42px;
   padding: 10px 12px;
   border: none;
   border-radius: 12px;
@@ -3163,8 +3170,21 @@ body.light-mode .mobile-menu-fab,
   text-decoration: none;
   cursor: pointer;
   text-align: left;
-  transition: all 0.18s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
   box-sizing: border-box;
+}
+
+.desktop-nav-item:active {
+  transform: scale(0.99);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--orange, #f97316);
+  outline-offset: 2px;
 }
 
 .desktop-nav-item:hover {

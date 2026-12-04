@@ -16,27 +16,16 @@
   padding: 0 16px;
 }
 
-/* Background Imersivo com Movimento Ken Burns Contínuo */
+/* Background Imersivo Estático (Performance Mobile) */
 .c6-bg-media {
   position: absolute;
-  inset: -2%;
-  width: 104%;
-  height: 104%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: center 20%;
-  filter: brightness(0.95) saturate(1.05);
-  animation: c6KenBurnsSmooth 24s ease-in-out infinite alternate;
+  filter: brightness(0.92) saturate(1.04);
   pointer-events: none;
-  transform-origin: center center;
-}
-
-@keyframes c6KenBurnsSmooth {
-  0% {
-    transform: scale(1.0);
-  }
-  100% {
-    transform: scale(1.04);
-  }
 }
 
 /* Vinheta Superior e Inferior para legibilidade perfeita */
@@ -105,12 +94,12 @@
   padding: 24px 20px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 30px rgba(0, 0, 0, 0.35);
   box-sizing: border-box;
-  animation: c6SheetFloatIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: c6SheetFloatIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes c6SheetFloatIn {
   from {
-    transform: translateY(30px) scale(0.97);
+    transform: translateY(16px) scale(0.98);
     opacity: 0;
   }
   to {
@@ -166,6 +155,7 @@
 
 .c6-pillar-item {
   flex: 1;
+  min-height: 52px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -173,16 +163,21 @@
   gap: 6px;
   background: none;
   border: none;
+  border-radius: 12px;
   color: #E2E8F0;
   cursor: pointer;
-  padding: 4px 6px;
-  transition: transform 0.15s ease, color 0.15s ease;
+  padding: 8px 6px;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
   font-family: inherit;
 }
 
 .c6-pillar-item:hover {
-  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.06);
   color: #FBBF24;
+}
+
+.c6-pillar-item:active {
+  transform: scale(0.98);
 }
 
 .c6-pillar-icon {
@@ -208,7 +203,7 @@
 .c6-btn-primary {
   width: 100%;
   height: 50px;
-  border-radius: 16px;
+  border-radius: 14px;
   border: none;
   background: #FACC15;
   color: #0F172A;
@@ -220,30 +215,28 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 4px 18px rgba(250, 204, 21, 0.35);
-  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  transition: background-color 0.15s ease, transform 0.12s ease;
   margin-bottom: 10px;
   font-family: inherit;
 }
 
 .c6-btn-primary:hover {
   background: #FDE047;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 22px rgba(250, 204, 21, 0.45);
 }
 
 .c6-btn-primary:active {
-  transform: translateY(1px);
+  transform: scale(0.99);
 }
 
 /* Linha 4: Botão Secundário Noturno */
 .c6-btn-secondary {
   width: 100%;
   height: 48px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(30, 41, 59, 0.65);
-  color: #93C5FD;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(30, 41, 59, 0.72);
+  color: #E2E8F0;
   font-size: 0.9rem;
   font-weight: 700;
   display: flex;
@@ -251,14 +244,27 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
   font-family: inherit;
 }
 
 .c6-btn-secondary:hover {
-  background: rgba(30, 41, 59, 0.9);
-  color: #BFDBFE;
-  border-color: rgba(147, 197, 253, 0.3);
+  background: rgba(30, 41, 59, 0.92);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.c6-btn-secondary:active {
+  transform: scale(0.99);
+}
+
+.c6-btn-primary:focus-visible,
+.c6-btn-secondary:focus-visible,
+.c6-pillar-item:focus-visible,
+.c6-drawer-back-btn:focus-visible,
+.c6-back-landing-btn:focus-visible {
+  outline: 2px solid #FACC15;
+  outline-offset: 2px;
 }
 
 /* ── GAVETA EXPANSÍVEL DE LOGIN & CADASTRO ── */
@@ -292,16 +298,19 @@
 }
 
 .c6-drawer-back-btn {
+  min-height: 36px;
   background: none;
   border: none;
-  color: #94A3B8;
-  font-size: 0.8rem;
+  color: #CBD5E1;
+  font-size: 0.82rem;
+  font-weight: 600;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
+  padding: 6px 10px;
   border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .c6-drawer-back-btn:hover {
@@ -376,10 +385,11 @@
 
 .c6-back-landing-btn {
   position: fixed;
-  top: 18px;
-  left: 18px;
+  top: 16px;
+  left: 16px;
   z-index: 30;
-  background: rgba(15, 23, 42, 0.72);
+  min-height: 38px;
+  background: rgba(15, 23, 42, 0.78);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #f8fafc;
@@ -388,7 +398,7 @@
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .c6-back-landing-btn:hover {

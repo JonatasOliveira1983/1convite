@@ -34,17 +34,17 @@
   position: absolute;
   top: 16px;
   right: 16px;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.06);
   border: none;
-  color: #AAA;
+  color: #CBD5E1;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .uv-close-btn:hover {
@@ -98,15 +98,16 @@
 
 .uv-tab-chip {
   flex: 1;
-  padding: 8px;
+  min-height: 40px;
+  padding: 8px 10px;
   border-radius: 9px;
   border: none;
   background: transparent;
-  color: #AAA;
-  font-size: 0.8rem;
+  color: #9CA3AF;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .uv-tab-chip.active {
@@ -131,9 +132,9 @@
 }
 
 .uv-plan-card.uv-featured {
-  border-color: rgba(249, 115, 22, 0.5);
-  background: linear-gradient(180deg, rgba(249, 115, 22, 0.08) 0%, #18181D 100%);
-  box-shadow: 0 8px 30px rgba(249, 115, 22, 0.15);
+  border-color: rgba(249, 115, 22, 0.55);
+  background: #1C1917;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
 .uv-badge-highlight {
@@ -227,30 +228,35 @@
 
 .uv-plan-btn {
   width: 100%;
-  padding: 12px;
+  min-height: 46px;
+  padding: 12px 16px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.06);
   color: #FFF;
   font-weight: 700;
   font-size: 0.88rem;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
 .uv-plan-btn:hover {
   background: rgba(255, 255, 255, 0.12);
 }
 
+.uv-plan-btn:active {
+  transform: scale(0.99);
+}
+
 .uv-btn-featured {
-  background: linear-gradient(135deg, #F97316 0%, #EA580C 100%);
+  background: #EA580C;
   border: none;
-  box-shadow: 0 4px 18px rgba(249, 115, 22, 0.4);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 
 .uv-btn-featured:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 24px rgba(249, 115, 22, 0.5);
+  background: #C2410C;
 }
 
 /* Voucher */
@@ -317,19 +323,32 @@
 
 .uv-voucher-submit {
   width: 100%;
-  padding: 12px;
+  min-height: 46px;
+  padding: 12px 16px;
   border-radius: 12px;
-  background: #22C55E;
+  background: #16A34A;
   border: none;
   color: #FFF;
   font-weight: 800;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, transform 0.12s ease;
 }
 
 .uv-voucher-submit:hover {
-  background: #16A34A;
+  background: #15803D;
+}
+
+.uv-voucher-submit:active {
+  transform: scale(0.99);
+}
+
+.uv-close-btn:focus-visible,
+.uv-tab-chip:focus-visible,
+.uv-plan-btn:focus-visible,
+.uv-voucher-submit:focus-visible {
+  outline: 2px solid #F97316;
+  outline-offset: 2px;
 }
 
 .uv-msg-error {
@@ -347,32 +366,38 @@
 }
 
 /* ── SUPORTE AO MODO CLARO ── */
-body:not(.dark-mode) .uv-modal-card {
+body:not(.dark-mode) .uv-modal {
   background: #FFFFFF;
   border-color: #E5E7EB;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
 }
 
-body:not(.dark-mode) .uv-modal-title {
+body:not(.dark-mode) .uv-title {
   color: #111827;
+}
+
+body:not(.dark-mode) .uv-subtitle {
+  color: #4B5563;
 }
 
 body:not(.dark-mode) .uv-close-btn {
   background: #F3F4F6;
-  border-color: #E5E7EB;
+  border: 1px solid #E5E7EB;
   color: #111827;
 }
 
-body:not(.dark-mode) .uv-tab-btn {
+body:not(.dark-mode) .uv-tabs-row {
   background: #F3F4F6;
   border-color: #E5E7EB;
+}
+
+body:not(.dark-mode) .uv-tab-chip {
   color: #4B5563;
 }
 
-body:not(.dark-mode) .uv-tab-btn.active {
+body:not(.dark-mode) .uv-tab-chip.active {
   background: #FFF7ED;
-  border-color: #FDBA74;
-  color: #EA580C;
+  color: #C2410C;
 }
 
 body:not(.dark-mode) .uv-plan-card {
@@ -381,16 +406,25 @@ body:not(.dark-mode) .uv-plan-card {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
 }
 
-body:not(.dark-mode) .uv-plan-name {
+body:not(.dark-mode) .uv-plan-card.uv-featured {
+  background: #FFFBF5;
+  border-color: #FB923C;
+}
+
+body:not(.dark-mode) .uv-plan-name,
+body:not(.dark-mode) .uv-value {
   color: #111827;
 }
 
-body:not(.dark-mode) .uv-plan-price-num {
-  color: #111827;
-}
-
-body:not(.dark-mode) .uv-feat-item {
+body:not(.dark-mode) .uv-plan-desc,
+body:not(.dark-mode) .uv-plan-features li {
   color: #374151;
+}
+
+body:not(.dark-mode) .uv-plan-btn:not(.uv-btn-featured) {
+  background: #F3F4F6;
+  border-color: #D1D5DB;
+  color: #111827;
 }
 
 body:not(.dark-mode) .uv-voucher-box {
@@ -399,17 +433,17 @@ body:not(.dark-mode) .uv-voucher-box {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
 }
 
-body:not(.dark-mode) .uv-voucher-box h4 {
+body:not(.dark-mode) .uv-voucher-heading {
   color: #111827;
 }
 
-body:not(.dark-mode) .uv-voucher-box p {
+body:not(.dark-mode) .uv-voucher-desc {
   color: #4B5563;
 }
 
 body:not(.dark-mode) .uv-voucher-input {
   background: #F9FAFB;
-  border-color: #E5E7EB;
+  border-color: #D1D5DB;
   color: #111827;
 }
 
