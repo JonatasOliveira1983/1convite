@@ -72,6 +72,47 @@ function isWalkable(walls, c, r, doors = null, allowDoor = false) {
   return true;
 }
 
+// Menor caminho real no labirinto (BFS) para os olhos retornarem à Casa das Sombras sem travar nas paredes
+function findNextStepBFS(walls, doors, startC, startR, targetC, targetR) {
+  const sc = ((startC % COLS) + COLS) % COLS;
+  const tc = ((targetC % COLS) + COLS) % COLS;
+  if (sc === tc && startR === targetR) return null;
+
+  const visited = new Uint8Array(COLS * ROWS);
+  visited[startR * COLS + sc] = 1;
+  const queue = [];
+
+  for (const d of DIR_KEYS) {
+    const nc = ((sc + DIRS[d].dx) % COLS + COLS) % COLS;
+    const nr = startR + DIRS[d].dy;
+    if (!isWalkable(walls, nc, nr, doors, true)) continue;
+    if (nc === tc && nr === targetR) return d;
+    const idx = nr * COLS + nc;
+    if (!visited[idx]) {
+      visited[idx] = 1;
+      queue.push({ c: nc, r: nr, firstDir: d });
+    }
+  }
+
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    for (const d of DIR_KEYS) {
+      const nc = ((cur.c + DIRS[d].dx) % COLS + COLS) % COLS;
+      const nr = cur.r + DIRS[d].dy;
+      if (!isWalkable(walls, nc, nr, doors, true)) continue;
+      if (nc === tc && nr === targetR) return cur.firstDir;
+      const idx = nr * COLS + nc;
+      if (!visited[idx]) {
+        visited[idx] = 1;
+        queue.push({ c: nc, r: nr, firstDir: cur.firstDir });
+      }
+    }
+  }
+
+  return null;
+}
+
 function buildInitialGameState(level, upgrades, carryScore = 0) {
   const walls = [];
   const doors = new Set();
@@ -548,13 +589,16 @@ export default function TrilhaDaLuzGame({
       if (candidates.length === 0) return;
 
       let chosen = candidates[0];
-      if (sh.state === 'frightened') {
+      if (sh.state === 'returning') {
+        const bfsDir = findNextStepBFS(st.walls, st.doors, c, r, sh.home.c, sh.home.r);
+        if (bfsDir) {
+          chosen = bfsDir;
+        }
+      } else if (sh.state === 'frightened') {
         chosen = candidates[Math.floor(Math.random() * candidates.length)];
       } else {
         let target = sh.scatter;
-        if (sh.state === 'returning') {
-          target = sh.home;
-        } else if (sh.state === 'chase') {
+        if (sh.state === 'chase') {
           const px = st.player.x;
           const py = st.player.y;
           const pd = DIRS[st.player.dir];
@@ -720,14 +764,16 @@ export default function TrilhaDaLuzGame({
         st.shadows.forEach((sh) => {
           if (sh.state !== 'returning') {
             sh.state = 'frightened';
-            const tmpC = sh.fromC;
-            const tmpR = sh.fromR;
-            sh.fromC = sh.toC;
-            sh.fromR = sh.toR;
-            sh.toC = tmpC;
-            sh.toR = tmpR;
-            sh.moveT = 1 - sh.moveT;
-            sh.dir = DIRS[sh.dir].opp;
+            if (!sh.inHouse) {
+              const tmpC = sh.fromC;
+              const tmpR = sh.fromR;
+              sh.fromC = sh.toC;
+              sh.fromR = sh.toR;
+              sh.toC = tmpC;
+              sh.toR = tmpR;
+              sh.moveT = 1 - sh.moveT;
+              sh.dir = DIRS[sh.dir].opp;
+            }
           }
         });
       }
@@ -781,6 +827,11 @@ export default function TrilhaDaLuzGame({
           if (sh.state === 'returning' && sh.fromC === sh.home.c && sh.fromR === sh.home.r) {
             sh.state = globalMode;
             sh.inHouse = true;
+            sh.releaseDelay = 0.75;
+            sh.toC = sh.home.c;
+            sh.toR = sh.home.r;
+            sh.moveT = 1;
+            break;
           }
           pickNextGhostStep(st, sh);
         }
@@ -792,6 +843,7 @@ export default function TrilhaDaLuzGame({
         if (sh.state !== 'returning' && Math.hypot(p.x - sh.x, p.y - sh.y) < 0.68) {
           if (sh.state === 'frightened') {
             sh.state = 'returning';
+            sh.inHouse = false;
             st.banishCombo += 1;
             const bonus = 200 * Math.pow(2, Math.min(st.banishCombo - 1, 3));
             st.score += bonus;
@@ -808,6 +860,7 @@ export default function TrilhaDaLuzGame({
               st.shields -= 1;
               p.invuln = 2.0;
               sh.state = 'returning';
+              sh.inHouse = false;
               st.hitStop = 0.09;
               st.trauma = Math.min(1, st.trauma + 0.48);
               sfxShieldBlock();
