@@ -17,7 +17,8 @@ import {
   sfxRelic,
   sfxShieldBlock,
   sfxHurt,
-  sfxStageWin
+  sfxStageWin,
+  sfxCountdown
 } from './trilhaAudio';
 import { drawChaminhaHD, drawChaminhaDefeat, drawGhostHD, drawBiblePowerUpHD, drawFruitHD } from './trilhaSprites';
 import { playTap, isArcadeMuted, setArcadeMuted } from '../arcadeSounds';
@@ -48,14 +49,32 @@ function StarSvg({ filled = true, size = 14 }) {
   );
 }
 
-function isWalkable(walls, c, r) {
+const GAMEOVER_MESSAGES = [
+  {
+    text: 'Não desanime! A luz sempre vence a escuridão. Respire fundo e tente de novo!',
+    verse: 'João 1:5 — "A luz brilha nas trevas, e as trevas não a derrotaram."'
+  },
+  {
+    text: 'Nunca desista! Mesmo quando a chama parece pequena, Deus reacende a sua força!',
+    verse: 'Salmos 27:1 — "O Senhor é a minha luz e a minha salvação; de quem terei medo?"'
+  },
+  {
+    text: 'Cada passo na trilha deixa a sua fé mais forte. Acenda a chama novamente!',
+    verse: 'Josué 1:9 — "Seja forte e corajoso! Não se apavore nem desanime."'
+  }
+];
+
+function isWalkable(walls, c, r, doors = null, allowDoor = false) {
   if (r < 0 || r >= ROWS) return false;
   const wrappedC = ((c % COLS) + COLS) % COLS;
-  return !walls[r][wrappedC];
+  if (walls[r][wrappedC]) return false;
+  if (!allowDoor && doors && doors.has(`${wrappedC},${r}`)) return false;
+  return true;
 }
 
 function buildInitialGameState(level, upgrades, carryScore = 0) {
   const walls = [];
+  const doors = new Set();
   const pellets = new Set();
   const powers = new Set();
   let playerSpawn = { c: 7, r: 11 };
@@ -68,6 +87,7 @@ function buildInitialGameState(level, upgrades, carryScore = 0) {
     for (let c = 0; c < COLS; c++) {
       const ch = line[c] || '#';
       row.push(ch === '#');
+      if (ch === 'D') doors.add(`${c},${r}`);
       if (ch === '.') pellets.add(`${c},${r}`);
       if (ch === 'O') powers.add(`${c},${r}`);
       if (ch === 'P') playerSpawn = { c, r };
@@ -81,24 +101,37 @@ function buildInitialGameState(level, upgrades, carryScore = 0) {
   const powerMax = 7.0 + (upgrades.power || 0) * 1.5;
   const shieldsStart = upgrades.shield || 0;
 
-  const shadows = SHADOW_PROFILES.slice(0, level.shadowCount).map((prof, idx) => ({
-    ...prof,
-    fromC: ghostHome.c,
-    fromR: ghostHome.r,
-    toC: ghostHome.c,
-    toR: ghostHome.r,
-    moveT: 1,
-    x: ghostHome.c,
-    y: ghostHome.r,
-    dir: idx % 2 === 0 ? 'left' : 'right',
-    state: 'scatter',
-    releaseDelay: idx * 1.15,
-    home: ghostHome
-  }));
+  // Os fantasmas começam visíveis DENTRO da Casa das Sombras (c=6, 7, 8, 7; r=7)
+  const houseSlots = [
+    { c: ghostHome.c, r: ghostHome.r },
+    { c: ghostHome.c - 1, r: ghostHome.r },
+    { c: ghostHome.c + 1, r: ghostHome.r },
+    { c: ghostHome.c, r: ghostHome.r }
+  ];
+
+  const shadows = SHADOW_PROFILES.slice(0, level.shadowCount).map((prof, idx) => {
+    const slot = houseSlots[idx] || ghostHome;
+    return {
+      ...prof,
+      fromC: slot.c,
+      fromR: slot.r,
+      toC: slot.c,
+      toR: slot.r,
+      moveT: 1,
+      x: slot.c,
+      y: slot.r,
+      dir: 'up',
+      state: 'scatter',
+      inHouse: true,
+      releaseDelay: idx * 1.6,
+      home: ghostHome
+    };
+  });
 
   return {
     level,
     walls,
+    doors,
     pellets,
     powers,
     totalCollectibles: pellets.size + powers.size,
@@ -138,7 +171,7 @@ function buildInitialGameState(level, upgrades, carryScore = 0) {
     elapsed: 0,
     liveMsg: '',
     liveMsgTimer: 0,
-    status: 'playing'
+    status: 'ready' // ready (esperando START / contagem) | playing | paused | won | lost
   };
 }
 
@@ -164,7 +197,10 @@ export default function TrilhaDaLuzGame({
 
   const [activeLevel, setActiveLevel] = useState(TRILHA_LEVELS[0]);
   const [hud, setHud] = useState({ score: 0, lives: 3, shields: 0, powerLeft: 0, progressPct: 0, paused: false, dir: 'right', liveMsg: '' });
+  const [readyPhase, setReadyPhase] = useState(null); // 'waitStart' | 3 | 2 | 1 | 'go' | null
   const [victoryInfo, setVictoryInfo] = useState(null);
+  const [gameoverInfo, setGameoverInfo] = useState({ score: 0, progressPct: 0, msgIdx: 0 });
+  const countdownTimersRef = useRef([]);
 
   const canvasRef = useRef(null);
   const stateRef = useRef(null);
@@ -211,8 +247,43 @@ export default function TrilhaDaLuzGame({
     st.player.bufferTimer = 0.28;
   }, []);
 
+  const clearCountdownTimers = useCallback(() => {
+    countdownTimersRef.current.forEach((id) => clearTimeout(id));
+    countdownTimersRef.current = [];
+  }, []);
+
+  const runCountdown = useCallback(
+    (startNum = 3) => {
+      clearCountdownTimers();
+      const st = stateRef.current;
+      if (st) st.status = 'ready';
+
+      const steps = startNum === 3 ? [3, 2, 1, 'go'] : [2, 1, 'go'];
+      steps.forEach((step, idx) => {
+        const id = setTimeout(() => {
+          setReadyPhase(step);
+          sfxCountdown(step);
+          if (step === 'go') {
+            const goId = setTimeout(() => {
+              setReadyPhase(null);
+              if (stateRef.current && stateRef.current.status === 'ready') {
+                stateRef.current.status = 'playing';
+              }
+            }, 420);
+            countdownTimersRef.current.push(goId);
+          }
+        }, idx * 560);
+        countdownTimersRef.current.push(id);
+      });
+    },
+    [clearCountdownTimers]
+  );
+
+  useEffect(() => () => clearCountdownTimers(), [clearCountdownTimers]);
+
   const startLevel = useCallback(
     (level, carryScore = 0) => {
+      clearCountdownTimers();
       playTap();
       setActiveLevel(level);
       const st = buildInitialGameState(level, save.upgrades, carryScore);
@@ -228,9 +299,10 @@ export default function TrilhaDaLuzGame({
         liveMsg: ''
       });
       setVictoryInfo(null);
+      setReadyPhase('waitStart');
       setScreen('play');
     },
-    [save.upgrades]
+    [save.upgrades, clearCountdownTimers]
   );
 
   const handleStartFromSplash = () => {
@@ -413,27 +485,65 @@ export default function TrilhaDaLuzGame({
       st.player.dir = 'right';
       st.player.bufferedDir = 'right';
       st.player.invuln = 2.0;
+      const houseSlots = [
+        { c: st.ghostHome.c, r: st.ghostHome.r },
+        { c: st.ghostHome.c - 1, r: st.ghostHome.r },
+        { c: st.ghostHome.c + 1, r: st.ghostHome.r },
+        { c: st.ghostHome.c, r: st.ghostHome.r }
+      ];
       st.shadows.forEach((s, i) => {
-        s.fromC = st.ghostHome.c;
-        s.fromR = st.ghostHome.r;
-        s.toC = st.ghostHome.c;
-        s.toR = st.ghostHome.r;
+        const slot = houseSlots[i] || st.ghostHome;
+        s.fromC = slot.c;
+        s.fromR = slot.r;
+        s.toC = slot.c;
+        s.toR = slot.r;
         s.moveT = 1;
-        s.x = st.ghostHome.c;
-        s.y = st.ghostHome.r;
-        s.releaseDelay = 0.6 + i * 0.9;
+        s.x = slot.c;
+        s.y = slot.r;
+        s.dir = 'up';
+        s.inHouse = true;
+        s.releaseDelay = 0.6 + i * 1.1;
         s.state = 'scatter';
       });
+      runCountdown(2);
     };
 
     const pickNextGhostStep = (st, sh) => {
       const c = sh.fromC;
       const r = sh.fromR;
+
+      // Se está dentro da Casa das Sombras, sai guiado pela portinha branca (7,6 -> 7,5)!
+      if (sh.inHouse) {
+        if (c < st.ghostHome.c) {
+          sh.dir = 'right';
+          sh.toC = c + 1;
+          sh.toR = r;
+          sh.moveT = 0;
+          return;
+        }
+        if (c > st.ghostHome.c) {
+          sh.dir = 'left';
+          sh.toC = c - 1;
+          sh.toR = r;
+          sh.moveT = 0;
+          return;
+        }
+        if (r > st.ghostHome.r - 2) {
+          sh.dir = 'up';
+          sh.toC = c;
+          sh.toR = r - 1;
+          sh.moveT = 0;
+          return;
+        }
+        sh.inHouse = false;
+      }
+
+      const allowDoor = sh.state === 'returning';
       const opp = DIRS[sh.dir].opp;
 
-      let candidates = DIR_KEYS.filter((d) => d !== opp && isWalkable(st.walls, c + DIRS[d].dx, r + DIRS[d].dy));
+      let candidates = DIR_KEYS.filter((d) => d !== opp && isWalkable(st.walls, c + DIRS[d].dx, r + DIRS[d].dy, st.doors, allowDoor));
       if (candidates.length === 0) {
-        candidates = DIR_KEYS.filter((d) => isWalkable(st.walls, c + DIRS[d].dx, r + DIRS[d].dy));
+        candidates = DIR_KEYS.filter((d) => isWalkable(st.walls, c + DIRS[d].dx, r + DIRS[d].dy, st.doors, allowDoor));
       }
       if (candidates.length === 0) return;
 
@@ -491,6 +601,11 @@ export default function TrilhaDaLuzGame({
             } else {
               const activeName = (playerNames[0] || 'Jogador 1').trim() || 'Jogador 1';
               setRanking(addTrilhaRankingEntry(userEmail, { playerName: activeName, score: st.score, levelReached: st.level.id }));
+              setGameoverInfo({
+                score: st.score,
+                progressPct: Math.round((st.collectedCount / Math.max(1, st.totalCollectibles)) * 100),
+                msgIdx: Math.floor(Math.random() * GAMEOVER_MESSAGES.length)
+              });
               setScreen('gameover');
             }
           } else {
@@ -534,7 +649,7 @@ export default function TrilhaDaLuzGame({
         p.dir = desired;
         p.squash = 1.12;
       } else if (desired !== p.dir && alignedX && alignedY) {
-        if (isWalkable(st.walls, cx + DIRS[desired].dx, cy + DIRS[desired].dy)) {
+        if (isWalkable(st.walls, cx + DIRS[desired].dx, cy + DIRS[desired].dy, st.doors, false)) {
           p.x = cx;
           p.y = cy;
           p.dir = desired;
@@ -548,7 +663,7 @@ export default function TrilhaDaLuzGame({
       const aheadC = dVec.dx > 0 ? Math.ceil(nextX - 0.01) : dVec.dx < 0 ? Math.floor(nextX + 0.01) : Math.round(nextX);
       const aheadR = dVec.dy > 0 ? Math.ceil(nextY - 0.01) : dVec.dy < 0 ? Math.floor(nextY + 0.01) : Math.round(nextY);
 
-      if (isWalkable(st.walls, aheadC, aheadR)) {
+      if (isWalkable(st.walls, aheadC, aheadR, st.doors, false)) {
         p.x = nextX;
         p.y = nextY;
         if (dVec.dx !== 0) p.y = Math.round(p.y);
@@ -665,6 +780,7 @@ export default function TrilhaDaLuzGame({
           sh.fromR = sh.toR;
           if (sh.state === 'returning' && sh.fromC === sh.home.c && sh.fromR === sh.home.r) {
             sh.state = globalMode;
+            sh.inHouse = true;
           }
           pickNextGhostStep(st, sh);
         }
@@ -764,11 +880,21 @@ export default function TrilhaDaLuzGame({
           }
         }
 
-        // Porta branca da Casa dos Fantasmas
+        // Casa das Sombras central (interior sombreado + moldura fechada + porta branca luminosa!)
+        const boxX = (st.ghostHome.c - 1.5) * TILE;
+        const boxY = (st.ghostHome.r - 0.5) * TILE;
+        ctx.fillStyle = 'rgba(30, 27, 75, 0.72)';
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, TILE * 3, TILE * 1.9, 10);
+        ctx.fill();
+
         const hx = st.ghostHome.c * TILE;
         const hy = (st.ghostHome.r - 1) * TILE;
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(hx + 3, hy + TILE - 4, TILE - 6, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 8;
+        ctx.fillRect(hx + 2, hy + TILE / 2 - 2.5, TILE - 4, 5);
+        ctx.shadowBlur = 0;
 
         const pulse = 0.88 + 0.14 * Math.sin(st.elapsed * 6);
         st.pellets.forEach((k) => {
@@ -891,7 +1017,8 @@ export default function TrilhaDaLuzGame({
             liveMsg: st.liveMsg
           });
         }
-      } else if (st && st.status === 'paused') {
+      } else if (st && (st.status === 'paused' || st.status === 'ready')) {
+        st.elapsed += realDt;
         drawScene(st, 0);
       }
 
@@ -902,7 +1029,7 @@ export default function TrilhaDaLuzGame({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [screen, userEmail, addCoins, partyPlayers, partyTurnIdx, playerNames, startLevel, finishPartyTurn]);
+  }, [screen, userEmail, addCoins, partyPlayers, partyTurnIdx, playerNames, startLevel, finishPartyTurn, runCountdown]);
 
   const handleSwipeStart = (e) => {
     const pt = e.touches ? e.touches[0] : e;
@@ -1349,6 +1476,32 @@ export default function TrilhaDaLuzGame({
           >
             <canvas ref={canvasRef} className="tl-canvas" />
 
+            {/* Botão START + Contagem Regressiva (3, 2, 1, BRILHE!) */}
+            {readyPhase && !hud.paused && (
+              <div className="tl-ready-overlay">
+                {readyPhase === 'waitStart' ? (
+                  <>
+                    <span className="tl-briefing-kicker">FASE {activeLevel.id} • {activeLevel.name}</span>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#e2e8f0', maxWidth: 260 }}>
+                      Pegue a Bíblia nos 4 cantos para vencer as sombras e colete o <strong style={{ color: '#fde047' }}>{activeLevel.relicName}</strong>!
+                    </div>
+                    <button type="button" className="tl-start-btn" onClick={() => runCountdown(3)}>
+                      START • ACENDER A TRILHA
+                    </button>
+                  </>
+                ) : readyPhase === 'go' ? (
+                  <div className="tl-countdown-go">BRILHE!</div>
+                ) : (
+                  <>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#e2e8f0', letterSpacing: '0.08em' }}>
+                      PREPARE-SE!
+                    </div>
+                    <div className="tl-countdown-num">{readyPhase}</div>
+                  </>
+                )}
+              </div>
+            )}
+
             {hud.paused && (
               <div className="tl-overlay">
                 <h3 style={{ margin: '0 0 8px', fontSize: '1.4rem', fontWeight: 900 }}>Jogo Pausado</h3>
@@ -1485,33 +1638,59 @@ export default function TrilhaDaLuzGame({
         </div>
       )}
 
-      {/* ════════════ TELA 4: TENTAR NOVAMENTE (1 PLAYER) ════════════ */}
-      {screen === 'gameover' && (
-        <div className="arcade-result-card">
-          <h2 style={{ margin: '0 0 8px', fontSize: '1.5rem', fontWeight: 900, color: 'var(--orange)' }}>
-            Quase lá!
-          </h2>
-          <p style={{ margin: '0 0 20px', fontSize: '0.92rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-            A luz sempre vence as sombras. Que tal tentar de novo ou evoluir o Chaminha?
-          </p>
-          <div className="arcade-result-actions">
-            <button
-              type="button"
-              className="btn-primary"
-              style={{ padding: '14px 20px', fontSize: '1rem', borderRadius: 14, width: '100%' }}
-              onClick={() => startLevel(activeLevel, 0)}
-            >
-              Tentar Novamente
-            </button>
-            <button type="button" className="arcade-secondary-btn" onClick={() => { setMapTab('upgrades'); setScreen('map'); }}>
-              Evoluir Chaminha
-            </button>
-            <button type="button" className="arcade-secondary-btn" onClick={() => setScreen('map')}>
-              Voltar ao Mapa
-            </button>
+      {/* ════════════ TELA 4: GAME OVER INSPIRADOR DA LUZ (1 PLAYER) ════════════ */}
+      {screen === 'gameover' && (() => {
+        const msg = GAMEOVER_MESSAGES[gameoverInfo.msgIdx % GAMEOVER_MESSAGES.length];
+        return (
+          <div className="tl-gameover-card">
+            <span className="tl-gameover-pill">GAME OVER</span>
+            <div className="tl-splash-medallion" style={{ margin: '6px auto 12px', width: 92, height: 92 }}>
+              <img src="/mascote-chaminha.png" alt="Chaminha reacendendo a luz" style={{ width: 62, height: 62 }} />
+            </div>
+            <h2 className="tl-gameover-title">NÃO DESANIME!</h2>
+            <p className="tl-gameover-msg">{msg.text}</p>
+            <div className="tl-gameover-verse">{msg.verse}</div>
+
+            <div className="arcade-result-stats" style={{ marginTop: 4 }}>
+              <div className="arcade-stat-box" style={{ background: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.12)' }}>
+                <div className="arcade-stat-label" style={{ color: '#cbd5e1' }}>Pontuação</div>
+                <div className="arcade-stat-val" style={{ color: '#fde047' }}>{gameoverInfo.score}</div>
+              </div>
+              <div className="arcade-stat-box" style={{ background: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.12)' }}>
+                <div className="arcade-stat-label" style={{ color: '#cbd5e1' }}>Trilha Iluminada</div>
+                <div className="arcade-stat-val" style={{ color: '#4ade80' }}>{gameoverInfo.progressPct}%</div>
+              </div>
+            </div>
+
+            <div className="arcade-result-actions">
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ padding: '14px 20px', fontSize: '1.02rem', borderRadius: 14, width: '100%', fontWeight: 900 }}
+                onClick={() => startLevel(activeLevel, 0)}
+              >
+                TENTAR DE NOVO
+              </button>
+              <button
+                type="button"
+                className="arcade-secondary-btn"
+                style={{ color: '#fde047', borderColor: 'rgba(250,204,21,0.38)' }}
+                onClick={() => { setMapTab('upgrades'); setScreen('map'); }}
+              >
+                Evoluir Chaminha
+              </button>
+              <button
+                type="button"
+                className="arcade-secondary-btn"
+                style={{ color: '#e2e8f0', borderColor: 'rgba(255,255,255,0.22)' }}
+                onClick={() => setScreen('map')}
+              >
+                Voltar ao Mapa
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

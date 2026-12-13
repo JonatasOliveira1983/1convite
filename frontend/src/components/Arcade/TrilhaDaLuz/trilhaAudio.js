@@ -172,3 +172,15 @@ export function sfxStageWin() {
   });
   triggerHaptic([20, 35, 20, 35, 40]);
 }
+
+export function sfxCountdown(step) {
+  if (step === 'go') {
+    tone({ freq: 783.99, duration: 0.12, type: 'triangle', volume: 0.085, delay: 0 });
+    tone({ freq: 1046.5, duration: 0.24, type: 'triangle', volume: 0.09, delay: 0.07 });
+    triggerHaptic([16, 20, 20]);
+  } else {
+    const map = { 3: 440, 2: 523.25, 1: 659.25 };
+    tone({ freq: map[step] || 523.25, duration: 0.11, type: 'triangle', volume: 0.075 });
+    triggerHaptic(10);
+  }
+}
