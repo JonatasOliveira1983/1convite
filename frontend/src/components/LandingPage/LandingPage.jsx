@@ -894,7 +894,7 @@ export default function LandingPage({ onEnterApp }) {
             plano: 'Plano Reino',
             iniciais: 'GO',
             cor: '#D97706',
-            texto: 'Os 5 E-books em PDF são um material muito rico, e meus filhos adoram o módulo de Jogos & Kids Bíblicos no fim de semana. Vale cada centavo pelo pacote completo.'
+            texto: 'Os 5 E-books em PDF são um material muito rico, e meus filhos adoram o módulo Jogos do Reino no fim de semana. Vale cada centavo pelo pacote completo.'
           },
           {
             nome: 'Patrícia Mendes',

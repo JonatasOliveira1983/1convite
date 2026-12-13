@@ -26,7 +26,7 @@ import {
   calculateStars
 } from './arcadeProgress';
 import './ArcadeHub.css';
-import bannerJogosKidsImg from '../../assets/arcade/banner-jogos-kids.jpg';
+import bannerJogosDoReinoImg from '../../assets/arcade/banner-jogos-do-reino.jpg';
 import coverQuizImg from '../../assets/arcade/cover-quiz.jpg';
 import coverCacaImg from '../../assets/arcade/cover-cacapalavras.jpg';
 import coverCharadasImg from '../../assets/arcade/cover-charadas.jpg';
@@ -588,45 +588,38 @@ export default function ArcadeHub({
       {/* ════════════ LOBBY UNIFICADO DOS 6 JOGOS ════════════ */}
       {activeGame === 'lobby' && (
         <>
-          {/* Hero Banner colorido com o Chaminha */}
-          <div
-            className="arcade-hero-banner"
-            style={{
-              backgroundImage: `linear-gradient(95deg, rgba(15, 23, 42, 0.78) 0%, rgba(15, 23, 42, 0.42) 48%, rgba(15, 23, 42, 0.04) 100%), url(${bannerJogosKidsImg})`
-            }}
-          >
-            <div className="arcade-hero-top">
-              <div>
-                <span className="arcade-hero-kicker">JOGOS & KIDS</span>
-                <h2 className="arcade-hero-title">Arcade 1Convite</h2>
-                <p className="arcade-hero-sub">6 jogos alegres com o Chaminha para aprender brincando!</p>
-              </div>
-              <div className="arcade-hero-controls">
-                <button
-                  type="button"
-                  className="arcade-icon-btn"
-                  onClick={toggleMute}
-                  aria-label={muted ? 'Ativar sons' : 'Silenciar sons'}
-                  title={muted ? 'Ativar sons' : 'Silenciar sons'}
-                >
-                  {muted ? (
-                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                      <line x1="23" y1="9" x2="17" y2="15" />
-                      <line x1="17" y1="9" x2="23" y2="15" />
-                    </svg>
-                  ) : (
-                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-                    </svg>
-                  )}
-                </button>
-                <div className="arcade-coins-pill">
-                  {ChaminhaCoin ? <ChaminhaCoin size={20} /> : null}
-                  <span>{userCoins}</span>
-                </div>
+          {/* Banner Limpo "Jogos do Reino" (sem texto sobreposto!) */}
+          <div className="arcade-clean-banner-wrap">
+            <img
+              src={bannerJogosDoReinoImg}
+              alt="Jogos do Reino"
+              className="arcade-clean-banner-img"
+            />
+            <div className="arcade-clean-banner-controls">
+              <button
+                type="button"
+                className="arcade-icon-btn"
+                onClick={toggleMute}
+                aria-label={muted ? 'Ativar sons' : 'Silenciar sons'}
+                title={muted ? 'Ativar sons' : 'Silenciar sons'}
+              >
+                {muted ? (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <line x1="23" y1="9" x2="17" y2="15" />
+                    <line x1="17" y1="9" x2="23" y2="15" />
+                  </svg>
+                ) : (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                )}
+              </button>
+              <div className="arcade-coins-pill">
+                {ChaminhaCoin ? <ChaminhaCoin size={18} /> : null}
+                <span>{userCoins}</span>
               </div>
             </div>
           </div>
@@ -647,7 +640,7 @@ export default function ArcadeHub({
               </div>
               <div>
                 <div className="arcade-daily-title">
-                  {dailyDone ? 'Desafio Diário Concluído!' : 'Bônus do Dia no Arcade'}
+                  {dailyDone ? 'Desafio Diário Concluído!' : 'Bônus do Dia • Jogos do Reino'}
                 </div>
                 <div className="arcade-daily-desc">
                   {dailyDone

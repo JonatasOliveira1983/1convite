@@ -175,6 +175,51 @@ body.dark-mode .arcade-chaminha-bubble {
   border-color: rgba(255, 255, 255, 0.1);
 }
 
+/* Banner Limpo "Jogos do Reino" no topo (sem textos por cima) */
+.arcade-clean-banner-wrap {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 2px solid rgba(249, 115, 22, 0.45);
+  box-shadow: 0 12px 28px rgba(249, 115, 22, 0.22);
+  margin-bottom: 16px;
+  background: #e0f2fe;
+}
+
+.arcade-clean-banner-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: cover;
+}
+
+.arcade-clean-banner-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.arcade-clean-banner-controls .arcade-icon-btn {
+  width: 34px;
+  height: 34px;
+  background: rgba(15, 23, 42, 0.62);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  backdrop-filter: blur(6px);
+}
+
+.arcade-clean-banner-controls .arcade-coins-pill {
+  padding: 5px 10px;
+  font-size: 0.9rem;
+  background: rgba(15, 23, 42, 0.68);
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+  backdrop-filter: blur(6px);
+}
+
 /* Hero Banner colorido com Chaminha no Lobby */
 .arcade-hero-banner {
   position: relative;
