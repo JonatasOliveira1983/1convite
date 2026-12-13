@@ -549,86 +549,123 @@ body.dark-mode .tl-upgrade-dot {
   border: 1px solid rgba(250, 204, 21, 0.3);
 }
 
-/* ── TELA DE APRESENTAÇÃO (SPLASH SCREEN ÉPICA ESTILO ARCADE 1CONVITE) ── */
+/* ── TELA DE APRESENTAÇÃO COM PÔSTER 3:4 ILUSTRADO ── */
 .tl-splash-card {
   position: relative;
   border-radius: 26px;
   overflow: hidden;
-  padding: 20px 16px 22px;
-  background: radial-gradient(circle at 50% 26%, #1d4ed8 0%, #1e1b4b 54%, #090d1f 100%);
-  border: 2.5px solid rgba(250, 204, 21, 0.65);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.5);
+  background: #0b1636;
+  border: 2.5px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.55);
   color: #ffffff;
-  text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
-.tl-splash-bg-art {
+.tl-poster-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 3.7;
+  overflow: hidden;
+}
+
+.tl-poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.tl-poster-fade {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: center;
-  opacity: 0.22;
+  background: linear-gradient(180deg, rgba(9, 15, 36, 0.25) 0%, rgba(9, 15, 36, 0) 22%, rgba(9, 15, 36, 0) 64%, rgba(11, 22, 54, 0.96) 100%);
   pointer-events: none;
 }
 
-.tl-splash-rays {
+.tl-poster-topbar {
   position: absolute;
-  top: -40px;
-  left: 50%;
-  width: 340px;
-  height: 340px;
-  transform: translateX(-50%);
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(250, 204, 21, 0.14) 0deg 15deg,
-    transparent 15deg 30deg
-  );
-  border-radius: 50%;
-  pointer-events: none;
-  animation: tlSpinRays 26s linear infinite;
-}
-
-@keyframes tlSpinRays {
-  from { transform: translateX(-50%) rotate(0deg); }
-  to { transform: translateX(-50%) rotate(360deg); }
-}
-
-.tl-splash-content {
-  position: relative;
-  z-index: 2;
+  top: 12px;
+  left: 12px;
+  right: 12px;
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  z-index: 3;
+}
+
+.tl-ghost-tag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tl-poster-logo-wrap {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  text-align: center;
+  width: 92%;
 }
 
 .tl-splash-logo-plate {
   display: inline-block;
-  padding: 6px 18px;
-  border-radius: 14px;
+  padding: 7px 22px;
+  border-radius: 16px;
   background: linear-gradient(180deg, #f97316, #dc2626);
   border: 2.5px solid #fde047;
-  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.5);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
 }
 
 .tl-splash-logo-main {
-  font-size: 1.32rem;
+  font-size: 1.38rem;
   font-weight: 900;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: #fef08a;
   text-shadow: 0 2px 0 #7c2d12;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
 .tl-splash-logo-sub {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 900;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   color: #ffffff;
   text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.tl-splash-controls {
+  padding: 12px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(180deg, #0b1636 0%, #090e24 100%);
+}
+
+.tl-map-art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
 }
 
 .tl-splash-medallion {

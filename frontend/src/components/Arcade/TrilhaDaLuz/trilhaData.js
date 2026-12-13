@@ -56,7 +56,7 @@ export const TRILHA_LEVELS = [
     baseSpeed: 4.5,
     shadowSpeed: 2.15,
     rewardCoins: 25,
-    mapPos: { x: 50, y: 84 },
+    mapPos: { x: 58, y: 86 },
     theme: {
       bg: '#0b2218',
       floor: '#102d20',
@@ -101,7 +101,7 @@ export const TRILHA_LEVELS = [
     baseSpeed: 4.65,
     shadowSpeed: 2.6,
     rewardCoins: 35,
-    mapPos: { x: 26, y: 67 },
+    mapPos: { x: 40, y: 69 },
     theme: {
       bg: '#26180a',
       floor: '#33200e',
@@ -146,7 +146,7 @@ export const TRILHA_LEVELS = [
     baseSpeed: 4.8,
     shadowSpeed: 3.05,
     rewardCoins: 45,
-    mapPos: { x: 72, y: 50 },
+    mapPos: { x: 58, y: 52 },
     theme: {
       bg: '#241212',
       floor: '#321818',
@@ -191,7 +191,7 @@ export const TRILHA_LEVELS = [
     baseSpeed: 4.95,
     shadowSpeed: 3.5,
     rewardCoins: 55,
-    mapPos: { x: 30, y: 33 },
+    mapPos: { x: 36, y: 34 },
     theme: {
       bg: '#081e2c',
       floor: '#0c2a3d',
@@ -236,7 +236,7 @@ export const TRILHA_LEVELS = [
     baseSpeed: 5.1,
     shadowSpeed: 3.95,
     rewardCoins: 90,
-    mapPos: { x: 54, y: 15 },
+    mapPos: { x: 64, y: 17 },
     theme: {
       bg: '#1c152e',
       floor: '#261d3e',

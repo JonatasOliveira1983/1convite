@@ -23,6 +23,8 @@ import { drawChaminhaHD, drawChaminhaDefeat, drawGhostHD, drawBiblePowerUpHD, dr
 import { playTap, isArcadeMuted, setArcadeMuted } from '../arcadeSounds';
 import trophyArcadeImg from '../../../assets/arcade/trophy-arcade.jpg';
 import trilhaLuzBannerImg from '../../../assets/arcade/trilha-luz-banner.jpg';
+import trilhaLuzPosterImg from '../../../assets/arcade/trilha-luz-poster.jpg';
+import trilhaLuzMapaImg from '../../../assets/arcade/trilha-luz-mapa.jpg';
 import './TrilhaDaLuz.css';
 
 const COLS = 15;
@@ -962,19 +964,19 @@ export default function TrilhaDaLuzGame({
 
   return (
     <div className="tl-root">
-      {/* ════════════ TELA 0: BANNER SPLASH DE APRESENTAÇÃO (1 A 4 PLAYERS) ════════════ */}
+      {/* ════════════ TELA 0: PÔSTER DE APRESENTAÇÃO (1 A 4 PLAYERS) ════════════ */}
       {screen === 'splash' && (
         <div className="tl-splash-card">
-          <div className="tl-splash-bg-art" style={{ backgroundImage: `url(${trilhaLuzBannerImg})` }} />
-          <div className="tl-splash-rays" />
+          <div className="tl-poster-stage">
+            <img src={trilhaLuzPosterImg} alt="Chaminha: Trilha da Luz" className="tl-poster-img" />
+            <div className="tl-poster-fade" />
 
-          <div className="tl-splash-content">
-            <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+            <div className="tl-poster-topbar">
               <button
                 type="button"
                 onClick={onBack}
                 className="arcade-icon-btn"
-                style={{ width: 36, height: 36, background: 'rgba(15,23,42,0.65)', color: '#fff', borderColor: 'rgba(255,255,255,0.22)' }}
+                style={{ width: 36, height: 36, background: 'rgba(15,23,42,0.72)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}
                 aria-label="Voltar ao Arcade"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -991,20 +993,33 @@ export default function TrilhaDaLuzGame({
               </button>
             </div>
 
-            <div className="tl-splash-logo-plate">
-              <div className="tl-splash-logo-main">CHAMINHA</div>
-              <div className="tl-splash-logo-sub">TRILHA DA LUZ</div>
+            {/* Etiquetas nítidas dos 4 Fantasmas diretamente sobre o pôster! */}
+            <span className="tl-ghost-tag" style={{ left: '22%', top: '32%', background: 'linear-gradient(135deg, #ef4444, #b91c1c)' }}>
+              Medo
+            </span>
+            <span className="tl-ghost-tag" style={{ left: '78%', top: '29%', background: 'linear-gradient(135deg, #ec4899, #be185d)' }}>
+              Ansiedade
+            </span>
+            <span className="tl-ghost-tag" style={{ left: '19%', top: '69%', background: 'linear-gradient(135deg, #06b6d4, #0369a1)' }}>
+              Tristeza
+            </span>
+            <span className="tl-ghost-tag" style={{ left: '81%', top: '71%', background: 'linear-gradient(135deg, #f97316, #c2410c)' }}>
+              Dúvida
+            </span>
+
+            <div className="tl-poster-logo-wrap">
+              <div className="tl-splash-logo-plate">
+                <div className="tl-splash-logo-main">CHAMINHA</div>
+                <div className="tl-splash-logo-sub">TRILHA DA LUZ • 1CONVITE</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="tl-splash-controls">
+            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', textAlign: 'center' }}>
+              Vença as sombras com a Palavra Viva! Escolha de 1 a 4 jogadores:
             </div>
 
-            <div className="tl-splash-medallion">
-              <img src="/mascote-chaminha.png" alt="Chaminha 1Convite" />
-            </div>
-
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#e2e8f0', maxWidth: 290 }}>
-              Escolha quantos amigos vão jogar e dispute o Ranking da Luz!
-            </div>
-
-            {/* Seletor 1P / 2P / 3P / 4P */}
             <div className="tl-players-selector">
               {[1, 2, 3, 4].map((n) => (
                 <button
@@ -1018,7 +1033,6 @@ export default function TrilhaDaLuzGame({
               ))}
             </div>
 
-            {/* Nomes dos Jogadores */}
             <div className="tl-names-grid" style={{ gridTemplateColumns: playerCount === 1 ? '1fr' : 'repeat(2, 1fr)' }}>
               {Array.from({ length: playerCount }, (_, idx) => (
                 <input
@@ -1226,59 +1240,7 @@ export default function TrilhaDaLuzGame({
 
           {mapTab === 'stages' ? (
             <div className="tl-map-canvas">
-              <svg className="tl-map-svg-bg" viewBox="0 0 360 504" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="tlSky" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#312e81" />
-                    <stop offset="22%" stopColor="#0284c7" />
-                    <stop offset="48%" stopColor="#c2410c" />
-                    <stop offset="72%" stopColor="#d97706" />
-                    <stop offset="100%" stopColor="#16a34a" />
-                  </linearGradient>
-                </defs>
-                <rect width="360" height="504" fill="url(#tlSky)" />
-                <path d="M0 115 Q90 85 180 112 T360 105 L360 504 L0 504 Z" fill="rgba(14, 165, 233, 0.32)" />
-                <path d="M0 215 Q120 185 240 215 T360 205 L360 504 L0 504 Z" fill="rgba(180, 83, 9, 0.34)" />
-                <path d="M0 320 Q110 290 220 320 T360 310 L360 504 L0 504 Z" fill="rgba(217, 119, 6, 0.38)" />
-                <path d="M0 405 Q95 375 190 400 T360 392 L360 504 L0 504 Z" fill="rgba(22, 163, 74, 0.55)" />
-
-                <g fill="rgba(255,255,255,0.28)">
-                  <circle cx="58" cy="48" r="14" /><circle cx="74" cy="44" r="18" /><circle cx="92" cy="48" r="13" />
-                  <circle cx="282" cy="64" r="13" /><circle cx="298" cy="60" r="16" /><circle cx="314" cy="64" r="12" />
-                </g>
-                <g fill="#fde047" opacity="0.85">
-                  <circle cx="122" cy="36" r="2.5" /><circle cx="242" cy="40" r="3" /><circle cx="150" cy="86" r="2" /><circle cx="268" cy="96" r="2.2" />
-                </g>
-                <g transform="translate(245, 148)" opacity="0.85">
-                  <path d="M0 18 Q18 28 36 18 Z" fill="#b45309" />
-                  <path d="M18 18 L18 2 L30 14 Z" fill="#fef3c7" />
-                </g>
-                <g transform="translate(42, 232)" fill="rgba(254, 215, 170, 0.45)">
-                  <rect x="0" y="10" width="22" height="28" rx="3" />
-                  <rect x="26" y="18" width="20" height="20" rx="3" />
-                  <rect x="0" y="4" width="6" height="8" /><rect x="16" y="4" width="6" height="8" />
-                </g>
-                <path d="M235 352 L282 296 L332 352 Z" fill="rgba(251, 191, 36, 0.35)" />
-                <g transform="translate(46, 422)">
-                  <rect x="10" y="22" width="6" height="14" rx="2" fill="#78350f" />
-                  <circle cx="13" cy="18" r="13" fill="#22c55e" />
-                  <circle cx="6" cy="21" r="8" fill="#4ade80" />
-                </g>
-                <g transform="translate(278, 418)">
-                  <rect x="10" y="22" width="6" height="14" rx="2" fill="#78350f" />
-                  <circle cx="13" cy="18" r="14" fill="#16a34a" />
-                  <circle cx="20" cy="21" r="8" fill="#4ade80" />
-                </g>
-                <path
-                  d="M180 425 C 120 390, 94 370, 94 338 C 94 295, 260 290, 260 252 C 260 210, 108 205, 108 166 C 108 125, 194 115, 194 76"
-                  fill="none"
-                  stroke="#fde047"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  strokeDasharray="14 12"
-                  opacity="0.88"
-                />
-              </svg>
+              <img src={trilhaLuzMapaImg} alt="Mapa das 5 Fases Trilha da Luz" className="tl-map-art-img" />
 
               {TRILHA_LEVELS.map((lvl) => {
                 const unlocked = lvl.id <= save.unlockedLevel;
