@@ -1,7 +1,7 @@
 # ARQUITETURA CANÔNICA DO SISTEMA 1CONVITE (`v3.4.0`)
 
 > Documento canônico de arquitetura de software, topologia de nuvem, segurança Cloudflare, pagamentos Asaas em Produção, protocolo MCP/RAG e módulos do ecossistema.
-> Atualizado em: 2026-12-04 (`v3.4.0`).
+> Atualizado em: 2026-12-13 (`v3.4.0`).
 
 ---
 
@@ -38,7 +38,11 @@ O **1Convite (`v3.4.0`)** é uma plataforma completa de edificação cristã di�
 6. **Biblioteca do Pregador:** 21 Esboços Prontos, 20 Estudos Bíblicos, 16 Estudos de Teologia Sistemática, 21 Mapas/Locais Bíblicos e Criador de Sermões (`tb_pregador_esbocos`).
 7. **Planner da Mulher Virtuosa:** Planner diário, 15 Devocionais Femininos, Caderno de Orações (`tb_mulher_virtuosa`), Plano de Leitura e Hábitos de Provérbios 31.
 8. **Coleção 5 E-books Premium:** Leitura integrada e download direto em PDF (`/api/v1/download-ebook/:fileName`).
-9. **Mentores Bíblicos (LAYA Engine + RAG BM25), Studio de Cards, Jogos & Kids, Lojinha do Reino e Papéis de Parede 4K.**
+9. **Jogos & Kids — Arcade Bíblico Unificado (`ArcadeHub.jsx` + `TrilhaDaLuzGame.jsx`):**
+   - Acessível pelo menu lateral (`Jogos & Kids`) e pelo card vibrante do **Chaminha** na Home, carregado via *lazy loading*.
+   - **Jogo Destaque — Chaminha: Trilha da Luz:** Motor Canvas 2D 60fps com 5 fases temáticas (*Jardim do Éden, Deserto do Sinai, Muros de Jericó, Mar da Galileia, Cidade de Ouro*), mapa visual de evolução com o Chaminha, IA FSM para 4 Sombras 3D cartoon, trilha sonora dinâmica em Web Audio API (acelera no Modo Luz Plena), controle arcade tátil + swipe com *input buffering*, e 3 upgrades (*Chama Veloz*, *Luz Plena*, *Escudo de Fé*) usando Chaminhas.
+   - **6 Jogos Unificados:** Quiz Bíblico, Caça-Palavras (com seleção por arraste), Quem Sou Eu?, Forca Bíblica (ilustração SVG + teclado físico), Jogo da Memória (3 níveis + verso oficial colecionável) e 1Convite Kids (16 histórias infantis), com efeitos Web Audio, sistema de estrelas (1–3★), Bônus Diário (+20 Chaminhas) e assets 3D otimizados em `frontend/src/assets/arcade/`.
+10. **Mentores Bíblicos (LAYA Engine + RAG BM25), Studio de Cards, Lojinha do Reino e Papéis de Parede 4K.**
 10. **Navegação Unificada, Design System Unslop, PWA & Performance:**
     - **Menu Lateral Unificado Retrátil (`☰`):** Barra inferior mobile removida; toda a navegação (Desktop, Mobile e Android) fica centralizada em um único Menu Lateral retrátil/drawer com controle único de **Modo Claro / Modo Escuro**, **Painel ADM** e **Sair da Conta**.
     - Tela de carregamento (`ChamaLoader`) com fundo branco sólido no Modo Claro e auto-recuperação automática de chunks (`vite:preloadError`).

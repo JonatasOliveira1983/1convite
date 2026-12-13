@@ -33,6 +33,7 @@ Plataforma cristã completa que integra a Palavra de Deus, devocionais diários,
 - **TemploFit (Corpo & Treino):** Jornada 6 Meses em Casa (30 sessões), 19 programas OpenGym, catálogo com +5.600 exercícios, mapa de calor anual, gráfico de peso e recordes pessoais (PR).
 - **Biblioteca do Pregador & Planner da Mulher Virtuosa:** Esboços de sermões, estudos bíblicos, teologia sistemática, mapas bíblicos, devocionais femininos e caderno de orações.
 - **5 E-books Premium:** Leitura integrada no app e download direto em PDF.
+- **Jogos & Kids — Arcade Bíblico Unificado (7 Jogos):** Acesso direto pelo menu lateral (`Jogos & Kids`) e banner colorido do **Chaminha** na Home. Inclui o jogo destaque **Chaminha: Trilha da Luz** (estilo Pac-Man em Canvas 2D 60fps com 5 fases temáticas — *Jardim do Éden, Deserto do Sinai, Muros de Jericó, Mar da Galileia e Cidade de Ouro* — mapa de evolução com o Chaminha, 3 upgrades com Chaminhas, música chiptune dinâmica em Web Audio, fantasmas 3D cartoon e controle arcade + swipe com *input buffering*) + 6 jogos unificados com capas exclusivas: **Quiz Bíblico**, **Caça-Palavras** (arrastar o dedo), **Quem Sou Eu?**, **Forca Bíblica**, **Jogo da Memória** (3 níveis com verso colecionável) e **1Convite Kids** (16 histórias infantis).
 - **Mentores Bíblicos (LAYA + RAG BM25):** Motor neural em CPU + busca BM25 Okapi sobre Bíblia e dicionário teológico, sem custo de API externa.
 - **Painel ADM Integrado:** Acesso exclusivo pelo menu lateral para o administrador (`jonatasprojetos2013@gmail.com`) com gestão de usuários, bloqueio, visualização/edição de senha, controle por módulo, presente de Convites VIP, exportação CSV, monitoramento Asaas/Resend e reset de dados de teste pré-lançamento.
 
@@ -45,7 +46,8 @@ Plataforma cristã completa que integra a Palavra de Deus, devocionais diários,
 ├── frontend/                  # React 19 + Vite 5.4 + PWA + Capacitor 8 Android
 │   ├── src/
 │   │   ├── App.jsx            # Shell principal (Landing, App, Menu Lateral/Mobile e ADM)
-│   │   ├── components/        # LandingPage, LoginPage, AdminPanel, ConvitesVip, TemploFit, etc.
+│   │   ├── assets/arcade/     # Banner do Chaminha, 6 capas 3D, verso da Memória, troféu e Trilha da Luz
+│   │   ├── components/        # Arcade (ArcadeHub + TrilhaDaLuz), LandingPage, LoginPage, AdminPanel, ConvitesVip, TemploFit, etc.
 │   │   ├── services/          # adminAuthService, asaasCheckout, templofitService, etc.
 │   │   └── data/              # Matriz diária, programas TemploFit, e-books e acervo
 │   ├── functions/             # Cloudflare Pages Functions (proxy /api/*, /blog/*, headers)

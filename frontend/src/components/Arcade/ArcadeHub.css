@@ -1,0 +1,813 @@
+/* ═══════════════════════════════════════════════════════════════════
+   ARCADE BÍBLICO UNIFICADO (6 JOGOS) — 1Convite
+   Mobile-First, Modo Claro & Escuro, Alvos de Toque Confortáveis
+   ═══════════════════════════════════════════════════════════════════ */
+
+.arcade-shell {
+  padding: 16px 16px 88px;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.arcade-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  margin-bottom: 16px;
+}
+
+body.dark-mode .arcade-topbar {
+  background: rgba(24, 24, 27, 0.9);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.arcade-topbar-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.arcade-topbar-sub {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.arcade-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arcade-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(15, 23, 42, 0.1);
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.arcade-icon-btn:active {
+  transform: scale(0.94);
+}
+
+body.dark-mode .arcade-icon-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.arcade-coins-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(249, 115, 22, 0.12);
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(249, 115, 22, 0.3);
+  color: var(--orange, #f97316);
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+/* Banner Desafio Diário */
+.arcade-daily-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.12), rgba(245, 158, 11, 0.08));
+  border: 1.5px solid rgba(249, 115, 22, 0.28);
+  margin-bottom: 18px;
+}
+
+.arcade-daily-banner.done {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.06));
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.arcade-daily-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.arcade-daily-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f97316;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.arcade-daily-banner.done .arcade-daily-icon {
+  background: #10b981;
+}
+
+.arcade-daily-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.arcade-daily-desc {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.arcade-daily-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f97316;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.arcade-daily-banner.done .arcade-daily-tag {
+  background: #10b981;
+}
+
+/* Chaminha intro */
+.arcade-chaminha-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.arcade-chaminha-bubble {
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--text-primary);
+  border: 1.5px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  max-width: 380px;
+}
+
+body.dark-mode .arcade-chaminha-bubble {
+  background: rgba(24, 24, 27, 0.88);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Hero Banner colorido com Chaminha no Lobby */
+.arcade-hero-banner {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  min-height: 156px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-size: cover;
+  background-position: right center;
+  border: 2px solid rgba(249, 115, 22, 0.48);
+  box-shadow: 0 12px 28px rgba(249, 115, 22, 0.22);
+  margin-bottom: 16px;
+}
+
+.arcade-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.arcade-hero-kicker {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #f59e0b);
+  color: #ffffff;
+  margin-bottom: 6px;
+  box-shadow: 0 3px 10px rgba(249, 115, 22, 0.4);
+}
+
+.arcade-hero-title {
+  margin: 0;
+  font-size: 1.38rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.arcade-hero-sub {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 215px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.arcade-hero-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arcade-hero-controls .arcade-icon-btn {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+}
+
+.arcade-hero-controls .arcade-coins-pill {
+  background: rgba(15, 23, 42, 0.62);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+  backdrop-filter: blur(8px);
+}
+
+/* Card Destaque Largo: Chaminha Trilha da Luz */
+.arcade-featured-card {
+  width: 100%;
+  min-height: 152px;
+  border-radius: 22px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  text-align: left;
+  background-size: cover;
+  background-position: right center;
+  border: 2px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 12px 28px rgba(249, 115, 22, 0.28);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.arcade-featured-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(249, 115, 22, 0.36);
+}
+
+.arcade-featured-card:active {
+  transform: scale(0.98);
+}
+
+.arcade-featured-info {
+  max-width: 230px;
+}
+
+.arcade-featured-pill {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #facc15, #f97316);
+  color: #1e1b4b;
+  margin-bottom: 6px;
+}
+
+.arcade-featured-title {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.arcade-featured-sub {
+  margin: 4px 0 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.3;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+.arcade-featured-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #eab308);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.45);
+}
+
+/* Grade Unificada dos 6 Jogos (2 colunas x 3 linhas) com Capa 3D Dedicada */
+.arcade-six-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.arcade-hub-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.arcade-hub-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(249, 115, 22, 0.55);
+  box-shadow: 0 12px 26px rgba(249, 115, 22, 0.16);
+}
+
+.arcade-hub-card:active {
+  transform: scale(0.97);
+}
+
+body.dark-mode .arcade-hub-card {
+  background: rgba(24, 24, 27, 0.94);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.arcade-hub-cover-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.arcade-hub-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.arcade-hub-card:hover .arcade-hub-cover {
+  transform: scale(1.05);
+}
+
+.arcade-hub-cover-stars {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+}
+
+.arcade-hub-body {
+  padding: 11px 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.arcade-hub-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.05em;
+  color: #fff;
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+.arcade-difficulty-cover {
+  width: 116px;
+  height: 116px;
+  border-radius: 24px;
+  object-fit: cover;
+  border: 3px solid rgba(249, 115, 22, 0.55);
+  box-shadow: 0 10px 26px rgba(249, 115, 22, 0.25);
+}
+
+.arcade-trophy-img {
+  width: 120px;
+  height: 120px;
+  border-radius: 26px;
+  object-fit: cover;
+  margin: 0 auto 10px;
+  display: block;
+  border: 3px solid rgba(245, 158, 11, 0.65);
+  box-shadow: 0 12px 30px rgba(245, 158, 11, 0.3);
+  animation: arcadePop 0.35s ease;
+}
+
+.memoria-card-back-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+}
+
+/* HUD de Jogo */
+.arcade-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.arcade-hud-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.arcade-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  border: 1.5px solid transparent;
+}
+
+.arcade-pill.score {
+  color: #ea580c;
+  background: rgba(249, 115, 22, 0.12);
+  border-color: rgba(249, 115, 22, 0.25);
+}
+
+.arcade-pill.streak {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.12);
+  border-color: rgba(124, 58, 237, 0.28);
+  animation: arcadePop 0.25s ease;
+}
+
+.arcade-pill.timer {
+  color: #059669;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.25);
+}
+
+.arcade-pill.timer.danger {
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+  animation: arcadePulse 0.7s infinite;
+}
+
+.arcade-pill.lives {
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+/* Barra de progresso & timer */
+.arcade-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+body.dark-mode .arcade-progress-track {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.arcade-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f97316, #f59e0b);
+  transition: width 0.3s ease;
+}
+
+.arcade-timer-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+body.dark-mode .arcade-timer-track {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.arcade-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #10b981;
+  transition: width 0.95s linear, background 0.25s ease;
+}
+
+.arcade-timer-fill.danger {
+  background: #ef4444;
+}
+
+/* Botão de ajuda (50/50 ou Dica) */
+.arcade-helper-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.arcade-hint-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+body.dark-mode .arcade-hint-btn {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.arcade-hint-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.arcade-hint-btn:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+/* Explicação pós-resposta */
+.arcade-expl-banner {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--text-primary);
+  animation: arcadePop 0.22s ease;
+}
+
+.arcade-expl-banner.wrong {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.09);
+}
+
+.arcade-expl-verse {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--orange, #f97316);
+}
+
+/* Tela de Resultado (1 a 3 estrelas) */
+.arcade-result-card {
+  text-align: center;
+  padding: 28px 20px;
+  border-radius: 24px;
+  background: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  animation: arcadePop 0.3s ease;
+}
+
+body.dark-mode .arcade-result-card {
+  background: rgba(24, 24, 27, 0.92);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.arcade-stars-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+
+.arcade-result-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 18px 0 22px;
+}
+
+.arcade-stat-box {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+body.dark-mode .arcade-stat-box {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.arcade-stat-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.arcade-stat-val {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+
+.arcade-result-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.arcade-secondary-btn {
+  padding: 13px 20px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(15, 23, 42, 0.14);
+  background: transparent;
+  color: var(--text-primary);
+  font-weight: 800;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+body.dark-mode .arcade-secondary-btn {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Caça-Palavras Touch Drag */
+.caca-grid-wrap {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  margin-bottom: 16px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.dark-mode .caca-grid-wrap {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.caca-cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #ffffff;
+  color: #0f172a;
+  transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+body.dark-mode .caca-cell {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+}
+
+.caca-cell.found {
+  background: #f97316;
+  color: #ffffff;
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.35);
+}
+
+.caca-cell.active {
+  background: #10b981;
+  color: #ffffff;
+  font-weight: 900;
+  transform: scale(1.06);
+  box-shadow: 0 3px 8px rgba(16, 185, 129, 0.4);
+}
+
+.caca-cell.hinted {
+  background: #f59e0b;
+  color: #ffffff;
+  animation: arcadePulse 0.8s infinite;
+}
+
+/* Memória 3 níveis */
+.memoria-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.memoria-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.memoria-toast {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1.5px solid rgba(16, 185, 129, 0.35);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+  animation: arcadePop 0.22s ease;
+}
+
+/* Forca SVG + Palavra */
+.forca-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.forca-svg-box {
+  width: 112px;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+/* Animações leves */
+@keyframes arcadePop {
+  0% { transform: scale(0.94); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes arcadePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
