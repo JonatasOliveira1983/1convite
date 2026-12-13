@@ -40,21 +40,6 @@ const DIRS = {
 };
 const DIR_KEYS = ['up', 'down', 'left', 'right'];
 
-function GhostMiniSvg({ color = '#ef4444', size = 28 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-      <path
-        d="M5 16C5 9.9 9.9 5 16 5C22.1 5 27 9.9 27 16V26.5L23.2 23.5L19.6 26.5L16 23.5L12.4 26.5L8.8 23.5L5 26.5V16Z"
-        fill={color}
-      />
-      <ellipse cx="12" cy="14" rx="3.2" ry="3.7" fill="#fff" />
-      <ellipse cx="20" cy="14" rx="3.2" ry="3.7" fill="#fff" />
-      <circle cx="13" cy="14.2" r="1.7" fill="#1d4ed8" />
-      <circle cx="21" cy="14.2" r="1.7" fill="#1d4ed8" />
-    </svg>
-  );
-}
-
 function StarSvg({ filled = true, size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? '#facc15' : 'none'} stroke={filled ? '#facc15' : '#94a3b8'} strokeWidth="2">
@@ -164,7 +149,7 @@ export default function TrilhaDaLuzGame({
   userEmail = '',
   ChaminhaCoin
 }) {
-  // splash | ranking | turn | map | briefing | play | victory | gameover | podium
+  // splash | ranking | turn | map | play | victory | gameover | podium
   const [screen, setScreen] = useState('splash');
   const [mapTab, setMapTab] = useState('stages');
   const [save, setSave] = useState(() => loadTrilhaSave(userEmail));
@@ -205,12 +190,12 @@ export default function TrilhaDaLuzGame({
     [setUserCoins]
   );
 
-  // Música de fundo contínua: menu suave no Splash/Mapa/Briefing, música arcade na fase!
+  // Música de fundo contínua: menu suave no Splash/Mapa, música arcade na fase!
   useEffect(() => {
     if (screen === 'play') {
       startTrilhaMusic('normal');
       setTrilhaMusicMode('normal');
-    } else if (screen === 'map' || screen === 'briefing' || screen === 'splash' || screen === 'turn' || screen === 'ranking') {
+    } else if (screen === 'map' || screen === 'splash' || screen === 'turn' || screen === 'ranking') {
       startTrilhaMusic('menu');
       setTrilhaMusicMode('menu');
     } else {
@@ -224,12 +209,6 @@ export default function TrilhaDaLuzGame({
     if (!st || st.status !== 'playing') return;
     st.player.bufferedDir = dir;
     st.player.bufferTimer = 0.28;
-  }, []);
-
-  const openBriefing = useCallback((level) => {
-    playTap();
-    setActiveLevel(level);
-    setScreen('briefing');
   }, []);
 
   const startLevel = useCallback(
@@ -1127,7 +1106,7 @@ export default function TrilhaDaLuzGame({
             type="button"
             className="btn-primary"
             style={{ width: '100%', padding: '14px 20px', fontSize: '1.05rem', borderRadius: 14, fontWeight: 900 }}
-            onClick={() => openBriefing(TRILHA_LEVELS[0])}
+            onClick={() => startLevel(TRILHA_LEVELS[0], 0)}
           >
             COMEÇAR VEZ DE {currentPartyPlayer.name.toUpperCase()}
           </button>
@@ -1254,7 +1233,7 @@ export default function TrilhaDaLuzGame({
                     disabled={!unlocked}
                     className={`tl-map-node ${isCurrent ? 'current' : ''}`}
                     style={{ left: `${lvl.mapPos.x}%`, top: `${lvl.mapPos.y}%` }}
-                    onClick={() => openBriefing(lvl)}
+                    onClick={() => startLevel(lvl, 0)}
                   >
                     {isCurrent && (
                       <img src="/mascote-chaminha.png" alt="Chaminha na trilha" className="tl-map-chaminha" />
@@ -1324,73 +1303,6 @@ export default function TrilhaDaLuzGame({
             </div>
           )}
         </>
-      )}
-
-      {/* ════════════ TELA 1B: ELENCO & PROPÓSITO DA FASE ════════════ */}
-      {screen === 'briefing' && (
-        <div className="tl-briefing-card">
-          <div className="tl-briefing-header">
-            <span className="tl-briefing-kicker">
-              {currentPartyPlayer ? `${currentPartyPlayer.name} • ` : ''}FASE {activeLevel.id} DE 5
-            </span>
-            <h2 className="tl-briefing-title">{activeLevel.name}</h2>
-            <p className="tl-briefing-verse">{activeLevel.verse}</p>
-          </div>
-
-          <div className="tl-cast-section">
-            <div className="tl-cast-label">Sombras que a Fé vence nesta fase</div>
-            <div className="tl-cast-grid">
-              {SHADOW_PROFILES.slice(0, activeLevel.shadowCount).map((sh) => (
-                <div key={sh.id} className="tl-cast-item">
-                  <GhostMiniSvg color={sh.color} size={30} />
-                  <div>
-                    <div className="tl-cast-name" style={{ color: sh.color }}>{sh.name}</div>
-                    <div className="tl-cast-role">{sh.role}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="tl-power-strip">
-            <div className="tl-power-pill">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fde047" strokeWidth="2.1" style={{ flexShrink: 0 }}>
-                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-              </svg>
-              <div>
-                <div className="tl-cast-name" style={{ color: '#fde047' }}>Bíblia Sagrada</div>
-                <div className="tl-cast-role">Nos 4 cantos: dá força para vencer as sombras!</div>
-              </div>
-            </div>
-            <div className="tl-power-pill">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={activeLevel.relicColor} strokeWidth="2.1" style={{ flexShrink: 0 }}>
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg>
-              <div>
-                <div className="tl-cast-name" style={{ color: activeLevel.relicColor }}>{activeLevel.relicName}</div>
-                <div className="tl-cast-role">{activeLevel.relicVerse} • +{activeLevel.fruitPoints} pts</div>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="btn-primary"
-            style={{ width: '100%', padding: '14px 20px', fontSize: '1.05rem', borderRadius: 14, fontWeight: 900 }}
-            onClick={() => startLevel(activeLevel, 0)}
-          >
-            COMEÇAR FASE {activeLevel.id}
-          </button>
-          <button
-            type="button"
-            className="arcade-secondary-btn"
-            style={{ color: '#e2e8f0', borderColor: 'rgba(255,255,255,0.2)' }}
-            onClick={() => setScreen(partyPlayers.length > 0 ? 'splash' : 'map')}
-          >
-            Voltar
-          </button>
-        </div>
       )}
 
       {/* ════════════ TELA 2: JOGO ATIVO (CANVAS 2D HD 60FPS) ════════════ */}
@@ -1555,7 +1467,7 @@ export default function TrilhaDaLuzGame({
                 type="button"
                 className="btn-primary"
                 style={{ padding: '14px 20px', fontSize: '1rem', borderRadius: 14, width: '100%' }}
-                onClick={() => openBriefing(victoryInfo.nextLevel)}
+                onClick={() => startLevel(victoryInfo.nextLevel, 0)}
               >
                 Avançar: {victoryInfo.nextLevel.name}
               </button>
