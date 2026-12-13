@@ -84,3 +84,41 @@ export function buyTrilhaUpgrade(userEmail, upgradeId, maxLevel = 3) {
   persistTrilhaSave(userEmail, next);
   return next;
 }
+
+// ── RANKING / HALL DA FAMA (TOP 10 HIGH SCORES) ──
+function getRankingKey(userEmail = '') {
+  const clean = String(userEmail || '').trim().toLowerCase();
+  return clean ? `trilha-luz-ranking-v1:${clean}` : 'trilha-luz-ranking-v1:guest';
+}
+
+export function loadTrilhaRanking(userEmail = '') {
+  try {
+    const raw = localStorage.getItem(getRankingKey(userEmail));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addTrilhaRankingEntry(userEmail = '', { playerName, score, levelReached }) {
+  if (!score || score <= 0) return loadTrilhaRanking(userEmail);
+  const list = loadTrilhaRanking(userEmail);
+  const next = [
+    ...list,
+    {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      playerName: (playerName || 'Jogador').trim().slice(0, 18),
+      score: Number(score),
+      levelReached: Number(levelReached || 1),
+      date: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+    }
+  ]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10);
+  try {
+    localStorage.setItem(getRankingKey(userEmail), JSON.stringify(next));
+  } catch {}
+  return next;
+}

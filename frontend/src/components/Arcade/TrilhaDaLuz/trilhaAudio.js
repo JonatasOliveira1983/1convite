@@ -66,10 +66,21 @@ const MELODY_POWER = [
   880.00, 1046.5, 1318.5, 1046.5, 880.00, 783.99, 659.25, 783.99
 ];
 
+// Melodia suave/aventureira para Tela de Apresentação e Mapa
+const MELODY_MENU = [
+  392.00, 0, 440.00, 523.25, 0, 659.25, 587.33, 0,
+  523.25, 0, 440.00, 392.00, 0, 329.63, 392.00, 0
+];
+const BASS_MENU = [
+  130.81, 0, 0, 0, 196.00, 0, 0, 0,
+  174.61, 0, 0, 0, 130.81, 0, 196.00, 0
+];
+
 function scheduleMusicTick() {
   if (!musicRunning) return;
   const isPower = musicMode === 'power';
-  const intervalMs = isPower ? 145 : 195;
+  const isMenu = musicMode === 'menu';
+  const intervalMs = isPower ? 145 : isMenu ? 260 : 195;
 
   if (!isArcadeMuted()) {
     if (isPower) {
@@ -78,6 +89,11 @@ function scheduleMusicTick() {
       if (musicStep % 2 === 0) {
         tone({ freq: 261.63, duration: 0.12, type: 'sine', volume: 0.028 });
       }
+    } else if (isMenu) {
+      const m = MELODY_MENU[musicStep % MELODY_MENU.length];
+      const b = BASS_MENU[musicStep % BASS_MENU.length];
+      if (m > 0) tone({ freq: m, duration: 0.22, type: 'sine', volume: 0.022 });
+      if (b > 0) tone({ freq: b, duration: 0.28, type: 'sine', volume: 0.02 });
     } else {
       const m = MELODY_NORMAL[musicStep % MELODY_NORMAL.length];
       const b = BASS_NORMAL[musicStep % BASS_NORMAL.length];
