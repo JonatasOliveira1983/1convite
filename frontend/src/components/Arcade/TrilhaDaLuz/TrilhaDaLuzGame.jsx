@@ -856,9 +856,13 @@ export default function TrilhaDaLuzGame({
         ctx.fillRect(0, 0, totalW, totalH);
         ctx.translate(ox, oy);
 
+        const ghC = st.ghostHome.c;
+        const ghR = st.ghostHome.r;
+        const isHouseWallCell = (c, r) => r >= ghR - 1 && r <= ghR + 1 && c >= ghC - 2 && c <= ghC + 2;
+
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
-            if (!st.walls[r][c]) continue;
+            if (!st.walls[r][c] || isHouseWallCell(c, r)) continue;
             const x = c * TILE;
             const y = r * TILE;
             ctx.fillStyle = `${theme.wallFill}44`;
@@ -880,21 +884,74 @@ export default function TrilhaDaLuzGame({
           }
         }
 
-        // Casa das Sombras central (interior sombreado + moldura fechada + porta branca luminosa!)
-        const boxX = (st.ghostHome.c - 1.5) * TILE;
-        const boxY = (st.ghostHome.r - 0.5) * TILE;
-        ctx.fillStyle = 'rgba(30, 27, 75, 0.72)';
+        // Casa das Sombras central contínua (estilo Pac-Man clássico HD!)
+        const boxLeft = (ghC - 2) * TILE + 8;
+        const boxTop = (ghR - 1) * TILE + 12;
+        const boxW = TILE * 5 - 16;
+        const boxH = TILE * 3 - 20;
+        const doorLeft = ghC * TILE - 2;
+        const doorRight = (ghC + 1) * TILE + 2;
+
+        // Interior sombreado com brilho sutil
+        const houseGrad = ctx.createRadialGradient(
+          ghC * TILE + TILE / 2,
+          ghR * TILE + TILE / 2,
+          6,
+          ghC * TILE + TILE / 2,
+          ghR * TILE + TILE / 2,
+          TILE * 2.4
+        );
+        houseGrad.addColorStop(0, 'rgba(49, 46, 129, 0.58)');
+        houseGrad.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
+        ctx.fillStyle = houseGrad;
         ctx.beginPath();
-        ctx.roundRect(boxX, boxY, TILE * 3, TILE * 1.9, 10);
+        ctx.roundRect(boxLeft, boxTop, boxW, boxH, 10);
         ctx.fill();
 
-        const hx = st.ghostHome.c * TILE;
-        const hy = (st.ghostHome.r - 1) * TILE;
+        // Contorno externo duplo luminoso com abertura exata para a porta no topo!
+        const drawHousePerimeter = (inset, stroke, width) => {
+          const l = boxLeft + inset;
+          const t = boxTop + inset;
+          const rEdge = boxLeft + boxW - inset;
+          const bEdge = boxTop + boxH - inset;
+          const rad = Math.max(4, 10 - inset);
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = width;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(doorLeft, t);
+          ctx.lineTo(l + rad, t);
+          ctx.quadraticCurveTo(l, t, l, t + rad);
+          ctx.lineTo(l, bEdge - rad);
+          ctx.quadraticCurveTo(l, bEdge, l + rad, bEdge);
+          ctx.lineTo(rEdge - rad, bEdge);
+          ctx.quadraticCurveTo(rEdge, bEdge, rEdge, bEdge - rad);
+          ctx.lineTo(rEdge, t + rad);
+          ctx.quadraticCurveTo(rEdge, t, rEdge - rad, t);
+          ctx.lineTo(doorRight, t);
+          ctx.stroke();
+        };
+
+        drawHousePerimeter(0, theme.wallStroke, 2.8);
+        drawHousePerimeter(5, `${theme.wallStroke}77`, 1.4);
+
+        // Portinha branca-dourada brilhante encaixada exatamente na abertura!
+        ctx.save();
         ctx.fillStyle = '#ffffff';
         ctx.shadowColor = '#fde047';
-        ctx.shadowBlur = 8;
-        ctx.fillRect(hx + 2, hy + TILE / 2 - 2.5, TILE - 4, 5);
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.roundRect(doorLeft + 2, boxTop - 2, doorRight - doorLeft - 4, 6, 3);
+        ctx.fill();
+        ctx.restore();
+
+        // Rótulo discreto no fundo interno da caixa
+        ctx.save();
+        ctx.font = '800 8.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.36)';
+        ctx.fillText('CASA DAS SOMBRAS', ghC * TILE + TILE / 2, boxTop + boxH - 10);
+        ctx.restore();
 
         const pulse = 0.88 + 0.14 * Math.sin(st.elapsed * 6);
         st.pellets.forEach((k) => {
