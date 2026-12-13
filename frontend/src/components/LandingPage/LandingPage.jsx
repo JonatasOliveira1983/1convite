@@ -12,6 +12,7 @@ import seloGarantiaImg from '../../assets/landing/selo-garantia-7dias.png';
 import LegalModalPage from '../Legal/LegalModalPage';
 import LgpdBanner from '../Legal/LgpdBanner';
 import AsaasCheckoutModal from '../Checkout/AsaasCheckoutModal';
+import InstallAppModal from '../Common/InstallAppModal';
 
 import jesusImg from '../../assets/mentores/jesus.png';
 import salomaoImg from '../../assets/mentores/salomao.png';
@@ -352,30 +353,10 @@ export default function LandingPage({ onEnterApp }) {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+
   const handleDownloadApp = () => {
-    // 1. Se o navegador suporta instalação PWA direta na tela inicial, dispara o prompt
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      deferredPrompt.userChoice.then((choiceResult) => {
-        if (choiceResult.outcome === 'accepted') {
-          console.log('1Convite instalado na tela inicial');
-        }
-        setDeferredPrompt(null);
-      });
-    }
-
-    // 2. Dispara o download imediato do instalador do aplicativo para o dispositivo
-    const link = document.createElement('a');
-    link.href = 'https://github.com/JonatasOliveira1983/1convite/releases/latest/download/1convite.apk';
-    link.download = '1convite.apk';
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    // 3. Exibe confirmação visual de download e fixação na área de trabalho
-    setDownloadToast(true);
-    setTimeout(() => setDownloadToast(false), 8000);
+    setInstallModalOpen(true);
   };
 
   const mentores = [
@@ -1336,6 +1317,11 @@ export default function LandingPage({ onEnterApp }) {
         </div>
       )}
       <LgpdBanner onOpenLegal={(tab) => setLegalTab(tab)} />
+      <InstallAppModal
+        isOpen={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+        onOpenWebApp={onEnterApp}
+      />
     </div>
   );
 }

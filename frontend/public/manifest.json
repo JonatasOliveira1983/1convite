@@ -1,19 +1,32 @@
 {
+  "id": "/app",
   "short_name": "1Convite",
   "name": "1Convite • Plataforma do Reino",
-  "description": "Bíblia Sagrada ACF narrada, Café com Deus 365, TemploFit, Mentores Bíblicos e Convites VIP",
+  "description": "Bíblia Sagrada ACF narrada, Café com Deus 365, TemploFit, Mentores Bíblicos, Jogos & Kids e Convites VIP",
   "icons": [
     {
-      "src": "/pwa-192x192.png?v=3.2",
+      "src": "/pwa-192x192.png?v=4.0",
       "type": "image/png",
       "sizes": "192x192",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png?v=3.2",
+      "src": "/pwa-192x192.png?v=4.0",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pwa-512x512.png?v=4.0",
       "type": "image/png",
       "sizes": "512x512",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png?v=4.0",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
     }
   ],
   "start_url": "/app",
@@ -21,8 +34,9 @@
   "background_color": "#070A10",
   "theme_color": "#070A10",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "categories": ["lifestyle", "social"],
+  "categories": ["lifestyle", "social", "education"],
   "lang": "pt-BR",
   "dir": "ltr"
 }

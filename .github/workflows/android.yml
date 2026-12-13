@@ -29,6 +29,11 @@ jobs:
         run: npm run build
         working-directory: frontend
 
+      - name: Strip Heavy Cloud Media Before Capacitor Sync (APK loads live from 1convite.com.br)
+        run: |
+          rm -rf frontend/dist/audio frontend/dist/ebooks frontend/dist/intro_scroll frontend/dist/images frontend/dist/Imagens
+          rm -f frontend/dist/piano.mp3 frontend/dist/ocean.mp3 frontend/dist/rain.mp3 frontend/dist/app_desktop_mockup.png frontend/dist/app_mobile_mockup.png
+
       - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:

@@ -60,6 +60,7 @@ const LegalModalPage = lazy(() => import('./components/Legal/LegalModalPage'));
 const AsaasCheckoutModal = lazy(() => import('./components/Checkout/AsaasCheckoutModal'));
 import LgpdBanner from './components/Legal/LgpdBanner';
 import ChamaLoader from './components/Common/ChamaLoader';
+import InstallAppModal, { detectInstallPlatform } from './components/Common/InstallAppModal';
 
 function AppBootFallback() {
   return <ChamaLoader size={74} label="Carregando 1Convite..." fullScreen />;
@@ -453,6 +454,7 @@ function App() {
   const [isAdminMode, setIsAdminMode] = useState(() => adminAuthService.isCurrentSessionAdmin());
   const [showAdminPanel, setShowAdminPanel] = useState(() => adminAuthService.isCurrentSessionAdmin());
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [installAppModalOpen, setInstallAppModalOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [dailyPendingBadge, setDailyPendingBadge] = useState(() => syncAppBadge());
   const [legalModalTab, setLegalModalTab] = useState(() => {
@@ -3104,139 +3106,15 @@ Em nome de Jesus, Amém.`;
             </p>
           </div>
 
-          {/* Card Principal Unslop */}
-          <div style={{
-            width: '100%',
-            padding: '24px 22px',
-            borderRadius: '18px',
-            border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.09))',
-            background: 'var(--surface-card, #141720)',
-            boxShadow: 'var(--shadow-card, 0 10px 30px rgba(0, 0, 0, 0.35))',
-            marginBottom: '20px',
-            boxSizing: 'border-box'
-          }}>
-            <a
-              href="https://github.com/JonatasOliveira1983/1convite/releases/latest/download/1convite.apk"
-              download
-              style={{ textDecoration: 'none', display: 'block' }}
-            >
-              <button
-                type="button"
-                style={{
-                  width: '100%',
-                  padding: '15px 20px',
-                  fontSize: '0.98rem',
-                  background: 'var(--orange, #10B981)',
-                  color: '#FFFFFF',
-                  fontWeight: '700',
-                  border: 'none',
-                  borderRadius: '12px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '10px',
-                }}
-              >
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" y1="15" x2="12" y2="3" />
-                </svg>
-                <span>Baixar Aplicativo Android (APK)</span>
-              </button>
-            </a>
-
-            <button
-              type="button"
-              onClick={() => {
+          {/* Card Principal Inteligente (Detecta Android / iPhone automaticamente) */}
+          <div style={{ width: '100%', marginBottom: '20px' }}>
+            <InstallAppModal
+              inline
+              onOpenWebApp={() => {
                 setCurrentPath('/app');
                 navigateAppRoute(true);
               }}
-              style={{
-                width: '100%',
-                marginTop: '10px',
-                padding: '13px 20px',
-                fontSize: '0.92rem',
-                background: 'var(--surface-subtle, rgba(255, 255, 255, 0.06))',
-                color: 'var(--text-primary, #FFFFFF)',
-                fontWeight: '600',
-                border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.14))',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-                <line x1="8" y1="21" x2="16" y2="21" />
-                <line x1="12" y1="17" x2="12" y2="21" />
-              </svg>
-              <span>Acessar Agora pelo Desktop / Navegador</span>
-            </button>
-
-            {/* Instruções Android */}
-            <div style={{ marginTop: '24px', textAlign: 'left' }}>
-              <h3 style={{ fontSize: '0.96rem', color: 'var(--text-primary, #FFFFFF)', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700' }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--orange, #10B981)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-                  <path d="M12 18h.01" />
-                </svg>
-                <span>Passo a passo para Android</span>
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {[
-                  <>Toque no botão verde acima para iniciar o download oficial.</>,
-                  <>Ao concluir, abra a notificação do arquivo <strong>1convite.apk</strong>.</>,
-                  <>Se solicitado, ative <strong>Permitir desta fonte</strong> para o seu navegador.</>,
-                  <>Toque em <strong>Instalar</strong> e depois em <strong>Abrir</strong>.</>,
-                ].map((stepNode, idx) => (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '11px' }}>
-                    <span style={{
-                      background: 'var(--surface-subtle, rgba(255,255,255,0.08))',
-                      color: 'var(--orange, #10B981)',
-                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.1))',
-                      width: '22px',
-                      height: '22px',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: '700',
-                      fontSize: '0.76rem',
-                      flexShrink: 0,
-                      marginTop: '1px'
-                    }}>
-                      {idx + 1}
-                    </span>
-                    <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary, #94A3B8)', lineHeight: '1.5' }}>
-                      {stepNode}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Instruções iOS */}
-            <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', textAlign: 'left' }}>
-              <h3 style={{ fontSize: '0.96rem', color: 'var(--text-primary, #FFFFFF)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700' }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.89c.66-.82 1.11-1.96.99-3.1-.96.04-2.12.64-2.8 1.44-.59.69-1.12 1.83-.98 2.94 1.08.08 2.14-.56 2.79-1.28z" />
-                </svg>
-                <span>Para iPhone (iOS)</span>
-              </h3>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary, #94A3B8)', lineHeight: '1.5', margin: '0 0 10px 0' }}>
-                Adicione o 1Convite direto na tela inicial sem ocupar memória:
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.83rem', color: 'var(--text-secondary, #94A3B8)' }}>
-                <div>1. Abra <strong>1convite.com.br</strong> no navegador <strong>Safari</strong>.</div>
-                <div>2. Toque no ícone de <strong>Compartilhar</strong> (quadrado com seta para cima).</div>
-                <div>3. Selecione <strong>Adicionar à Tela de Início</strong>.</div>
-              </div>
-            </div>
+            />
           </div>
 
           <div style={{ textAlign: 'center' }}>
@@ -3275,6 +3153,13 @@ Em nome de Jesus, Amém.`;
             try { localStorage.setItem('1convite_pending_vip_code', vipCode); } catch (e) {}
           }
           if (action === 'download') {
+            const p = detectInstallPlatform();
+            if (p.isIOS) {
+              setPortalConviteData(null);
+              setCurrentPath('/baixar');
+              window.history.pushState({}, '', '/baixar');
+              return;
+            }
             window.open('https://github.com/JonatasOliveira1983/1convite/releases/latest/download/1convite.apk', '_blank');
           }
           setPortalConviteData(null);
@@ -3540,6 +3425,24 @@ Em nome de Jesus, Amém.`;
               </span>
               <span className="desktop-nav-label">Página Oficial & Planos</span>
             </button>
+            {!detectInstallPlatform().isStandalone && (
+              <button
+                type="button"
+                className="desktop-nav-item"
+                onClick={() => { setIsSidebarOpen(false); setInstallAppModalOpen(true); }}
+                style={{ color: '#34d399' }}
+                title="Instalar Aplicativo"
+              >
+                <span className="desktop-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                </span>
+                <span className="desktop-nav-label">Instalar Aplicativo</span>
+              </button>
+            )}
             {(isAdminMode || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
               <button
                 type="button"
@@ -9437,6 +9340,10 @@ Em nome de Jesus, Amém.`;
           </div>
         </div>
       )}
+      <InstallAppModal
+        isOpen={installAppModalOpen}
+        onClose={() => setInstallAppModalOpen(false)}
+      />
     </div>
   );
 }

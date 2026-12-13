@@ -1,24 +1,25 @@
 // ═════════════════════════════════════════════════════════════════
-// 1CONVITE — AUTO-CLEANUP SERVICE WORKER
-// Desregistra workers antigos e limpa todo o cache local corrompido
+// 1CONVITE — PWA SERVICE WORKER v4.0 (Network-First Seguro)
+// Habilita instalação nativa PWA (Android Chrome / Desktop) sem
+// travar atualizações em cache antigo.
 // ═════════════════════════════════════════════════════════════════
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(keys.map((k) => caches.delete(k)));
-    }).then(() => {
-      return self.registration.unregister();
-    }).then(() => {
-      return self.clients.matchAll();
-    }).then((clients) => {
-      clients.forEach((client) => {
-        client.navigate(client.url);
-      });
-    })
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });
