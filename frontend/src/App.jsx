@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import html2canvas from 'html2canvas';
 import { App as CapApp } from '@capacitor/app';
 import { copyTextSafe, saveOrShareImage } from './utils/mobileActions';
+import { useAuth } from './hooks/useAuth';
 const lazyWithRetry = (importer) =>
   lazy(() =>
     importer().catch((err) => {
@@ -443,16 +444,30 @@ function App() {
     });
   };
   
-  // Controle de Acesso Premium & Vouchers VIP (180 dias)
-  const [isPremiumUser, setIsPremiumUser] = useState(() => {
-    return localStorage.getItem('1convite-premium') === 'true' || true;
-  });
-  const [userVipExpiry, setUserVipExpiry] = useState(() => {
-    const exp = localStorage.getItem('1convite_premium_expiry');
-    return exp ? parseInt(exp, 10) : null;
-  });
-  const [isAdminMode, setIsAdminMode] = useState(() => adminAuthService.isCurrentSessionAdmin());
-  const [showAdminPanel, setShowAdminPanel] = useState(() => adminAuthService.isCurrentSessionAdmin());
+  // Controle de Acesso Premium & Vouchers VIP (180 dias) - usando hook useAuth
+  const {
+    isLoggedIn,
+    user,
+    isVip,
+    isAdmin,
+    userEntitlements,
+    userVipExpiry,
+    loading: authLoading,
+    profileName,
+    setProfileName,
+    profileEmail,
+    setProfileEmail,
+    profileAvatar,
+    setProfileAvatar,
+    login,
+    googleLogin,
+    guestLogin,
+    logout,
+    hasModuleAccess,
+    refreshAuth,
+  } = useAuth();
+
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [installAppModalOpen, setInstallAppModalOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -500,33 +515,9 @@ function App() {
     return null;
   });
 
-  const [isLoggedIn, setIsLoggedIn] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('login') === 'true' || urlParams.get('vip')) return false;
-    try { localStorage.removeItem('1convite_guest_mode'); } catch {}
-    return localStorage.getItem('1convite_logged_in') === 'true';
-  });
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [unlockOfferId, setUnlockOfferId] = useState(null);
-  const [userEntitlements, setUserEntitlements] = useState(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem('1convite_entitlements') || '[]');
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-  const hasModuleAccess = (entKey) => {
-    if (!entKey) return true;
-    try {
-      if (isAdminMode || adminAuthService.isCurrentSessionAdmin()) return true;
-      if (localStorage.getItem('1convite_is_admin') === 'true') return true;
-      const em = (localStorage.getItem('1convite_user_email') || '').toLowerCase();
-      if (em.includes('spcompensa') || em.includes('jonatas')) return true;
-    } catch {}
-    return userEntitlements.includes(entKey);
-  };
+  // userEntitlements and hasModuleAccess now come from useAuth hook
 
   // Dia Atual para Café com Deus
   const getDayOfYear = () => {
@@ -548,8 +539,8 @@ function App() {
   };
   
   // Estados do Arcade agora encapsulados em components/Arcade/ArcadeHub.jsx
+  // user state now comes from useAuth hook
 
-  const [user, setUser] = useState(null);
   const [codigoDia, setCodigoDia] = useState(null);
   const [contatos, setContatos] = useState([]);
   const [historico, setHistorico] = useState([]);
@@ -1886,7 +1877,7 @@ function App() {
     setTimeout(() => setProfileSavedMsg(''), 3000);
   };
 
-  // Google Login Callback
+  // Google Login Callback - usando hook useAuth
   const handleGoogleLoginResponse = async (response) => {
     const payload = parseJwt(response.credential);
     if (!payload) return;
@@ -1897,22 +1888,7 @@ function App() {
       avatar: payload.picture
     };
 
-    try {
-      const res = await fetch(`${API_BASE}/auth/google`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(googleUser)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        setProfileName(data.user.nome);
-        setProfileEmail(data.user.email);
-        setProfileAvatar(data.user.avatar);
-      }
-    } catch (err) {
-      console.error('Erro de rede ao logar com o Google:', err);
-    }
+    await googleLogin(googleUser);
   };
 
   // Simular Login Google para desenvolvimento/testes locais imediatos
@@ -1925,79 +1901,21 @@ function App() {
     // Avatar default dinâmico
     const avatar = `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(nome)}`;
 
-    try {
-      const res = await fetch(`${API_BASE}/auth/google`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, email, avatar })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        setProfileName(data.user.nome);
-        setProfileEmail(data.user.email);
-        setProfileAvatar(data.user.avatar);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    await googleLogin({ nome, email, avatar });
   };
 
   const handleGuestLogin = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/auth/google`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nome: "Convidado Visitante",
-          email: "visitante@1convite.com",
-          avatar: "https://api.dicebear.com/7.x/initials/svg?seed=Visitante"
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        setProfileName(data.user.nome);
-        setProfileEmail(data.user.email);
-        setProfileAvatar(data.user.avatar);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    await guestLogin();
   };
 
   const handleLogout = () => {
     if (!confirm('Deseja realmente sair da conta e voltar para a tela de login?')) return;
-    try {
-      localStorage.removeItem('1convite_logged_in');
-      localStorage.removeItem('1convite_guest_mode');
-      localStorage.removeItem('1convite_user_auth');
-      localStorage.removeItem('1convite_active_tab');
-      localStorage.removeItem('1convite_admin_session');
-      localStorage.removeItem('1convite_custom_avatar');
-      localStorage.removeItem('1convite_custom_avatar_uploaded');
-      localStorage.removeItem('1convite_entitlements');
-      localStorage.removeItem('1convite_user_gender');
-      localStorage.removeItem('1convite_user_name');
-      localStorage.removeItem('1convite_user_email');
-      localStorage.removeItem('1convite_user_uuid');
-      localStorage.removeItem('1convite_is_admin');
-      localStorage.removeItem('app-coins');
-      localStorage.removeItem('unlocked-items');
-      localStorage.removeItem('1convite_gamificacao_email');
-      localStorage.removeItem('1convite_trilha_ativa');
-      adminAuthService.logout();
-    } catch (e) {
-      console.warn(e);
-    }
+    logout();
     gamificacaoLoadedRef.current = false;
     setUserCoins(0);
     setUnlockedItems([]);
     setTrilhaAtiva(null);
-    setIsAdminMode(false);
     setShowAdminPanel(false);
-    setIsLoggedIn(false);
-    setUserEntitlements([]);
     setIsCustomAvatar(false);
     setProfileAvatar(getDefaultAvatar('homem'));
     setProfileName('Membro Convidado');
@@ -3258,24 +3176,17 @@ Em nome de Jesus, Amém.`;
             setIsCustomAvatar(false);
           }
           if (userData.isAdmin) {
-            setIsAdminMode(true);
             setShowAdminPanel(false);
-            setIsPremiumUser(true);
             setActiveTab('admin-panel');
             return;
           } else {
-            setIsAdminMode(false);
             setShowAdminPanel(false);
-            if (userData.isPremium) {
-              setIsPremiumUser(true);
-              setUserVipExpiry(userData.expiry);
-            }
+            // isVip and isAdmin come from useAuth hook
           }
           setActiveTab('dashboard');
         }}
         onExploreGuest={() => {
-          setIsLoggedIn(true);
-          setIsAdminMode(false);
+          // Guest mode - navigate to dashboard
           setShowAdminPanel(false);
           setActiveTab('dashboard');
         }}
@@ -3472,12 +3383,11 @@ Em nome de Jesus, Amém.`;
                 <span className="desktop-nav-label">Instalar Aplicativo</span>
               </button>
             )}
-            {(isAdminMode || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
+            {(isAdmin || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
               <button
                 type="button"
                 className={`desktop-nav-item ${activeTab === 'admin-panel' ? 'active' : ''}`}
                 onClick={() => {
-                  setIsAdminMode(true);
                   setActiveTab('admin-panel');
                   setIsSidebarOpen(false);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3529,7 +3439,7 @@ Em nome de Jesus, Amém.`;
             <img src={profileAvatar} alt={profileName} className="desktop-user-avatar" />
             <div className="desktop-user-meta">
               <strong>{profileName || 'Membro 1Convite'}</strong>
-              <span>{isPremiumUser ? 'Acesso VIP Ativo' : 'Modo Convidado'}</span>
+              <span>{isVip ? 'Acesso VIP Ativo' : 'Modo Convidado'}</span>
             </div>
           </button>
         </aside>
@@ -8294,7 +8204,7 @@ Em nome de Jesus, Amém.`;
                 </div>
 
                 <h2 className="hero-title" style={{ fontSize: '1.35rem', marginBottom: '6px' }}>
-                  {isAdminMode
+                  {isAdmin
                     ? 'Jonatas'
                     : (localStorage.getItem('1convite_guest_mode') === 'true' || !profileName || profileName.includes('Administrador Mestre'))
                       ? 'Visitante'
@@ -8305,7 +8215,7 @@ Em nome de Jesus, Amém.`;
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                   </svg>
                   <span>
-                    {isAdminMode 
+                    {isAdmin 
                       ? 'Administrador Mestre • Acesso Total'
                       : userVipExpiry 
                         ? `Membro VIP • Até ${new Date(userVipExpiry).toLocaleDateString('pt-BR')}` 
@@ -8315,7 +8225,7 @@ Em nome de Jesus, Amém.`;
                   </span>
                 </span>
 
-                {(isAdminMode || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
+                {(isAdmin || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
                   <div style={{ marginTop: '14px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '10px', position: 'relative', zIndex: 3 }}>
                     <button
                       type="button"
@@ -9154,7 +9064,7 @@ Em nome de Jesus, Amém.`;
         {activeTab === 'cafe-com-deus' && (
           <CafeComDeusView 
             onBack={() => setActiveTab('dashboard')} 
-            isPremium={isPremiumUser}
+            isPremium={isVip}
             onOpenUpgrade={() => setShowUpgradeModal(true)}
             isDarkMode={darkMode}
             initialStep={cafeInitialStep || 1}
@@ -9219,7 +9129,7 @@ Em nome de Jesus, Amém.`;
         )}
 
         {/* ════════════ ABA PAINEL ADM INTEGRADO AO LAYOUT ════════════ */}
-        {activeTab === 'admin-panel' && (isAdminMode || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
+        {activeTab === 'admin-panel' && (isAdmin || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
           <AdminPanel
             onOpenApp={() => setActiveTab('dashboard')}
             onOpenLanding={() => navigateAppRoute(false)}
@@ -9236,21 +9146,16 @@ Em nome de Jesus, Amém.`;
           isOpen={showUpgradeModal}
           onClose={() => setShowUpgradeModal(false)}
           onActivatePremium={(code, voucherData) => {
-            setIsPremiumUser(true);
             const nextEnts = Array.isArray(voucherData?.entitlements) && voucherData.entitlements.length
               ? voucherData.entitlements
               : ['ebooks', 'pregador', 'mulher_virtuosa'];
-            setUserEntitlements((prev) => Array.from(new Set([...prev, ...nextEnts])));
             if (voucherData?.expiryTimestamp) {
-              setUserVipExpiry(Number(voucherData.expiryTimestamp));
+              localStorage.setItem('1convite_premium_expiry', String(voucherData.expiryTimestamp));
             }
             try {
               localStorage.setItem('1convite-premium', 'true');
               localStorage.setItem('1convite-voucher-used', code);
               localStorage.setItem('1convite_entitlements', JSON.stringify(nextEnts));
-              if (voucherData?.expiryTimestamp) {
-                localStorage.setItem('1convite_premium_expiry', String(voucherData.expiryTimestamp));
-              }
             } catch (e) {
               console.error(e);
             }
