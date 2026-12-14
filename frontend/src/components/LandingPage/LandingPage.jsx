@@ -704,7 +704,7 @@ export default function LandingPage({ onEnterApp }) {
             <span className="sp-kicker">PLANOS & CONVITES DO REINO</span>
             <h2 className="sp-title">Escolha seu Plano e Abençoe Outras Vidas</h2>
             <p className="sp-desc">
-              Libere o ecossistema completo — incluindo Bíblia Narrada, I.D.E. Boas Notícias, Café com Deus, Mentores IA e o aplicativo <strong>TemploFit</strong> — e gere Vales-Presente VIP de <strong>1 ano completo (365 dias)</strong> para quem você ama.
+              Libere o ecossistema completo — incluindo Bíblia Narrada, I.D.E. Boas Notícias, Café com Deus, Mentores IA e o aplicativo <strong>TemploFit</strong> — e gere Vales-Presente VIP para abençoar quem você ama.
             </p>
           </div>
 
@@ -724,25 +724,25 @@ export default function LandingPage({ onEnterApp }) {
                 </span>
               </div>
               <h3 className="sp-plan-title">Assinatura 1Convite</h3>
-              <p className="sp-plan-subtitle">Para sua transformação espiritual e física diária + 1 pessoa especial por 1 ano.</p>
+              <p className="sp-plan-subtitle">Para sua transformação espiritual e física diária + 1 pessoa especial por 3 meses.</p>
               <div className="sp-plan-price-row">
                 <span className="sp-plan-currency">R$</span>
-                <span className="sp-plan-amount">27,90</span>
+                <span className="sp-plan-amount">9,90</span>
                 <span className="sp-plan-period">/mês</span>
               </div>
               <div className="sp-plan-invites-pill">
                 <IconCheck />
-                <span>Inclui 1 Vale-Presente (1 ano / 365 dias grátis)</span>
+                <span>Inclui 1 Vale-Presente (3 meses / 90 dias grátis)</span>
               </div>
               <div className="sp-voucher-fan-stage sp-fan-1" aria-label="1 convite incluído">
                 <div className="sp-fan-card" style={{ '--fan-rot': '-2deg', '--fan-x': '0px', '--fan-z': 2 }}>
                   <div className="sp-mini-gv-top">
                     <img src={appLogoWhite} alt="1Convite" className="sp-mini-gv-brand" />
-                    <span className="sp-mini-gv-seal">365d</span>
+                    <span className="sp-mini-gv-seal">90d</span>
                   </div>
                   <div className="sp-fan-card-center">
                     <span className="sp-mini-gv-kicker">VALE-PRESENTE VIP</span>
-                    <span className="sp-mini-gv-title">1 Ano Grátis</span>
+                    <span className="sp-mini-gv-title">3 Meses Grátis</span>
                   </div>
                   <span className="sp-mini-gv-bar" />
                 </div>
@@ -751,7 +751,7 @@ export default function LandingPage({ onEnterApp }) {
                 <li><IconCheck /><span><strong>App TemploFit completo:</strong> jornada 6 meses em casa, mini-vídeos e mapa muscular</span></li>
                 <li><IconCheck /><span>Bíblia Sagrada Narrada Contínua + I.D.E. (28 aulas + 27 Podcasts) + Café com Deus 365</span></li>
                 <li><IconCheck /><span>7 Mentores Bíblicos (IA), Jogos &amp; Kids + Studio de Cards</span></li>
-                <li><IconCheck /><span>1 Vale-Presente VIP para abençoar alguém com 1 ano completo grátis</span></li>
+                <li><IconCheck /><span>1 Vale-Presente VIP para abençoar alguém com 3 meses grátis + convites extras por R$ 7</span></li>
               </ul>
               <button
                 type="button"
@@ -759,7 +759,7 @@ export default function LandingPage({ onEnterApp }) {
                 style={{ width: '100%', justifyContent: 'center', cursor: 'pointer' }}
                 onClick={() => setCheckoutPlan('mensal')}
               >
-                <span>Assinar por R$ 27,90/mês</span>
+                <span>Assinar por R$ 9,90/mês</span>
                 <IconArrowRight />
               </button>
             </div>
@@ -778,15 +778,15 @@ export default function LandingPage({ onEnterApp }) {
                 </span>
               </div>
               <h3 className="sp-plan-title">Anual VIP Reino</h3>
-              <p className="sp-plan-subtitle">Equivale a R$ 16,41/mês • Ideal para equipar toda a sua casa e abençoar 3 pessoas.</p>
+              <p className="sp-plan-subtitle">Equivale a R$ 8,08/mês • Ideal para equipar toda a sua casa e abençoar 3 pessoas por 6 meses.</p>
               <div className="sp-plan-price-row">
                 <span className="sp-plan-currency">R$</span>
-                <span className="sp-plan-amount">197</span>
+                <span className="sp-plan-amount">97</span>
                 <span className="sp-plan-period">/ano</span>
               </div>
               <div className="sp-plan-invites-pill">
                 <IconCheck />
-                <span>Inclui 3 Vales-Presente (1 ano / 365 dias cada)</span>
+                <span>Inclui 3 Vales-Presente (6 meses / 180 dias cada)</span>
               </div>
               <div className="sp-voucher-fan-stage sp-fan-3" aria-label="3 convites incluídos">
                 {[-13, 0, 13].map((rot, idx) => (
@@ -801,21 +801,21 @@ export default function LandingPage({ onEnterApp }) {
                   >
                     <div className="sp-mini-gv-top">
                       <img src={appLogoWhite} alt="1Convite" className="sp-mini-gv-brand" />
-                      <span className="sp-mini-gv-seal">365d</span>
+                      <span className="sp-mini-gv-seal">180d</span>
                     </div>
                     <div className="sp-fan-card-center">
                       <span className="sp-mini-gv-kicker">VALE VIP #{idx + 1}</span>
-                      <span className="sp-mini-gv-title">1 Ano Grátis</span>
+                      <span className="sp-mini-gv-title">6 Meses Grátis</span>
                     </div>
                     <span className="sp-mini-gv-bar" />
                   </div>
                 ))}
               </div>
               <ul className="sp-plan-features">
-                <li><IconCheck /><span><strong>Economia de mais de 40%</strong> em relação ao plano mensal avulso</span></li>
+                <li><IconCheck /><span><strong>Economia de 18%</strong> em relação ao plano mensal (apenas R$ 8,08/mês)</span></li>
                 <li><IconCheck /><span>Todo o ecossistema 1Convite + TemploFit liberado por 12 meses</span></li>
-                <li><IconCheck /><span>3 Vales-Presente VIP para abençoar família e amigos (1 ano inteiro cada)</span></li>
-                <li><IconCheck /><span>Acesso prioritário a todas as atualizações do ecossistema</span></li>
+                <li><IconCheck /><span>3 Vales-Presente VIP para abençoar família e amigos (6 meses grátis cada)</span></li>
+                <li><IconCheck /><span>Convites extras por apenas R$ 7 (3 meses cada) e descontos em pacotes</span></li>
               </ul>
               <button
                 type="button"
@@ -823,7 +823,7 @@ export default function LandingPage({ onEnterApp }) {
                 style={{ width: '100%', justifyContent: 'center', cursor: 'pointer' }}
                 onClick={() => setCheckoutPlan('anual')}
               >
-                <span>Garantir Plano Anual (R$ 197)</span>
+                <span>Garantir Plano Anual (R$ 97)</span>
                 <IconArrowRight />
               </button>
             </div>
@@ -1210,8 +1210,8 @@ export default function LandingPage({ onEnterApp }) {
           <div className="sp-faq-list">
             {[
               {
-                q: 'Como funcionam os convites gratuitos de 1 ano (365 dias)?',
-                a: 'Ao assinar o Plano Mensal (R$ 27,90/mês), você recebe 1 convite VIP exclusivo. No Plano Anual VIP (R$ 197/ano), você recebe 3 convites VIP. Basta enviar o código para um amigo ou familiar usar no cadastro e ele ganha 1 ano completo (365 dias) gratuitos no app.'
+                q: 'Como funcionam os Convites VIP inclusos e os convites extras de R$ 7?',
+                a: 'Ao assinar o Plano Mensal (R$ 9,90/mês), você recebe 1 Convite VIP de 3 meses (90 dias). No Plano Anual VIP (R$ 97/ano), você recebe 3 Convites VIP de 6 meses (180 dias) cada. Além disso, assinantes podem gerar convites extras por apenas R$ 7 (3 meses de acesso) com descontos de 5%, 10% e 15% nos pacotes.'
               },
               {
                 q: 'Como recebo meu acesso após pagar?',

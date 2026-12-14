@@ -29,36 +29,36 @@ const PLANOS_MAP = {
   mensal: {
     id: 'mensal',
     titulo: 'Assinatura Mensal — 1Convite',
-    valorReais: 27.9,
-    valor: 'R$ 27,90/mês',
+    valorReais: 9.9,
+    valor: 'R$ 9,90/mês',
     convites: 1,
   },
   anual: {
     id: 'anual',
     titulo: 'Plano Anual VIP — Reino',
-    valorReais: 197,
-    valor: 'R$ 197/ano',
+    valorReais: 97,
+    valor: 'R$ 97/ano',
     convites: 3,
   },
   basico: {
     id: 'mensal',
     titulo: 'Assinatura Mensal — 1Convite',
-    valorReais: 27.9,
-    valor: 'R$ 27,90/mês',
+    valorReais: 9.9,
+    valor: 'R$ 9,90/mês',
     convites: 1,
   },
   popular: {
     id: 'mensal',
     titulo: 'Assinatura Mensal — 1Convite',
-    valorReais: 27.9,
-    valor: 'R$ 27,90/mês',
+    valorReais: 9.9,
+    valor: 'R$ 9,90/mês',
     convites: 1,
   },
   avancado: {
     id: 'anual',
     titulo: 'Plano Anual VIP — Reino',
-    valorReais: 197,
-    valor: 'R$ 197/ano',
+    valorReais: 97,
+    valor: 'R$ 97/ano',
     convites: 3,
   },
 };
@@ -67,50 +67,50 @@ const OFFERS_MAP = {
   order_bump_ebooks: {
     id: 'order_bump_ebooks',
     titulo: 'Coleção 5 E-books Premium',
-    valorReais: 19.9,
+    valorReais: 9.9,
     desc: 'Acesso completo aos 5 E-books em PDF para leitura e download no app.',
   },
   upsell_combo: {
     id: 'upsell_combo',
     titulo: 'Combo Ministério & Lar',
-    valorReais: 47,
+    valorReais: 29.9,
     desc: 'Biblioteca do Pregador + Planner da Mulher Virtuosa liberados por 1 ano.',
   },
   downsell_mulher: {
     id: 'downsell_mulher',
     titulo: 'Planner da Mulher Virtuosa',
-    valorReais: 24.9,
+    valorReais: 17.9,
     desc: 'Acesso exclusivo ao espaço devocional e organizador da Mulher Virtuosa.',
   },
   downsell_pregador: {
     id: 'downsell_pregador',
     titulo: 'Biblioteca do Pregador',
-    valorReais: 24.9,
+    valorReais: 17.9,
     desc: 'Esboços, referências e ferramentas práticas de pregação e ensino.',
   },
   convite_extra: {
     id: 'convite_extra',
-    titulo: 'Convite VIP 1Convite (1 Ano)',
-    valorReais: 24.99,
-    desc: 'Libere 1 ano completo (365 dias) de acesso VIP gratuito para abençoar outra pessoa.',
+    titulo: 'Convite VIP 1Convite (3 Meses)',
+    valorReais: 7,
+    desc: 'Libere 3 meses completos (90 dias) de acesso VIP gratuito para abençoar outra pessoa.',
   },
   convite_pacote_10: {
     id: 'convite_pacote_10',
     titulo: 'Pacote Sementeira — 10 Convites VIP',
-    valorReais: 237.4,
-    desc: '10 Vales-Presente de 1 ano (365 dias) VIP cada com 5% de desconto.',
+    valorReais: 66.5,
+    desc: '10 Vales-Presente de 3 meses (90 dias) VIP cada com 5% de desconto.',
   },
   convite_pacote_15: {
     id: 'convite_pacote_15',
     titulo: 'Pacote Colheita — 15 Convites VIP',
-    valorReais: 337.35,
-    desc: '15 Vales-Presente de 1 ano (365 dias) VIP cada com 10% de desconto.',
+    valorReais: 94.5,
+    desc: '15 Vales-Presente de 3 meses (90 dias) VIP cada com 10% de desconto.',
   },
   convite_pacote_20: {
     id: 'convite_pacote_20',
     titulo: 'Pacote Embaixadores do Reino — 20 Convites VIP',
-    valorReais: 424.83,
-    desc: '20 Vales-Presente de 1 ano (365 dias) VIP cada com 15% de desconto.',
+    valorReais: 119,
+    desc: '20 Vales-Presente de 3 meses (90 dias) VIP cada com 15% de desconto.',
   },
 };
 
@@ -169,7 +169,7 @@ export default function AsaasCheckoutModal({
   const safeQty = Math.max(1, Math.min(50, Math.floor(Number(quantity) || 1)));
   const totalCheckoutReais = activeOffer
     ? (activeOffer.id === 'convite_extra'
-        ? (safeQty === 10 ? 240.99 : Number((24.99 * safeQty).toFixed(2)))
+        ? (safeQty === 20 ? 119 : safeQty === 15 ? 94.5 : safeQty === 10 ? 66.5 : Number((7 * safeQty).toFixed(2)))
         : activeOffer.valorReais)
     : plan.valorReais + (includeOrderBump ? OFFERS_MAP.order_bump_ebooks.valorReais : 0);
 
@@ -398,7 +398,7 @@ export default function AsaasCheckoutModal({
               <span><strong>R$ {activeOffer.valorReais.toFixed(2).replace('.', ',')}</strong> • {activeOffer.desc}</span>
             ) : (
               <span>
-                <strong>R$ {totalCheckoutReais.toFixed(2).replace('.', ',')}</strong> • 365 dias VIP + {plan.convites} convite{plan.convites > 1 ? 's' : ''} (180 dias)
+                <strong>R$ {totalCheckoutReais.toFixed(2).replace('.', ',')}</strong> • {plan.id === 'mensal' ? 'Acesso mensal VIP + 1 convite (90 dias)' : `365 dias VIP + ${plan.convites} convites (180 dias)`}
                 {includeOrderBump ? ' + 5 E-books PDF' : ''}
               </span>
             )}
@@ -434,7 +434,7 @@ export default function AsaasCheckoutModal({
             </div>
 
             <div style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: '10px', padding: '9px 12px', marginBottom: '12px', fontSize: '0.78rem', color: '#FDE68A' }}>
-              Oferta única agora: de <s style={{ opacity: 0.7 }}>R$ 94,00</s> por apenas <strong style={{ color: '#FBBF24', fontSize: '0.92rem' }}>R$ 47,00</strong> (acesso completo nos 2 apps por 1 ano).
+              Oferta única agora: de <s style={{ opacity: 0.7 }}>R$ 59,80</s> por apenas <strong style={{ color: '#FBBF24', fontSize: '0.92rem' }}>R$ 29,90</strong> (acesso completo nos 2 apps por 1 ano).
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -444,7 +444,7 @@ export default function AsaasCheckoutModal({
                 disabled={loading}
                 onClick={() => startOfferCharge('upsell_combo')}
               >
-                {loading ? 'Gerando PIX do Combo...' : 'Sim! Liberar os 2 Apps por R$ 47,00'}
+                {loading ? 'Gerando PIX do Combo...' : 'Sim! Liberar os 2 Apps por R$ 29,90'}
               </button>
               <button
                 type="button"
@@ -466,13 +466,13 @@ export default function AsaasCheckoutModal({
         ) : paidResult && !activeOfferId && funnelStep === 'downsell' ? (
           <div className="ac-success-box" style={{ textAlign: 'left' }}>
             <div className="ac-badge-ok" style={{ background: 'rgba(245,158,11,0.18)', color: '#FBBF24', marginBottom: '10px' }}>
-              ÚLTIMA OPORTUNIDADE • R$ 24,90 CADA
+              ÚLTIMA OPORTUNIDADE • R$ 17,90 CADA
             </div>
             <h4 style={{ margin: '0 0 6px', color: '#FFFFFF', fontSize: '1.05rem' }}>
               Leve 1 dos aplicativos extras com condição especial
             </h4>
             <p style={{ fontSize: '0.8rem', color: '#CBD5E1', lineHeight: '1.45', margin: '0 0 12px' }}>
-              Escolha apenas o módulo que mais abençoa sua casa ou ministério hoje por <strong style={{ color: '#FBBF24' }}>R$ 24,90</strong> (pagamento único):
+              Escolha apenas o módulo que mais abençoa sua casa ou ministério hoje por <strong style={{ color: '#FBBF24' }}>R$ 17,90</strong> (pagamento único):
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
               <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(244,114,182,0.35)', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -486,7 +486,7 @@ export default function AsaasCheckoutModal({
                     onClick={() => startOfferCharge('downsell_mulher')}
                     style={{ padding: '8px', fontSize: '0.74rem' }}
                   >
-                    Liberar • R$ 24,90
+                    Liberar • R$ 17,90
                   </button>
                 </div>
               </div>
@@ -501,7 +501,7 @@ export default function AsaasCheckoutModal({
                     onClick={() => startOfferCharge('downsell_pregador')}
                     style={{ background: '#38BDF8', color: '#09090B', padding: '8px', fontSize: '0.74rem' }}
                   >
-                    Liberar • R$ 24,90
+                    Liberar • R$ 17,90
                   </button>
                 </div>
               </div>
@@ -699,11 +699,16 @@ export default function AsaasCheckoutModal({
                   style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#F59E0B' }}
                 />
                 <div style={{ fontSize: '0.8rem', lineHeight: '1.35', color: '#F8FAFC', flex: 1 }}>
-                  <div style={{ fontWeight: '800', color: '#FBBF24' }}>
-                    SIM! Adicionar Coleção 5 E-books Premium (+ R$ 19,90)
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: '800', color: '#FBBF24' }}>
+                      SIM! Adicionar 5 E-books Premium (+ R$ 9,90)
+                    </span>
+                    <span style={{ fontSize: '0.66rem', fontWeight: '800', color: '#09090B', background: '#FBBF24', padding: '2px 7px', borderRadius: '999px' }}>
+                      79% OFF
+                    </span>
                   </div>
-                  <div style={{ color: '#CBD5E1', marginTop: '2px', fontSize: '0.74rem' }}>
-                    De R$ 67,00 por apenas R$ 19,90 (menos de R$ 4/livro) — leitura e download em PDF direto no app.
+                  <div style={{ color: '#CBD5E1', marginTop: '3px', fontSize: '0.74rem' }}>
+                    De <s style={{ opacity: 0.7 }}>R$ 47,00</s> por apenas <strong style={{ color: '#FDE68A' }}>R$ 9,90</strong> (menos de R$ 2/livro) — leitura e download em PDF direto no app.
                   </div>
                   <div style={{ display: 'flex', gap: '5px', marginTop: '8px', overflowX: 'auto' }}>
                     {[

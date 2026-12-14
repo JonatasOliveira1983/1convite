@@ -50,9 +50,9 @@ class RagService {
         content: 'Todo o progresso de leitura/audição da Bíblia Sagrada, das 28 aulas do IDE Boas Notícias, do Café com Deus, da Trilha e do Planner Mulher Virtuosa é salvo de forma isolada por user_contact no Turso Cloud (tb_usuario_estado_modulos), mantendo sincronização entre celular, APK Android e computador.'
       },
       {
-        title: 'Convites VIP de 1 Ano (365 dias)',
+        title: 'Planos e Convites VIP (1Convite v3.5.0)',
         category: 'Vouchers & Multiplicação do Reino',
-        content: 'Os Convites VIP do 1Convite concedem 365 dias (1 ano) de acesso total ao ecossistema, incluindo Bíblia, IDE, TemploFit, E-books, Mulher Virtuosa e Biblioteca do Pregador, com redirecionamento direto do cartão do convite para o cadastro.'
+        content: 'O 1Convite oferece Assinatura Mensal (R$ 9,90/mês com 1 Convite VIP de 90 dias) e Plano Anual VIP Reino (R$ 97/ano com 3 Convites VIP de 180 dias / 6 meses). Assinantes podem adquirir Convites VIP extras por R$ 7,00 cada (90 dias de acesso) ou nos pacotes Sementeira (10x por R$ 66,50 — 5% OFF), Colheita (15x por R$ 94,50 — 10% OFF) e Embaixadores (20x por R$ 119,00 — 15% OFF).'
       }
     ];
     this.k1 = 1.5;

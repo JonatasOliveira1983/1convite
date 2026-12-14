@@ -40,7 +40,7 @@ O **1Convite (`v3.5.0`)** é uma plataforma completa de edificação cristã di�
    - Bloco dedicado no Dashboard e aba exclusiva **Convites VIP** (`ConvitesVipView.jsx`), incluindo emissor gratuito exclusivo para o ADM.
    - **Voucher Vertical de Luxo** (Cormorant Garamond + Montserrat, fundo rajado dourado, dedicatória personalizada, versículo, QR Code local via `qrcode` e guia em 3 passos) e validade dinâmica (`180` / `365` dias).
    - **Compartilhamento Rico:** envio com **imagem PNG anexada** no WhatsApp Mobile (`navigator.share`) ou **auto-cópia para Ctrl+V** no WhatsApp Web, além de exportação em **PDF** e **PNG**.
-   - **Pacotes Especiais & Avulso:** Compra avulsa (`R$ 24,99` cada) e 3 pacotes com desconto progressivo: **Pacote Sementeira** (10x / 5% OFF / `R$ 237,40`), **Pacote Colheita** (15x / 10% OFF / `R$ 337,35`) e **Pacote Embaixadores do Reino** (20x / 15% OFF / `R$ 424,83`).
+   - **Pacotes Especiais & Avulso (90 dias / 3 meses cada):** Compra avulsa (`R$ 7,00` cada) e 3 pacotes com desconto progressivo: **Pacote Sementeira** (10x / 5% OFF / `R$ 66,50`), **Pacote Colheita** (15x / 10% OFF / `R$ 94,50`) e **Pacote Embaixadores do Reino** (20x / 15% OFF / `R$ 119,00`). Travas ativas: 1 resgate de Convite VIP por conta convidada e bloqueio de auto-resgate.
 6. **Biblioteca do Pregador:** 21 Esboços Prontos, 20 Estudos Bíblicos, 16 Estudos de Teologia Sistemática, 21 Mapas/Locais Bíblicos e Criador de Sermões (`tb_pregador_esbocos`).
 7. **Planner da Mulher Virtuosa:** Planner diário, 15 Devocionais Femininos, Caderno de Orações (`tb_mulher_virtuosa`), Plano de Leitura e Hábitos de Provérbios 31.
 8. **Coleção 5 E-books Premium:** Leitura integrada e download direto em PDF (`/api/v1/download-ebook/:fileName`).
@@ -105,7 +105,7 @@ O **1Convite (`v3.5.0`)** é uma plataforma completa de edificação cristã di�
   - Autenticação administrativa protegida via header `x-admin-email` e persistência do perfil/avatar Admin em `tb_acessos_usuarios`.
   - **Controles de Usuários & Planos:** Filtro (`Todos`, `VIP`, `Gratuitos`, `Bloqueados`), visualização de senha com botão de copiar credenciais, edição de senha, bloqueio/desbloqueio imediato, ativação/desativação por módulo (`ebooks`, `mulher_virtuosa`, `pregador`), presente de `+N` Convites VIP, exclusão de usuário de teste e **Exportar CSV** (Usuários e Vendas Asaas).
   - **Limpeza Pré-Lançamento (`/api/v1/admin/reset-testes`):** Botões na aba **Funil & Saúde** para limpar vendas de teste, usuários/vouchers de teste ou ambos, preservando a conta Admin e os códigos base (`REINO6M`, `VIP2026`, `FAMILIA1C`).
-- **Funil Comercial Asaas Produção:** Planos anuais (Semente R\$ 67, Edificação R\$ 97, Reino R\$ 147), Order Bump (5 E-books R\$ 19,90), Upsell Combo (R\$ 47), Downsells (R\$ 24,90) e Pacotes de Convites VIP (Avulso R\$ 24,99, Sementeira R\$ 237,40, Colheita R\$ 337,35, Embaixadores R\$ 424,83).
+- **Funil Comercial Asaas Produção:** Assinatura Mensal (`R$ 9,90/mês` + 1 Convite VIP de 90 dias), Plano Anual VIP Reino (`R$ 97/ano` + 3 Convites VIP de 180 dias), Order Bump (5 E-books R\$ 9,90), Upsell Combo (R\$ 29,90), Downsells (R\$ 17,90) e Pacotes de Convites VIP 90 dias (Avulso R\$ 7,00, Sementeira R\$ 66,50, Colheita R\$ 94,50, Embaixadores R\$ 119,00).
 - **Pipeline de E-mails (Resend):** 8 etapas monitoradas com fila sequencial (`650ms` + retry em `429`) e textos transacionais otimizados para entrega na caixa Principal.
 
 ---

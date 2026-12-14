@@ -37,7 +37,7 @@ describe('asaasService - utilities', () => {
       const offer = getFunnelOfferById('order_bump_ebooks')
       expect(offer).toBeDefined()
       expect(offer.id).toBe('order_bump_ebooks')
-      expect(offer.valorCentavos).toBe(1990)
+      expect(offer.valorCentavos).toBe(990)
     })
 
     it('should return null for invalid id', () => {
@@ -112,9 +112,20 @@ describe('asaasService - utilities', () => {
     })
 
     it('should have correct values', () => {
-      expect(PLANOS_1CONVITE.mensal.valorCentavos).toBe(2790)
-      expect(PLANOS_1CONVITE.anual.valorCentavos).toBe(19700)
+      expect(PLANOS_1CONVITE.mensal.valorCentavos).toBe(990)
+      expect(PLANOS_1CONVITE.mensal.conviteDias).toBe(90)
+      expect(PLANOS_1CONVITE.anual.valorCentavos).toBe(9700)
       expect(PLANOS_1CONVITE.anual.convites).toBe(3)
+      expect(PLANOS_1CONVITE.anual.conviteDias).toBe(180)
+      expect(FUNNEL_OFFERS.order_bump_ebooks.valorCentavos).toBe(990)
+      expect(FUNNEL_OFFERS.upsell_combo.valorCentavos).toBe(2990)
+      expect(FUNNEL_OFFERS.downsell_mulher.valorCentavos).toBe(1790)
+      expect(FUNNEL_OFFERS.downsell_pregador.valorCentavos).toBe(1790)
+      expect(FUNNEL_OFFERS.convite_extra.valorCentavos).toBe(700)
+      expect(FUNNEL_OFFERS.convite_extra.conviteDias).toBe(90)
+      expect(FUNNEL_OFFERS.convite_pacote_10.valorCentavos).toBe(6650)
+      expect(FUNNEL_OFFERS.convite_pacote_15.valorCentavos).toBe(9450)
+      expect(FUNNEL_OFFERS.convite_pacote_20.valorCentavos).toBe(11900)
     })
   })
 

@@ -47,9 +47,9 @@ const PACOTES_ESPECIAIS = [
     nome: 'Pacote Sementeira',
     qtd: 10,
     desconto: '5% OFF',
-    precoOriginal: 'R$ 249,90',
-    precoFinal: 'R$ 237,40',
-    unitInfo: 'R$ 23,74 por convite',
+    precoOriginal: 'R$ 70,00',
+    precoFinal: 'R$ 66,50',
+    unitInfo: 'R$ 6,65 por convite (3 meses cada)',
     desc: 'Ideal para abençoar familiares próximos e amigos queridos.',
     bgImage: pacoteSementeiraBg,
     highlight: false,
@@ -59,9 +59,9 @@ const PACOTES_ESPECIAIS = [
     nome: 'Pacote Colheita',
     qtd: 15,
     desconto: '10% OFF',
-    precoOriginal: 'R$ 374,85',
-    precoFinal: 'R$ 337,35',
-    unitInfo: 'R$ 22,49 por convite',
+    precoOriginal: 'R$ 105,00',
+    precoFinal: 'R$ 94,50',
+    unitInfo: 'R$ 6,30 por convite (3 meses cada)',
     desc: 'Perfeito para células, grupos de oração e discipulado.',
     bgImage: pacoteColheitaBg,
     highlight: false,
@@ -71,9 +71,9 @@ const PACOTES_ESPECIAIS = [
     nome: 'Pacote Embaixadores do Reino',
     qtd: 20,
     desconto: '15% OFF • Melhor Custo',
-    precoOriginal: 'R$ 499,80',
-    precoFinal: 'R$ 424,83',
-    unitInfo: 'R$ 21,24 por convite',
+    precoOriginal: 'R$ 140,00',
+    precoFinal: 'R$ 119,00',
+    unitInfo: 'R$ 5,95 por convite (3 meses cada)',
     desc: 'Para líderes, pastores e evangelismo de alto impacto na igreja.',
     bgImage: pacoteEmbaixadoresBg,
     highlight: true,
@@ -357,12 +357,12 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
   };
 
   const unitTotal = selectedQty === 10
-    ? 237.4
+    ? 66.5
     : selectedQty === 15
-      ? 337.35
+      ? 94.5
       : selectedQty === 20
-        ? 424.83
-        : Number((24.99 * selectedQty).toFixed(2));
+        ? 119
+        : Number((7 * selectedQty).toFixed(2));
   const senderDisplay = (userInfo.name || userName || 'Um Irmão em Cristo').trim();
 
   return (
@@ -385,7 +385,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
                 Você recebeu um presente{userInfo.giftedByName ? ` de ${userInfo.giftedByName}` : ''}. Agora, abençoe outra vida!
               </h1>
               <p className="cv-subtitle">
-                Alguém especial presenteou você com <strong>1 ano (365 dias) gratuito no 1Convite</strong> porque desejou o melhor para a sua caminhada com Deus. Hoje você também pode ser canal de transformação: dê <strong>1 ano VIP completo</strong> para alguém que ama por apenas <strong>R$ 24,99</strong>.
+                Alguém especial presenteou você com <strong>acesso VIP gratuito no 1Convite</strong> porque desejou o melhor para a sua caminhada com Deus. Hoje você também pode ser canal de transformação: dê <strong>3 meses VIP completos (90 dias)</strong> para alguém que ama por apenas <strong>R$ 7,00</strong>.
               </p>
             </>
           ) : (
@@ -395,7 +395,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
                 Não guarde a Palavra só para você. Entregue um Convite VIP hoje!
               </h1>
               <p className="cv-subtitle">
-                Cada <strong>Vale-Presente 1Convite</strong> libera <strong>1 ano completo (365 dias) de acesso VIP</strong> (Bíblia Narrada, Café com Deus 365, TemploFit e Mentores Bíblicos) sem o seu convidado pagar nada. Personalize a dedicatória abaixo, baixe o Cartão-Joia em PDF ou envie no WhatsApp.
+                Cada <strong>Vale-Presente 1Convite</strong> libera <strong>acesso VIP gratuito</strong> (Bíblia Narrada, Café com Deus 365, TemploFit e Mentores Bíblicos) sem o seu convidado pagar nada — <strong>6 meses</strong> nos convites do Plano Anual e <strong>3 meses (90 dias)</strong> nos convites extras de R$ 7. Personalize a dedicatória abaixo, baixe o Cartão-Joia em PDF ou envie no WhatsApp.
               </p>
             </>
           )}
@@ -598,7 +598,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
             <span className="cv-kicker-green">Expandir Meus Convites</span>
             <h2>Escolha um Pacote Especial ou compre a quantidade desejada</h2>
             <p>
-              Cada convite dá <strong>1 ano VIP gratuito (365 dias)</strong> para o seu convidado e fica liberado na hora para baixar em PDF ou enviar pelo WhatsApp.
+              Cada convite extra dá <strong>3 meses VIP gratuitos (90 dias)</strong> para o seu convidado e fica liberado na hora para baixar em PDF ou enviar pelo WhatsApp.
             </p>
           </div>
         </div>
@@ -639,7 +639,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
         {/* Compra Flexível Unitária */}
         <div className="cv-unit-bar">
           <div className="cv-unit-copy">
-            <span className="cv-offer-tag">Compra Flexível • R$ 24,99 / convite</span>
+            <span className="cv-offer-tag">Compra Flexível • R$ 7,00 / convite (3 meses)</span>
             <h3>Ou escolha qualquer quantidade personalizada</h3>
             <p>Compre 1 convite avulso ou ajuste abaixo a quantidade exata que deseja enviar hoje.</p>
           </div>
@@ -700,7 +700,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
           <div className="cv-empty-box">
             <h3>Você ainda não possui convites disponíveis na sua conta</h3>
             <p>
-              Escolha um dos pacotes acima ou adquira um Convite VIP avulso por apenas <strong>R$ 24,99</strong> para baixar o PDF com QR Code ou enviar pelo WhatsApp.
+              Escolha um dos pacotes acima ou adquira um Convite VIP avulso por apenas <strong>R$ 7,00</strong> (3 meses de acesso) para baixar o PDF com QR Code ou enviar pelo WhatsApp.
             </p>
           </div>
         ) : (

@@ -2218,7 +2218,7 @@ async function fulfillPaidOrderInternal(paymentId, paidStatus = 'CONFIRMED') {
     const vouchersToCreate = plan
       ? plan.convites
       : (addonOffer?.convites ? addonOffer.convites * orderQty : 0);
-    const voucherDays = plan ? plan.conviteDias : (addonOffer?.conviteDias || 365);
+    const voucherDays = plan ? plan.conviteDias : (addonOffer?.conviteDias || 90);
     const voucherPrefix = plan ? plan.id : 'reino';
     const voucherNotes = plan
       ? `Convite do ${plan.nome} (${cleanEmail})`
@@ -2406,7 +2406,9 @@ app.post('/api/v1/pagamentos/checkout', async (req, res) => {
   try {
     const { planId, offerId, quantity = 1, includeOrderBump = false, name, email, cpfCnpj, phone, billingType = 'PIX' } = req.body || {};
     const qty = Math.max(1, Math.min(50, Math.floor(Number(quantity) || 1)));
-    const effectiveOfferId = offerId === 'convite_extra' && qty === 10 ? 'convite_pacote_10' : offerId;
+    const effectiveOfferId = offerId === 'convite_extra'
+      ? (qty === 20 ? 'convite_pacote_20' : qty === 15 ? 'convite_pacote_15' : qty === 10 ? 'convite_pacote_10' : offerId)
+      : offerId;
     const offer = effectiveOfferId ? getFunnelOfferById(effectiveOfferId) : null;
     const plan = offer ? null : getPlanById(planId);
     if (!offer && !plan) {
@@ -2720,6 +2722,19 @@ app.post('/api/v1/auth/register', async (req, res) => {
       const isUnlimited = maxUses >= 999999;
       if (!isUnlimited && maxUses > 0 && Number(voucher.used_count || 0) >= maxUses) {
         return res.json({ success: false, message: 'Este código atingiu o limite máximo de utilizações permitidas.' });
+      }
+      if (voucher.owner_email && String(voucher.owner_email).trim().toLowerCase() === cleanContactLower) {
+        return res.json({ success: false, message: 'Este convite foi emitido na sua conta para presentear outra pessoa.' });
+      }
+      const prevRedeemed = await dbGet(
+        'SELECT code FROM tb_vouchers WHERE LOWER(redeemed_by_email) = $1 AND code != $2 LIMIT 1',
+        [cleanContactLower, cleanVip]
+      );
+      if (prevRedeemed) {
+        return res.json({
+          success: false,
+          message: 'Esta conta já utilizou um Convite VIP anteriormente. Para continuar com acesso total, escolha o plano Mensal (R$ 9,90/mês) ou Anual (R$ 97/ano).'
+        });
       }
 
       await dbRun(
@@ -3495,8 +3510,8 @@ app.get('/api/v1/admin/sales-funnel', requireAdminHeader, async (req, res) => {
         order: 1,
         title: '1. Página de Vendas (Planos)',
         badge: 'Vitrine Principal',
-        priceLabel: 'R$ 27,90/mês • R$ 197/ano',
-        trigger: 'Exibe a Assinatura Mensal (R$ 27,90/mês + 1 Convite VIP) e o Plano Anual VIP (R$ 197/ano + 3 Convites VIP de 1 ano).',
+        priceLabel: 'R$ 9,90/mês • R$ 97/ano',
+        trigger: 'Exibe a Assinatura Mensal (R$ 9,90/mês + 1 Convite VIP de 90 dias) e o Plano Anual VIP (R$ 97/ano + 3 Convites VIP de 6 meses).',
         offersSummary: 'Bíblia Narrada, Café com Deus 365, Mentores IA, TemploFit (mini-vídeos), Trilha do Reino, Jogos & Kids e Studio de Cards.',
         stats: { initiated: principalRows.length, converted: paidRows.filter((r) => ['principal', 'principal+bump', ''].includes(String(r.funnel_stage || ''))).length },
         revenueReais: paidRows.filter((r) => ['principal', 'principal+bump', ''].includes(String(r.funnel_stage || ''))).reduce((s, r) => s + Number(r.value_cents || 0) / 100, 0),
@@ -3506,18 +3521,18 @@ app.get('/api/v1/admin/sales-funnel', requireAdminHeader, async (req, res) => {
         order: 2,
         title: '2. Order Bump (No Checkout)',
         badge: 'Pré-Pagamento',
-        priceLabel: '+ R$ 19,90',
+        priceLabel: '+ R$ 9,90',
         trigger: 'Checkbox exclusivo dentro do Modal de Checkout antes de gerar o PIX/Cartão (não aparece na Página de Vendas).',
         offersSummary: 'Desbloqueia a Coleção Completa dos 5 E-books Premium em PDF direto no aplicativo.',
         stats: { initiated: rows.filter((r) => ['principal+bump', 'order_bump'].includes(String(r.funnel_stage || ''))).length, converted: bumpPaid.length },
-        revenueReais: bumpPaid.length * 19.9,
+        revenueReais: bumpPaid.length * 9.9,
       },
       {
         id: 'upsell',
         order: 3,
         title: '3. Upsell 1 (Pós-Compra)',
         badge: '1 Clique Pós-PIX',
-        priceLabel: 'R$ 47,00',
+        priceLabel: 'R$ 29,90',
         trigger: 'Tela imediata após confirmação do pagamento principal (ou ao clicar no cadeado dos módulos ministeriais).',
         offersSummary: 'Combo Ministério & Lar: Biblioteca do Pregador + Planner da Mulher Virtuosa com desconto especial.',
         stats: { initiated: rows.filter((r) => String(r.funnel_stage || '') === 'upsell').length, converted: upsellPaid.length },
@@ -3528,7 +3543,7 @@ app.get('/api/v1/admin/sales-funnel', requireAdminHeader, async (req, res) => {
         order: 4,
         title: '4. Downsell (Recuperação)',
         badge: 'Se Recusar Upsell',
-        priceLabel: 'R$ 24,90',
+        priceLabel: 'R$ 17,90',
         trigger: 'Exibido somente se o comprador recusar o Combo Upsell 1 ("Não, obrigado").',
         offersSummary: 'Escolha individual com desconto: Planner da Mulher Virtuosa OU Biblioteca do Pregador.',
         stats: { initiated: rows.filter((r) => String(r.funnel_stage || '') === 'downsell').length, converted: downsellPaid.length },
@@ -3583,6 +3598,22 @@ app.post('/api/v1/vouchers/validate', async (req, res) => {
     const isUnlimited = maxUses >= 999999;
     if (!isUnlimited && maxUses > 0 && Number(voucher.used_count || 0) >= maxUses) {
       return res.json({ success: false, message: 'Este código atingiu o limite máximo de utilizações permitidas.' });
+    }
+    const cleanGuestEmailCheck = String(guestEmail || '').trim().toLowerCase();
+    if (cleanGuestEmailCheck && voucher.owner_email && String(voucher.owner_email).trim().toLowerCase() === cleanGuestEmailCheck) {
+      return res.json({ success: false, message: 'Este convite foi emitido na sua conta para presentear outra pessoa.' });
+    }
+    if (cleanGuestEmailCheck && cleanGuestEmailCheck !== 'convidado@1convite.com.br' && cleanGuestEmailCheck !== 'membro@1convite.com') {
+      const prevRedeemed = await dbGet(
+        'SELECT code FROM tb_vouchers WHERE LOWER(redeemed_by_email) = $1 AND code != $2 LIMIT 1',
+        [cleanGuestEmailCheck, cleanCode]
+      );
+      if (prevRedeemed) {
+        return res.json({
+          success: false,
+          message: 'Esta conta já utilizou um Convite VIP anteriormente. Para continuar com acesso total, escolha o plano Mensal (R$ 9,90/mês) ou Anual (R$ 97/ano).'
+        });
+      }
     }
     await dbRun(
       `UPDATE tb_vouchers

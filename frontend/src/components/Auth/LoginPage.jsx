@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import './LoginPage.css';
 import adminAuthService from '../../services/adminAuthService';
 import appLogoWhite from '../../assets/logomarca_dark.png';
@@ -22,8 +22,11 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
   // Dados do formulário
   const [contact, setContact] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [vipCode, setVipCode] = useState(pendingVip);
+  const loginContactRef = useRef(null);
+  const loginPasswordRef = useRef(null);
 
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -32,17 +35,20 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
   // Nome salvo previamente ou convidado padrão
   const savedName = localStorage.getItem('1convite_user_name') || 'Convidado';
 
-  // Formatação de telefone / WhatsApp
+  // Formatação de telefone / WhatsApp (somente quando o valor NÃO contém letras nem @)
   const handleContactChange = (e) => {
     let val = e.target.value;
-    const nums = val.replace(/\D/g, '');
-    if (nums.length > 2 && nums.length <= 11 && !val.includes('@')) {
-      if (nums.length <= 6) {
-        val = `(${nums.slice(0, 2)}) ${nums.slice(2)}`;
-      } else if (nums.length <= 10) {
-        val = `(${nums.slice(0, 2)}) ${nums.slice(2, 6)}-${nums.slice(6)}`;
-      } else {
-        val = `(${nums.slice(0, 2)}) ${nums.slice(2, 7)}-${nums.slice(7, 11)}`;
+    const isPhoneOnly = /^[0-9()\s+-]+$/.test(val);
+    if (isPhoneOnly) {
+      const nums = val.replace(/\D/g, '');
+      if (nums.length > 2 && nums.length <= 11) {
+        if (nums.length <= 6) {
+          val = `(${nums.slice(0, 2)}) ${nums.slice(2)}`;
+        } else if (nums.length <= 10) {
+          val = `(${nums.slice(0, 2)}) ${nums.slice(2, 6)}-${nums.slice(6)}`;
+        } else {
+          val = `(${nums.slice(0, 2)}) ${nums.slice(2, 7)}-${nums.slice(7, 11)}`;
+        }
       }
     }
     setContact(val);
@@ -53,11 +59,18 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
     setErrorMsg('');
     setSuccessMsg('');
 
-    if (!contact.trim()) {
+    // Lê também direto do DOM para suportar 100% o autofill de senhas salvas do navegador
+    const rawContact = (loginContactRef.current?.value ?? contact).trim();
+    const rawPassword = (loginPasswordRef.current?.value ?? password).trim();
+
+    if (rawContact !== contact) setContact(rawContact);
+    if (rawPassword !== password) setPassword(rawPassword);
+
+    if (!rawContact) {
       setErrorMsg('Informe seu e-mail ou WhatsApp cadastrado.');
       return;
     }
-    if (!password.trim()) {
+    if (!rawPassword) {
       setErrorMsg('Informe sua senha de acesso.');
       return;
     }
@@ -65,8 +78,8 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
     setLoading(true);
 
     const res = await adminAuthService.loginUserAsync({
-      contact: contact.trim(),
-      password: password.trim()
+      contact: rawContact,
+      password: rawPassword
     });
 
     if (!res.success) {
@@ -117,7 +130,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
       return;
     }
     if (!vipCode.trim()) {
-      setErrorMsg('Para criar conta sem comprar um plano, informe um Código de Convite VIP válido (1 ano grátis) ou adquira um pacote.');
+      setErrorMsg('Para criar conta sem comprar um plano, informe um Código de Convite VIP válido ou adquira um pacote.');
       return;
     }
 
@@ -139,7 +152,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
     if (res.isAdmin) {
       setSuccessMsg('Conta de Administrador reconhecida! Entrando...');
     } else if (res.isVip) {
-      setSuccessMsg(`Voucher aceito! 1 Ano Completo de Acesso Total liberado.`);
+      setSuccessMsg(`Voucher aceito! Seu Acesso VIP Total foi liberado.`);
     } else {
       setSuccessMsg(`Cadastro realizado com sucesso, ${res.user.name}!`);
     }
@@ -303,7 +316,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
               className="c6-btn-secondary"
               onClick={() => { setViewMode('register'); setErrorMsg(''); }}
             >
-              <span>Tenho um Convite VIP (1 Ano Grátis)</span>
+              <span>Tenho um Convite VIP</span>
             </button>
 
             {/* Linha 5: Comprar Pacote */}
@@ -335,31 +348,73 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
               </button>
             </div>
 
-            <form onSubmit={handleLoginSubmit} className="c6-drawer-form">
+            <form onSubmit={handleLoginSubmit} className="c6-drawer-form" method="post" autoComplete="on">
               <div className="c6-drawer-field">
-                <label className="c6-drawer-label">WhatsApp ou E-mail</label>
+                <label className="c6-drawer-label" htmlFor="login-username">WhatsApp ou E-mail</label>
                 <input
+                  ref={loginContactRef}
+                  id="login-username"
+                  name="username"
                   type="text"
+                  inputMode="email"
                   className="c6-drawer-input"
                   placeholder="Seu WhatsApp ou e-mail"
                   value={contact}
                   onChange={handleContactChange}
+                  onInput={handleContactChange}
                   autoComplete="username"
                   disabled={loading}
                 />
               </div>
 
               <div className="c6-drawer-field">
-                <label className="c6-drawer-label">Senha</label>
-                <input
-                  type="password"
-                  className="c6-drawer-input"
-                  placeholder="Sua senha de acesso"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  disabled={loading}
-                />
+                <label className="c6-drawer-label" htmlFor="login-password">Senha</label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <input
+                    ref={loginPasswordRef}
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="c6-drawer-input"
+                    style={{ width: '100%', paddingRight: '44px' }}
+                    placeholder="Sua senha de acesso"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onInput={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                    disabled={loading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    style={{
+                      position: 'absolute',
+                      right: '8px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'rgba(255,255,255,0.65)',
+                      cursor: 'pointer',
+                      padding: '6px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {showPassword ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <line x1="1" y1="1" x2="23" y2="23"/>
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                    )}
+                  </button>
+                </div>
               </div>
 
               {errorMsg && (
@@ -456,7 +511,7 @@ export default function LoginPage({ onLoginSuccess, onExploreGuest, onBackToLand
                 <div className="c6-drawer-field">
                   <label className="c6-drawer-label">
                     <span>Código de Convite VIP *</span>
-                    <span style={{ color: '#FACC15', fontWeight: '800' }}>1 Ano Grátis</span>
+                    <span style={{ color: '#FACC15', fontWeight: '800' }}>Acesso VIP Grátis</span>
                   </label>
                   <input
                     type="text"

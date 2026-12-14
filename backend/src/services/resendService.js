@@ -559,7 +559,7 @@ export function getEmailPipelineStages({ statsMap = {}, siteUrl = 'https://1conv
         name: 'Carlos Ferreira',
         packageName: 'Pacote Colheita (15 convites)',
         invitesCount: 15,
-        valueReais: 337.35,
+        valueReais: 94.5,
         siteUrl,
       }),
     },
@@ -570,7 +570,7 @@ export function buildConvitesPackEmailHtml({
   name,
   packageName = 'Convites 1Convite',
   invitesCount = 1,
-  valueReais = 24.99,
+  valueReais = 7,
   siteUrl = 'https://1convite.com.br',
 }) {
   const safeName = escapeHtml(name || 'Irmão(ã)');
@@ -619,7 +619,7 @@ export async function sendConvitesPackPurchaseEmail({
   name,
   packageName,
   invitesCount = 1,
-  valueReais = 24.99,
+  valueReais = 7,
   siteUrl = 'https://1convite.com.br',
 }) {
   if (!to || !String(to).includes('@')) {
@@ -687,9 +687,9 @@ export async function sendFunnelAddonWelcomeEmail({
     ];
   } else if (lower.includes('convite') || lower.includes('pacote')) {
     unlockedItems = [
-      '<strong>Novos Convites VIP Adicionados:</strong> Seus novos vales-presente de 1 ano completo (365 dias) já estão disponíveis na sua conta.',
+      '<strong>Novos Convites VIP Adicionados:</strong> Seus novos vales-presente de 3 meses (90 dias) já estão disponíveis na sua conta.',
       '<strong>Cartão Prêmio em PDF & WhatsApp:</strong> Acesse a aba <em>Convites VIP</em> dentro do app para baixar o PDF oficial ou enviar pelo WhatsApp com 1 clique.',
-      '<strong>Multiplicando o Reino:</strong> Cada pessoa presenteada ganha 1 ano completo (365 dias) de acesso VIP no 1Convite.',
+      '<strong>Multiplicando o Reino:</strong> Cada pessoa presenteada ganha 3 meses completos (90 dias) de acesso VIP no 1Convite.',
     ];
   } else if (lower.includes('book') || lower.includes('pdf')) {
     unlockedItems = [
