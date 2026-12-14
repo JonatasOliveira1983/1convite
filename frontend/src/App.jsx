@@ -66,6 +66,18 @@ import LgpdBanner from './components/Legal/LgpdBanner';
 import ChamaLoader from './components/Common/ChamaLoader';
 import InstallAppModal, { detectInstallPlatform } from './components/Common/InstallAppModal';
 
+// Page imports
+const BiblePage = lazy(() => import('./pages/BiblePage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const SabadoPage = lazy(() => import('./pages/SabadoPage'));
+const ChatPage = lazy(() => import('./pages/ChatPage'));
+const ContatosPage = lazy(() => import('./pages/ContatosPage'));
+const ContaPage = lazy(() => import('./pages/ContaPage'));
+const StudioPage = lazy(() => import('./pages/StudioPage'));
+const TrailPage = lazy(() => import('./pages/TrailPage'));
+const LojinhaPage = lazy(() => import('./pages/LojinhaPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+
 function AppBootFallback() {
   return <ChamaLoader size={74} label="Carregando 1Convite..." fullScreen />;
 }
