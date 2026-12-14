@@ -6,6 +6,7 @@ import {
   writeLocalModuleState, 
   isPersistentUser 
 } from '../services/userProgressService'
+import { getConteudoDiaTrilha } from '../data/trilhasCrescimentoData'
 
 export function useUserProgress(profileEmail, activeTab) {
   // ============================================================
@@ -78,182 +79,11 @@ export function useUserProgress(profileEmail, activeTab) {
     return { readCount, totalChapters, percent }
   }, [bibleProgress])
 
-  // Load Bible books
-  useEffect(() => {
-    const stored = localStorage.getItem('bible-books-cache')
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored)
-        if (parsed.length) {
-          setBibleBooks(parsed)
-          const gn = parsed.find(b => b.livro_abrev === 'gn')
-          if (gn) setBibleChaptersCount(gn.chapters || 50)
-        }
-      } catch {}
-    }
-    fetch('/api/v1/biblia/livros')
-      .then(r => r.json())
-      .then(data => {
-        if (Array.isArray(data) && data.length) {
-          setBibleBooks(data)
-          localStorage.setItem('bible-books-cache', JSON.stringify(data))
-          const gn = data.find(b => b.livro_abrev === 'gn')
-          if (gn) setBibleChaptersCount(gn.chapters || 50)
-        }
-      })
-      .catch(console.warn)
-  }, [])
-
-  // Load verses when book/chapter changes
-  useEffect(() => {
-    const abrev = bibleSelectedBook?.livro_abrev || 'gn'
-    const cap = bibleSelectedChapter || 1
-    fetch(`/api/v1/biblia/texto/${abrev}/${cap}`)
-      .then(r => r.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          setBibleVerses(data)
-        }
-      })
-      .catch(() => {
-        setBibleVerses([])
-      })
-  }, [bibleSelectedBook, bibleSelectedChapter])
-
-  // Load audio URL when chapter changes
-  useEffect(() => {
-    const abrev = bibleSelectedBook?.livro_abrev || 'gn'
-    const cap = bibleSelectedChapter || 1
-    const capPad = String(cap).padStart(3, '0')
-    fetch(`/api/v1/biblia/audio/${abrev}/${cap}`)
-      .then(r => r.json())
-      .then(data => {
-        if (data?.proxy) {
-          setBibleAudioUrl(data.proxy)
-        } else if (data?.fallbackProxy) {
-          setBibleAudioUrl(data.fallbackProxy)
-        } else if (data?.url) {
-          setBibleAudioUrl(data.url)
-        }
-      })
-      .catch(() => setBibleAudioUrl(null))
-  }, [bibleSelectedBook, bibleSelectedChapter])
-
-  // ============================================================
-  // BIBLE AUDIO CONTROLS
-  // ============================================================
   const [bibleSleepMinutes, setBibleSleepMinutes] = useState(0)
-  const [bibleAudioSpeed, setBibleAudioSpeed] = useState(1.0)
 
-  useEffect(() => {
-    if (!bibleAudioPlaying || bibleSleepMinutes <= 0) return
-    const timer = setTimeout(() => {
-      setBibleAudioPlaying(false)
-      setBibleSleepMinutes(0)
-    }, bibleSleepMinutes * 60 * 1000)
-    return () => clearTimeout(timer)
-  }, [bibleAudioPlaying, bibleSleepMinutes])
-
-  useEffect(() => {
-    if (!bibleAudioRef.current) return
-    bibleAudioRef.current.playbackRate = bibleAudioSpeed
-  }, [bibleAudioSpeed])
-
-  useEffect(() => {
-    if (!bibleAudioRef.current) return
-    if (bibleAudioPlaying) {
-      bibleAudioRef.current.play().catch(() => {})
-    } else {
-      bibleAudioRef.current.pause()
-    }
-  }, [bibleAudioPlaying])
-
-  useEffect(() => {
-    if (!navigator.mediaSession) return
-    navigator.mediaSession.setActionHandler('play', () => setBibleAudioPlaying(true))
-    navigator.mediaSession.setActionHandler('pause', () => setBibleAudioPlaying(false))
-    navigator.mediaSession.setActionHandler('previoustrack', () => {
-      if (bibleSelectedChapter > 1) setBibleSelectedChapter(c => c - 1)
-    })
-    navigator.mediaSession.setActionHandler('nexttrack', () => {
-      if (bibleSelectedChapter < bibleChaptersCount) setBibleSelectedChapter(c => c + 1)
-    })
-    return () => {
-      navigator.mediaSession.setActionHandler('play', null)
-      navigator.mediaSession.setActionHandler('pause', null)
-      navigator.mediaSession.setActionHandler('previoustrack', null)
-      navigator.mediaSession.setActionHandler('nexttrack', null)
-    }
-  }, [bibleSelectedChapter, bibleChaptersCount])
-
-  useEffect(() => {
-    if (!bibleAudioRef.current || !bibleAudioUrl) return
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: `${bibleSelectedBook?.livro_nome || 'Bíblia'} — Capítulo ${bibleSelectedChapter}`,
-      artist: '1Convite - Bíblia Sagrada',
-      album: 'Bíblia ACF',
-    })
-  }, [bibleSelectedBook, bibleSelectedChapter, bibleAudioUrl])
-
-  // ============================================================
-  // BIBLE PERSISTENCE (LOCAL + TURSO SYNC)
-  // ============================================================
-  useEffect(() => {
-    if (!isPersistentUser(profileEmail)) return
-    if (!isPersistentUser(profileEmail)) return
-    let cancelled = false
-    const localRaw = readLocalModuleState(profileEmail, 'biblia', null, ['bible-progress'])
-    const localProg = localRaw?.progress && typeof localRaw.progress === 'object'
-      ? localRaw.progress
-      : (localRaw && typeof localRaw === 'object' && !localRaw.progress ? localRaw : {})
-
-    fetchUserModuleProgress(profileEmail, 'biblia').then((cloudData) => {
-      if (cancelled) return
-      const cloudProg = cloudData?.progress && typeof cloudData.progress === 'object'
-        ? cloudData.progress
-        : (cloudData && typeof cloudData === 'object' && !cloudData.progress ? cloudData : {})
-
-      const merged = { ...cloudProg }
-      for (const [bk, chMap] of Object.entries(localProg || {})) {
-        if (!chMap || typeof chMap !== 'object') continue
-        merged[bk] = { ...(merged[bk] || {}) }
-        for (const [ch, val] of Object.entries(chMap)) {
-          if (val) merged[bk][ch] = true
-        }
-      }
-
-      setBibleProgress(merged)
-      writeLocalModuleState(profileEmail, 'biblia', {
-        progress: merged,
-        lastBook: cloudData?.lastBook || localRaw?.lastBook || null,
-        lastChapter: cloudData?.lastChapter || localRaw?.lastChapter || null
-      })
-
-      if (cloudData?.lastBook?.livro_abrev && bibleSelectedBook.livro_abrev === 'gn' && bibleSelectedChapter === 1) {
-        setBibleSelectedBook(cloudData.lastBook)
-        if (cloudData.lastChapter) setBibleSelectedChapter(Number(cloudData.lastChapter))
-      }
-
-      if (JSON.stringify(merged) !== JSON.stringify(cloudProg)) {
-        saveUserModuleProgress(profileEmail, 'biblia', {
-          progress: merged,
-          lastBook: cloudData?.lastBook || localRaw?.lastBook || bibleSelectedBook,
-          lastChapter: cloudData?.lastChapter || localRaw?.lastChapter || bibleSelectedChapter
-        })
-      }
-    })
-    return () => { cancelled = true }
-  }, [profileEmail])
-
-  // Save Bible progress to Turso
-  useEffect(() => {
-    if (!profileEmail || !profileEmail.includes('@') || profileEmail === 'membro@1convite.com' || profileEmail === 'convidado@1convite.com.br') return
-    saveUserModuleProgress(profileEmail, 'biblia', {
-      progress: bibleProgress,
-      lastBook: bibleSelectedBook,
-      lastChapter: bibleSelectedChapter
-    }).catch(console.warn)
-  }, [bibleProgress, bibleSelectedBook, bibleSelectedChapter, profileEmail])
+  // Nota: carregamento de livros/versículos/áudio (cascata beblia.bible -> proxy -> LibriVox),
+  // controles de player/MediaSession e sync da Bíblia com Turso permanecem centralizados em App.jsx
+  // para evitar requisições duplicadas ou conflitos de estado.
 
   // ============================================================
   // TRILHA STATE
@@ -445,7 +275,9 @@ export function useUserProgress(profileEmail, activeTab) {
     bibleVerses,
     setBibleVerses,
     bibleChaptersCount,
+    setBibleChaptersCount,
     bibleBooks,
+    setBibleBooks,
     bibleProgress,
     setBibleProgress,
     bibleShowVersePicker,

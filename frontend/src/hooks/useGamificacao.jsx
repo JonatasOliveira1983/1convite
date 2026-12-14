@@ -374,35 +374,8 @@ export function useGamificacao(profileEmail) {
     })
   }, [])
 
-  // Load gamificação from Turso
-  useEffect(() => {
-    if (!profileEmail || !profileEmail.includes('@') || profileEmail === 'membro@1convite.com' || profileEmail === 'convidado@1convite.com.br') return
-    if (gamificacaoLoadedRef.current) return
-    
-    gamificacaoLoadedRef.current = false
-    fetchUserModuleProgress(profileEmail, 'gamificacao').then((data) => {
-      if (data?.chaminhas !== undefined) {
-        setUserCoins(data.chaminhas)
-      }
-      if (data?.itensDesbloqueados) {
-        setUnlockedItems(data.itensDesbloqueados)
-      }
-      gamificacaoLoadedRef.current = true
-    }).catch(() => {
-      gamificacaoLoadedRef.current = true
-    })
-  }, [profileEmail])
-
-  // Save gamificação to Turso
-  useEffect(() => {
-    if (!gamificacaoLoadedRef.current) return
-    if (!profileEmail || !profileEmail.includes('@') || profileEmail === 'membro@1convite.com' || profileEmail === 'convidado@1convite.com.br') return
-    
-    saveUserModuleProgress(profileEmail, 'gamificacao', {
-      chaminhas: userCoins,
-      itensDesbloqueados: unlockedItems,
-    }).catch(console.warn)
-  }, [userCoins, unlockedItems, profileEmail])
+  // Nota: o carregamento e sync oficial de Chaminhas/Lojinha via /api/v1/gamificacao/state e /sync
+  // permanece centralizado em App.jsx (com merge de cache local e debounce) para evitar conflito de endpoints.
 
   return {
     // State
@@ -414,6 +387,7 @@ export function useGamificacao(profileEmail) {
     setUnlockedCounselors,
     rewardPopup,
     setRewardPopup,
+    gamificacaoLoadedRef,
     // Functions
     handleEarnCoins,
     showReward,
@@ -425,6 +399,11 @@ export function useGamificacao(profileEmail) {
     // Constants
     LOJINHA_ITEMS,
     COUNSELORS,
+    // Components
+    ChaminhaFixo,
+    ChaminhaVideo,
+    ChaminhaCoin,
+    RewardPopup,
   }
 }
 
@@ -432,4 +411,5 @@ export function useGamificacao(profileEmail) {
 // EXPORTS
 // ============================================================
 
-export { ChaminhaFixo, ChaminhaVideo, ChaminhaCoin, RewardPopup }
+// Components exported via hook return object (see bottom of file)
+// Named exports removed to avoid duplicate export errors

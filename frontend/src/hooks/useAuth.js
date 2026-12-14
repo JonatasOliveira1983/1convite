@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { getDefaultAvatar } from '../utils/defaultAvatars'
 
 const ADMIN_EMAIL = 'jonatasprojetos2013@gmail.com'
 const API_BASE = '/api/v1'
@@ -11,9 +12,16 @@ export function useAuth() {
   const [userEntitlements, setUserEntitlements] = useState([])
   const [userVipExpiry, setUserVipExpiry] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [profileName, setProfileName] = useState('Membro Convidado')
-  const [profileEmail, setProfileEmail] = useState('membro@1convite.com')
-  const [profileAvatar, setProfileAvatar] = useState(null)
+  const [profileName, setProfileName] = useState(() => localStorage.getItem('1convite_user_name') || 'Membro Convidado')
+  const [profileEmail, setProfileEmail] = useState(() => localStorage.getItem('1convite_user_email') || 'membro@1convite.com')
+  const [userGender, setUserGender] = useState(() => localStorage.getItem('1convite_user_gender') || 'homem')
+  const [isCustomAvatar, setIsCustomAvatar] = useState(() => localStorage.getItem('1convite_custom_avatar_uploaded') === 'true')
+  const [profileAvatar, setProfileAvatar] = useState(() => {
+    const custom = localStorage.getItem('1convite_custom_avatar')
+    if (custom) return custom
+    const gender = localStorage.getItem('1convite_user_gender') || 'homem'
+    return getDefaultAvatar(gender)
+  })
 
   const checkAuth = useCallback(async () => {
     try {
@@ -24,7 +32,8 @@ export function useAuth() {
       const entitlements = JSON.parse(localStorage.getItem('1convite_entitlements') || '[]')
       const isAdminUser = localStorage.getItem('1convite_is_admin') === 'true' || email === ADMIN_EMAIL
       const name = localStorage.getItem('1convite_user_name') || email.split('@')[0]
-      const avatar = localStorage.getItem('1convite_custom_avatar') || localStorage.getItem('1convite_user_avatar') || null
+      const gender = localStorage.getItem('1convite_user_gender') || 'homem'
+      const avatar = localStorage.getItem('1convite_custom_avatar') || localStorage.getItem('1convite_user_avatar') || getDefaultAvatar(gender)
 
       setIsLoggedIn(loggedIn)
       setIsVip(premium && (!expiry || parseInt(expiry) > Date.now()))
@@ -180,10 +189,14 @@ export function useAuth() {
 
   return {
     isLoggedIn,
+    setIsLoggedIn,
     user,
+    setUser,
     isVip,
     isAdmin,
+    setIsAdmin,
     userEntitlements,
+    setUserEntitlements,
     userVipExpiry,
     loading,
     profileName,
@@ -192,6 +205,10 @@ export function useAuth() {
     setProfileEmail,
     profileAvatar,
     setProfileAvatar,
+    userGender,
+    setUserGender,
+    isCustomAvatar,
+    setIsCustomAvatar,
     login,
     googleLogin,
     guestLogin,

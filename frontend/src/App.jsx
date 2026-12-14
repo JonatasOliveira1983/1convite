@@ -66,18 +66,6 @@ import LgpdBanner from './components/Legal/LgpdBanner';
 import ChamaLoader from './components/Common/ChamaLoader';
 import InstallAppModal, { detectInstallPlatform } from './components/Common/InstallAppModal';
 
-// Page imports
-const BiblePage = lazy(() => import('./pages/BiblePage'));
-const DashboardPage = lazy(() => import('./pages/DashboardPage'));
-const SabadoPage = lazy(() => import('./pages/SabadoPage'));
-const ChatPage = lazy(() => import('./pages/ChatPage'));
-const ContatosPage = lazy(() => import('./pages/ContatosPage'));
-const ContaPage = lazy(() => import('./pages/ContaPage'));
-const StudioPage = lazy(() => import('./pages/StudioPage'));
-const TrailPage = lazy(() => import('./pages/TrailPage'));
-const LojinhaPage = lazy(() => import('./pages/LojinhaPage'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage'));
-
 function AppBootFallback() {
   return <ChamaLoader size={74} label="Carregando 1Convite..." fullScreen />;
 }
@@ -141,10 +129,14 @@ function App() {
   // Controle de Acesso Premium & Vouchers VIP (180 dias) - usando hook useAuth
   const {
     isLoggedIn,
+    setIsLoggedIn,
     user,
+    setUser,
     isVip,
     isAdmin,
+    setIsAdmin,
     userEntitlements,
+    setUserEntitlements,
     userVipExpiry,
     loading: authLoading,
     profileName,
@@ -153,6 +145,10 @@ function App() {
     setProfileEmail,
     profileAvatar,
     setProfileAvatar,
+    userGender,
+    setUserGender,
+    isCustomAvatar,
+    setIsCustomAvatar,
     login,
     googleLogin,
     guestLogin,
@@ -165,8 +161,10 @@ function App() {
     theme,
     setTheme,
     fontSizeScale,
+    setFontSizeScale,
     setFontSize,
     enableCustomFontSize,
+    setEnableCustomFontSize,
     toggleCustomFontSize,
     darkMode,
     toggleDarkMode,
@@ -184,6 +182,7 @@ function App() {
     setUnlockedCounselors,
     rewardPopup,
     setRewardPopup,
+    gamificacaoLoadedRef,
     handleEarnCoins,
     showReward,
     unlockItem,
@@ -210,7 +209,9 @@ function App() {
     bibleVerses,
     setBibleVerses,
     bibleChaptersCount,
+    setBibleChaptersCount,
     bibleBooks,
+    setBibleBooks,
     bibleProgress,
     setBibleProgress,
     bibleShowVersePicker,
@@ -907,37 +908,67 @@ function App() {
   // bibleAudioUrl, setBibleAudioUrl,
   // bibleAudioSpeed, setBibleAudioSpeed,
   // bibleComments, setBibleComments,
-  // bibleVerseHighlights, setBibleVerseHighlights,
-  // bibleSleepMinutes, setBibleSleepMinutes,
-  // isChapterRead, markChapterAsRead, markBookAsRead, calcBookProgress,
-  // addBibleComment, toggleBibleHighlight,
-  // bibleAudioRef, ambientAudioRef,
-  // biblePendingAutoPlayRef, bibleLastInteractionRef,
-  // All provided by useUserProgress hook
+  // All Bible, Trilha, Cafe, IDE, Mulher Virtuosa state & functions provided by useUserProgress hook
+// All Auth state (profileName, profileEmail, profileAvatar, userGender, isVip, isAdmin, etc.) provided by useAuth hook
+// All Theme state (theme, darkMode, fontSizeScale, etc.) provided by useTheme hook
+// All Gamificacao state (userCoins, unlockedItems, Chaminha components) provided by useGamificacao hook
 
-  // Marca ou desmarca todos os capítulos de um livro de uma vez (sincronizado com Turso)
-  const markBookAsRead = (bookAbrev, totalChapters, value = true) => {
-    setBibleProgress(prev => {
-      const bookMap = {};
-      for (let c = 1; c <= totalChapters; c++) {
-        bookMap[c] = value;
-      }
-      const updated = { ...prev, [bookAbrev]: bookMap };
-      try { localStorage.setItem('bible-progress', JSON.stringify(updated)); } catch {}
-      saveUserModuleProgress(profileEmail, 'biblia', {
-        progress: updated,
-        lastBook: bibleSelectedBook,
-        lastChapter: bibleSelectedChapter
-      });
-      return updated;
-    });
+  // Estados locais de UI da Bíblia, Dicionário e Trilhas (mantidos em App.jsx)
+  const [bibleViewMode, setBibleViewMode] = useState('reading');
+  const [bibleBookFilter, setBibleBookFilter] = useState('');
+  const [bibleTestamentTab, setBibleTestamentTab] = useState('all');
+  const [bibleSearchQuery, setBibleSearchQuery] = useState('');
+  const [bibleResults, setBibleResults] = useState([]);
+  const [bibleLoading, setBibleLoading] = useState(false);
+  const [bibleError, setBibleError] = useState('');
+  const [dicionario, setDicionario] = useState({});
+  const [selectedDicionarioTermo, setSelectedDicionarioTermo] = useState(null);
+  const [bibleAudioDuration, setBibleAudioDuration] = useState(0);
+  const [bibleAudioCurrentTime, setBibleAudioCurrentTime] = useState(0);
+  const [bibleAutoAdvance, setBibleAutoAdvance] = useState(() => localStorage.getItem('bible-auto-advance') !== 'false');
+  const [bibleSleepRemainingSec, setBibleSleepRemainingSec] = useState(0);
+  const [bibleChapterLimit, setBibleChapterLimit] = useState(0);
+  const [bibleChaptersHeardCount, setBibleChaptersHeardCount] = useState(0);
+  const [bibleShowSleepMenu, setBibleShowSleepMenu] = useState(false);
+  const biblePrevOutputCountRef = useRef(null);
+  const bibleAudioCandidatesRef = useRef([]);
+  const [bibleHighlights, setBibleHighlights] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('bible-highlights')) || {}; } catch { return {}; }
+  });
+  const [listaTrilhas, setListaTrilhas] = useState([]);
+  const [trilhaLoading, setTrilhaLoading] = useState(false);
+
+  const buildBebliaAudioUrl = (abrev, cap) => {
+    const abrevList = [
+      'gn', 'ex', 'lv', 'nm', 'dt', 'js', 'jz', 'rt', '1sm', '2sm',
+      '1rs', '2rs', '1cr', '2cr', 'ed', 'ne', 'et', 'jó', 'sl', 'pv',
+      'ec', 'ct', 'is', 'jr', 'lm', 'ez', 'dn', 'os', 'jl', 'am',
+      'ob', 'jn', 'mq', 'na', 'hc', 'sf', 'ag', 'zc', 'ml', 'mt', 'mc',
+      'lc', 'jo', 'atos', 'rm', '1co', '2co', 'gl', 'ef', 'fp', 'cl',
+      '1ts', '2ts', '1tm', '2tm', 'tt', 'fm', 'hb', 'tg', '1pe', '2pe',
+      '1jo', '2jo', '3jo', 'jd', 'ap'
+    ];
+    const enBooks = [
+      'genesis', 'exodus', 'leviticus', 'numbers', 'deuteronomy', 'joshua', 'judges', 'ruth',
+      '1samuel', '2samuel', '1kings', '2kings', '1chronicles', '2chronicles', 'ezra', 'nehemiah',
+      'esther', 'job', 'psalms', 'proverbs', 'ecclesiastes', 'songofsolomon', 'isaiah', 'jeremiah',
+      'lamentations', 'ezekiel', 'daniel', 'hosea', 'joel', 'amos', 'obadiah', 'jonah', 'micah',
+      'nahum', 'habakkuk', 'zephaniah', 'haggai', 'zechariah', 'malachi', 'matthew', 'mark',
+      'luke', 'john', 'acts', 'romans', '1corinthians', '2corinthians', 'galatians', 'ephesians',
+      'philippians', 'colossians', '1thessalonians', '2thessalonians', '1timothy', '2timothy',
+      'titus', 'philemon', 'hebrews', 'james', '1peter', '2peter', '1john', '2john', '3john',
+      'jude', 'revelation'
+    ];
+    let key = String(abrev || '').toLowerCase();
+    if (key === 'at') key = 'atos';
+    if (key === 'job') key = 'jó';
+    const idx = abrevList.indexOf(key);
+    if (idx === -1) return '';
+    return `https://beblia.bible/BibleAudio/portuguese/${enBooks[idx]}/${String(cap).padStart(3, '0')}.mp3`;
   };
 
-  // Verifica se um capítulo está marcado como lido
-  const isChapterRead = (bookAbrev, chapter) => !!(bibleProgress[bookAbrev]?.[chapter]);
   const [commentModalOpen, setCommentModalOpen] = useState(false);
   const [commentText, setCommentText] = useState('');
-  const [bibleShowAudioPlayer, setBibleShowAudioPlayer] = useState(true);
   const [activeSabadoBlock, setActiveSabadoBlock] = useState('menu');
   const [isNarrating, setIsNarrating] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -955,7 +986,6 @@ function App() {
   const [ambientVolume, setAmbientVolume] = useState(0.25);
   const [narrationRate, setNarrationRate] = useState(0.82);
   const [meditationVoice, setMeditationVoice] = useState('pt-BR-FranciscaNeural');
-  const ambientAudioRef = useRef(null);
   const meditationTimeoutRef = useRef(null);
   const currentSegmentIndexRef = useRef(0);
   const meditationVideoRef = useRef(null);
@@ -990,14 +1020,6 @@ function App() {
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }
   }, []);
-
-  // Trilhas de Crescimento
-  const [trilhaAtiva, setTrilhaAtiva] = useState(null);
-  const [listaTrilhas, setListaTrilhas] = useState([]);
-  const [trilhaLoading, setTrilhaLoading] = useState(false);
-
-  const [profileName, setProfileName] = useState(() => localStorage.getItem('1convite_user_name') || 'Membro Convidado');
-  const [profileEmail, setProfileEmail] = useState(() => localStorage.getItem('1convite_user_email') || 'membro@1convite.com');
 
   // Sincroniza progresso da Bíblia por usuário com o Turso Cloud
   useEffect(() => {
@@ -1096,19 +1118,11 @@ function App() {
     }, 600);
     return () => clearTimeout(timer);
   }, [userCoins, unlockedItems, profileEmail]);
-  const [userGender, setUserGender] = useState(() => localStorage.getItem('1convite_user_gender') || 'homem');
-  const [isCustomAvatar, setIsCustomAvatar] = useState(() => localStorage.getItem('1convite_custom_avatar_uploaded') === 'true');
-  const [profileAvatar, setProfileAvatar] = useState(() => {
-    const custom = localStorage.getItem('1convite_custom_avatar');
-    if (custom) return custom;
-    const gender = localStorage.getItem('1convite_user_gender') || 'homem';
-    return getDefaultAvatar(gender);
-  });
   const [profileSavedMsg, setProfileSavedMsg] = useState('');
 
   // ── Versão do Sistema & Atualizações Automáticas em Tempo Real ────────────────
-  const CURRENT_APP_VERSION = 'v3.3.0';
-  const CURRENT_APP_BUILD = 2026112423;
+  const CURRENT_APP_VERSION = 'v3.5.0';
+  const CURRENT_APP_BUILD = 2026121401;
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatusMsg, setUpdateStatusMsg] = useState('');
   const [showChangelog, setShowChangelog] = useState(false);
@@ -2565,11 +2579,7 @@ Em nome de Jesus, Amém.`;
     });
   };
 
-  const cancelarTrilha = (confirmar = true) => {
-    if (confirmar && !confirm('Deseja realmente trocar ou reiniciar a trilha ativa?')) return;
-    setTrilhaAtiva(null);
-    localStorage.removeItem('1convite_trilha_ativa');
-  };
+  // cancelarTrilha provided by useUserProgress hook
 
   // ── Dicionário Teológico ─────────────────────────────────────
   const formatVerseText = (text) => {
@@ -3036,7 +3046,7 @@ Em nome de Jesus, Amém.`;
             <img src={profileAvatar} alt={profileName} className="desktop-user-avatar" />
             <div className="desktop-user-meta">
               <strong>{profileName || 'Membro 1Convite'}</strong>
-              <span>{isVip ? 'Acesso VIP Ativo' : 'Modo Convidado'}</span>
+              <span>{isVip ? 'Acesso VIP Ativo' : 'Modo Convidado'} • {CURRENT_APP_VERSION}</span>
             </div>
           </button>
         </aside>
@@ -7827,7 +7837,7 @@ Em nome de Jesus, Amém.`;
                     <button
                       type="button"
                       onClick={() => {
-                        setIsAdminMode(true);
+                        setIsAdmin(true);
                         setShowAdminPanel(false);
                         setActiveTab('admin-panel');
                         window.scrollTo({ top: 0, behavior: 'smooth' });

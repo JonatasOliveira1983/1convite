@@ -1,4 +1,4 @@
-# 1Convite (`v3.4.0`) — Ecossistema Completo
+# 1Convite (`v3.5.0`) — Ecossistema Completo
 
 Plataforma cristã completa que integra a Palavra de Deus, devocionais diários, saúde física (TemploFit), mentoria bíblica (LAYA + RAG BM25), biblioteca do pregador, planner feminino e multiplicação do Reino via Convites VIP.
 
@@ -24,7 +24,8 @@ Plataforma cristã completa que integra a Palavra de Deus, devocionais diários,
 ## Principais Módulos
 
 - **IDE Boas Notícias (28 Aulas + Podcast Pedro & Lívia):** Jornada bíblica completa de Gênesis ao Apocalipse (**I**dentidade, **D**estino e **E**ternidade), liberada para todos os usuários ativos, com 27 episódios em MP3 gerados via Gemini Studio, Guia de Estudos em lista vertical com Perguntas & Respostas (respostas em vermelho), PDF A4 multi-páginas, Anotações (`Meu Diário`), Quiz, aba separada `Igrejas & Batismo` (GPS + OpenStreetMap + Marco Zero) e Certificado.
-- **Navegação Unificada & Tema:** Menu Lateral retrátil único (`☰`) para Desktop, Mobile e Android, com controle centralizado de **Modo Claro / Modo Escuro**, **Painel ADM** e **Sair da Conta**.
+- **Navegação Unificada, Versão & Tema:** Menu Lateral retrátil único (`☰`) para Desktop, Mobile e Android, com controle centralizado de **Modo Claro / Modo Escuro**, **Painel ADM**, **Sair da Conta** e exibição da versão atual (`v3.5.0`) diretamente no rodapé do menu e na aba **Configurações → Versão & Atualização**.
+- **Arquitetura Modular de Hooks (`frontend/src/hooks/`):** Estado crítico do aplicativo organizado em 4 hooks dedicados e testáveis (`useAuth.js`, `useTheme.js`, `useGamificacao.jsx` e `useUserProgress.js`), mantendo fonte única da verdade para sincronização com Turso Cloud e sem efeitos duplicados.
 - **Acesso Fechado & Convites VIP (365 dias):** Entrada no `/app` exclusiva para assinantes (e-mail e senha de compra ativa) ou portadores de **Código de Convite VIP** (1 ano / 365 dias gratuitos com acesso total aos módulos). O link do convite redireciona direto para o cadastro com o código preenchido. Inclui gerador de **Voucher Vertical de Luxo** (PNG, PDF e compartilhamento rico no WhatsApp) e pacotes (`Sementeira`, `Colheita`, `Embaixadores`).
 - **Memória Persistente por Usuário (Turso Cloud):** Evolução sincronizada entre celular, APK e computador via `tb_usuario_estado_modulos` (`/api/v1/usuario/progresso`) para **Bíblia Sagrada** (capítulos ouvidos/lidos, último livro/capítulo e botão de conclusão por livro), **IDE Boas Notícias** (28 aulas), **Café com Deus**, **Trilha** e **Mulher Virtuosa**.
 - **UI Unslop & Mídia Leve:** Telas refinadas com foco acessível, alvos de toque confortáveis (`>= 44px`), modo claro corrigido no modal de voucher e cenas em WebP leve (`hero_bg.webp` e `login_sunset_bg.webp`) com partículas/fagulhas.
@@ -46,6 +47,7 @@ Plataforma cristã completa que integra a Palavra de Deus, devocionais diários,
 ├── frontend/                  # React 19 + Vite 5.4 + PWA + Capacitor 8 Android
 │   ├── src/
 │   │   ├── App.jsx            # Shell principal (Landing, App, Menu Lateral/Mobile e ADM)
+│   │   ├── hooks/             # Hooks modulares: useAuth, useTheme, useGamificacao, useUserProgress (+ testes Vitest)
 │   │   ├── assets/arcade/     # Banner do Chaminha, 6 capas 3D, verso da Memória, troféu e Trilha da Luz
 │   │   ├── components/        # Arcade (ArcadeHub + TrilhaDaLuz), LandingPage, LoginPage, AdminPanel, ConvitesVip, TemploFit, etc.
 │   │   ├── services/          # adminAuthService, asaasCheckout, templofitService, etc.
@@ -60,7 +62,7 @@ Plataforma cristã completa que integra a Palavra de Deus, devocionais diários,
 ├── tools/
 │   ├── openviking/            # Base de conhecimento hierárquica L0/L1/L2
 │   └── tuning/                # Guia e exportador JSONL para Fine-Tuning LAYA
-├── ARCHITECTURE.md            # Documento canônico de arquitetura v3.2.0
+├── ARCHITECTURE.md            # Documento canônico de arquitetura v3.5.0
 └── DEPLOY_RENDER_CHECKLIST.md # Variáveis e configuração de deploy no Render & Asaas
 ```
 
@@ -92,4 +94,5 @@ npm run dev
 | `npm run dev` | Inicia frontend + backend simultaneamente |
 | `npm run build` | Build de produção do frontend (`frontend/dist`) |
 | `node --check backend/src/index.js` | Valida sintaxe do servidor backend |
-| `npm run lint` | Lint do frontend |
+| `npm run lint` | Lint do frontend (`oxlint`) |
+| `cd frontend && npx vitest run` | Testes unitários do frontend (Vitest) |
