@@ -5,6 +5,7 @@ import { copyTextSafe, saveOrShareImage } from './utils/mobileActions';
 import { useAuth } from './hooks/useAuth';
 import { useTheme } from './hooks/useTheme';
 import { useGamificacao } from './hooks/useGamificacao';
+import { useUserProgress } from './hooks/useUserProgress';
 const lazyWithRetry = (importer) =>
   lazy(() =>
     importer().catch((err) => {
@@ -185,6 +186,69 @@ function App() {
     ChaminhaCoin,
     RewardPopup,
   } = useGamificacao(profileEmail);
+
+  const {
+    // Bible
+    bibleSelectedBook,
+    setBibleSelectedBook,
+    bibleSelectedChapter,
+    setBibleSelectedChapter,
+    bibleSelectedVerse,
+    setBibleSelectedVerse,
+    bibleVerses,
+    setBibleVerses,
+    bibleChaptersCount,
+    bibleBooks,
+    bibleProgress,
+    setBibleProgress,
+    bibleShowVersePicker,
+    setBibleShowVersePicker,
+    bibleShowAudioPlayer,
+    setBibleShowAudioPlayer,
+    bibleAudioPlaying,
+    setBibleAudioPlaying,
+    bibleAudioUrl,
+    setBibleAudioUrl,
+    bibleAudioSpeed,
+    setBibleAudioSpeed,
+    bibleComments,
+    setBibleComments,
+    bibleVerseHighlights,
+    setBibleVerseHighlights,
+    bibleSleepMinutes,
+    setBibleSleepMinutes,
+    isChapterRead,
+    markChapterAsRead,
+    markBookAsRead,
+    calcBookProgress,
+    addBibleComment,
+    toggleBibleHighlight,
+    bibleAudioRef,
+    ambientAudioRef,
+    biblePendingAutoPlayRef,
+    bibleLastInteractionRef,
+
+    // Trilha
+    trilhaAtiva,
+    setTrilhaAtiva,
+    avancarTrilha,
+    cancelarTrilha,
+
+    // Cafe com Deus
+    cafeProgress,
+    setCafeProgress,
+    marcarCafeDia,
+
+    // IDE Estudos
+    ideProgress,
+    setIdeProgress,
+    marcarIdeAula,
+
+    // Mulher Virtuosa
+    mulherProgress,
+    setMulherProgress,
+    marcarMulherHabito,
+  } = useUserProgress(profileEmail, activeTab);
 
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -821,107 +885,23 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Bíblia
-  const [bibleViewMode, setBibleViewMode] = useState('reading');
-  const [bibleBookFilter, setBibleBookFilter] = useState('');
-  const [bibleTestamentTab, setBibleTestamentTab] = useState('all');
-  const [bibleShowVersePicker, setBibleShowVersePicker] = useState(false);
-  const [bibleBooks, setBibleBooks] = useState([]);
-  const [bibleSelectedBook, setBibleSelectedBook] = useState({ livro_abrev: 'gn', livro_nome: 'Gênesis' });
-  const [bibleChaptersCount, setBibleChaptersCount] = useState(50);
-  const [bibleSelectedChapter, setBibleSelectedChapter] = useState(1);
-  const [bibleVerses, setBibleVerses] = useState([]);
-  const [bibleSelectedVerse, setBibleSelectedVerse] = useState(null);
-  const [bibleSearchQuery, setBibleSearchQuery] = useState('');
-  const [bibleResults, setBibleResults] = useState([]);
-  const [bibleLoading, setBibleLoading] = useState(false);
-  const [bibleError, setBibleError] = useState('');
-
-  // Dicionário Teológico
-  const [dicionario, setDicionario] = useState({});
-  const [selectedDicionarioTermo, setSelectedDicionarioTermo] = useState(null);
-
-  // Áudio da Bíblia
-  const [bibleAudioUrl, setBibleAudioUrl] = useState('');
-  const [bibleAudioPlaying, setBibleAudioPlaying] = useState(false);
-  const [bibleAudioDuration, setBibleAudioDuration] = useState(0);
-  const [bibleAudioCurrentTime, setBibleAudioCurrentTime] = useState(0);
-  const [bibleAutoAdvance, setBibleAutoAdvance] = useState(() => localStorage.getItem('bible-auto-advance') !== 'false');
-  const [bibleSleepMinutes, setBibleSleepMinutes] = useState(0); // 0 = off, -1 = fim do capítulo, >0 = minutos
-  const [bibleSleepRemainingSec, setBibleSleepRemainingSec] = useState(0);
-  const [bibleChapterLimit, setBibleChapterLimit] = useState(0); // 0 = livre, >0 = meta de capítulos
-  const [bibleChaptersHeardCount, setBibleChaptersHeardCount] = useState(0);
-  const [bibleShowSleepMenu, setBibleShowSleepMenu] = useState(false);
-  const bibleAudioRef = useRef(null);
-  const biblePendingAutoPlayRef = useRef(false);
-  const bibleLastInteractionRef = useRef(Date.now());
-  const biblePrevOutputCountRef = useRef(null);
-  const bibleAudioCandidatesRef = useRef([]);
-
-  const buildBebliaAudioUrl = (abrev, cap) => {
-    const abrevList = [
-      'gn', 'ex', 'lv', 'nm', 'dt', 'js', 'jz', 'rt', '1sm', '2sm',
-      '1rs', '2rs', '1cr', '2cr', 'ed', 'ne', 'et', 'jó', 'sl', 'pv',
-      'ec', 'ct', 'is', 'jr', 'lm', 'ez', 'dn', 'os', 'jl', 'am',
-      'ob', 'jn', 'mq', 'na', 'hc', 'sf', 'ag', 'zc', 'ml', 'mt', 'mc',
-      'lc', 'jo', 'atos', 'rm', '1co', '2co', 'gl', 'ef', 'fp', 'cl',
-      '1ts', '2ts', '1tm', '2tm', 'tt', 'fm', 'hb', 'tg', '1pe', '2pe',
-      '1jo', '2jo', '3jo', 'jd', 'ap'
-    ];
-    const enBooks = [
-      'genesis', 'exodus', 'leviticus', 'numbers', 'deuteronomy', 'joshua', 'judges', 'ruth',
-      '1samuel', '2samuel', '1kings', '2kings', '1chronicles', '2chronicles', 'ezra', 'nehemiah',
-      'esther', 'job', 'psalms', 'proverbs', 'ecclesiastes', 'songofsolomon', 'isaiah', 'jeremiah',
-      'lamentations', 'ezekiel', 'daniel', 'hosea', 'joel', 'amos', 'obadiah', 'jonah', 'micah',
-      'nahum', 'habakkuk', 'zephaniah', 'haggai', 'zechariah', 'malachi', 'matthew', 'mark',
-      'luke', 'john', 'acts', 'romans', '1corinthians', '2corinthians', 'galatians', 'ephesians',
-      'philippians', 'colossians', '1thessalonians', '2thessalonians', '1timothy', '2timothy',
-      'titus', 'philemon', 'hebrews', 'james', '1peter', '2peter', '1john', '2john', '3john',
-      'jude', 'revelation'
-    ];
-    let key = String(abrev || '').toLowerCase();
-    if (key === 'at') key = 'atos';
-    if (key === 'job') key = 'jó';
-    const idx = abrevList.indexOf(key);
-    if (idx === -1) return '';
-    return `https://beblia.bible/BibleAudio/portuguese/${enBooks[idx]}/${String(cap).padStart(3, '0')}.mp3`;
-  };
-
-  // Destaques, Comentários e Progresso da Bíblia (isolados por usuário + Turso Cloud)
-  const [bibleHighlights, setBibleHighlights] = useState(() => JSON.parse(localStorage.getItem('bible-highlights')) || {});
-  const [bibleComments, setBibleComments] = useState(() => JSON.parse(localStorage.getItem('bible-comments')) || {});
-  const [bibleProgress, setBibleProgress] = useState(() => {
-    const email = localStorage.getItem('1convite_user_email') || '';
-    const saved = readLocalModuleState(email, 'biblia', null, ['bible-progress']);
-    if (saved && saved.progress && typeof saved.progress === 'object') return saved.progress;
-    if (saved && typeof saved === 'object' && !saved.progress) return saved;
-    return {};
-  });
-
-  // Calcula progresso de um livro: { percent, readChapters, totalChapters }
-  const calcBookProgress = (bookAbrev, totalChapters) => {
-    const read = bibleProgress[bookAbrev];
-    if (!read || !totalChapters) return { percent: 0, readCount: 0, totalChapters };
-    const readCount = Object.keys(read).filter(k => read[k]).length;
-    return { percent: Math.round((readCount / totalChapters) * 100), readCount, totalChapters };
-  };
-
-  // Marca um capítulo como lido/não lido e sincroniza com Turso
-  const markChapterAsRead = (bookAbrev, chapter, value = true) => {
-    setBibleProgress(prev => {
-      const updated = {
-        ...prev,
-        [bookAbrev]: { ...(prev[bookAbrev] || {}), [chapter]: value }
-      };
-      try { localStorage.setItem('bible-progress', JSON.stringify(updated)); } catch {}
-      saveUserModuleProgress(profileEmail, 'biblia', {
-        progress: updated,
-        lastBook: bibleSelectedBook,
-        lastChapter: chapter
-      });
-      return updated;
-    });
-  };
+  // Bíblia - usando hook useUserProgress
+  // bibleSelectedBook, setBibleSelectedBook, bibleSelectedChapter, setBibleSelectedChapter,
+  // bibleSelectedVerse, setBibleSelectedVerse, bibleVerses, setBibleVerses,
+  // bibleChaptersCount, bibleBooks, bibleProgress, setBibleProgress,
+  // bibleShowVersePicker, setBibleShowVersePicker,
+  // bibleShowAudioPlayer, setBibleShowAudioPlayer,
+  // bibleAudioPlaying, setBibleAudioPlaying,
+  // bibleAudioUrl, setBibleAudioUrl,
+  // bibleAudioSpeed, setBibleAudioSpeed,
+  // bibleComments, setBibleComments,
+  // bibleVerseHighlights, setBibleVerseHighlights,
+  // bibleSleepMinutes, setBibleSleepMinutes,
+  // isChapterRead, markChapterAsRead, markBookAsRead, calcBookProgress,
+  // addBibleComment, toggleBibleHighlight,
+  // bibleAudioRef, ambientAudioRef,
+  // biblePendingAutoPlayRef, bibleLastInteractionRef,
+  // All provided by useUserProgress hook
 
   // Marca ou desmarca todos os capítulos de um livro de uma vez (sincronizado com Turso)
   const markBookAsRead = (bookAbrev, totalChapters, value = true) => {
