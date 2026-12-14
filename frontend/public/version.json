@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.0",
-  "build": "2026120401",
-  "releaseDate": "2026-12-04",
+  "version": "v3.5.0",
+  "build": "2026121401",
+  "releaseDate": "2026-12-14",
   "minAppVersion": "1.0.0",
   "changelog": [
-    "Memória persistente unificada no Turso Cloud (tb_usuario_estado_modulos) isolada por usuário para Bíblia, IDE Boas Notícias, Café com Deus, Trilha e Mulher Virtuosa.",
-    "Botão rápido na Bíblia para marcar/desmarcar livro completo como concluído e sincronização automática de último livro e capítulo entre celular, APK e PC.",
-    "Convites VIP de 365 dias (1 ano) com redirecionamento direto do cartão para o cadastro com código preenchido e liberação automática de acesso total (incluindo módulos extras).",
-    "UI refinada com protocolo Unslop (modo claro do modal de voucher corrigido, alvos de toque >= 44px e foco acessível) e substituição dos vídeos pesados por WebP leve (-8,17 MB) mantendo partículas e fagulhas."
+    "Modularização do estado principal do frontend em 4 hooks dedicados: useAuth, useTheme, useGamificacao e useUserProgress.",
+    "Eliminação de sincronizações duplicadas com o Turso Cloud e preservação da cascata oficial de áudio da Bíblia (beblia.bible HTTPS 443 -> proxy backend -> LibriVox).",
+    "Exibição da versão atual do sistema diretamente no menu lateral do frontend e na aba Configurações (Versão & Atualização).",
+    "Validação completa com build de produção Vite, análise estática oxlint sem variáveis indefinidas e suíte de testes unitários Vitest."
   ],
-  "updateTimestamp": 1796420000000
+  "updateTimestamp": 1797266700000
 }

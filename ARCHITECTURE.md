@@ -1,13 +1,19 @@
-# ARQUITETURA CANÔNICA DO SISTEMA 1CONVITE (`v3.4.0`)
+# ARQUITETURA CANÔNICA DO SISTEMA 1CONVITE (`v3.5.0`)
 
 > Documento canônico de arquitetura de software, topologia de nuvem, segurança Cloudflare, pagamentos Asaas em Produção, protocolo MCP/RAG e módulos do ecossistema.
-> Atualizado em: 2026-12-13 (`v3.4.0`).
+> Atualizado em: 2026-12-14 (`v3.5.0`).
 
 ---
 
 ## 1. Visão Geral e Ecossistema
 
-O **1Convite (`v3.4.0`)** é uma plataforma completa de edificação cristã diária, estudo bíblico, saúde física e multiplicação do Reino, operando na Web (Desktop e Mobile PWA) e em aplicativo nativo Android (Capacitor 8).
+O **1Convite (`v3.5.0`)** é uma plataforma completa de edificação cristã diária, estudo bíblico, saúde física e multiplicação do Reino, operando na Web (Desktop e Mobile PWA) e em aplicativo nativo Android (Capacitor 8).
+
+### Camada Modular de Hooks no Frontend (`frontend/src/hooks/`)
+- `useAuth.js`: sessão, login/logout, permissões VIP/Admin (`hasModuleAccess`), `entitlements`, gênero e avatar com fallback padrão.
+- `useTheme.js`: temas de cor (`orange`, `blue`, `green`, `purple`, `sepia`), modo claro/escuro e escala tipográfica configurável.
+- `useGamificacao.jsx`: saldo de Chaminhas, itens da Lojinha, mentores desbloqueados e componentes visuais (`ChaminhaFixo`, `ChaminhaVideo`, `ChaminhaCoin`, `RewardPopup`).
+- `useUserProgress.js`: estado unificado de progresso para Bíblia Sagrada, Trilhas de Crescimento, Café com Deus, IDE Boas Notícias e Mulher Virtuosa, preservando fonte única de sincronização com Turso Cloud (sem `useEffect`s duplicados).
 
 ### Memória Persistente Unificada por Usuário (`tb_usuario_estado_modulos`)
 - Todo o progresso de uso é isolado por `user_contact` no Turso Cloud via `/api/v1/usuario/progresso` (e exposto para agentes pela ferramenta MCP `get_user_progress`):
@@ -44,7 +50,7 @@ O **1Convite (`v3.4.0`)** é uma plataforma completa de edificação cristã di�
    - **6 Jogos Unificados:** Quiz Bíblico, Caça-Palavras (com seleção por arraste), Quem Sou Eu?, Forca Bíblica (ilustração SVG + teclado físico), Jogo da Memória (3 níveis + verso oficial colecionável) e 1Convite Kids (16 histórias infantis), com efeitos Web Audio, sistema de estrelas (1–3★), Bônus Diário (+20 Chaminhas) e assets 3D otimizados em `frontend/src/assets/arcade/`.
 10. **Mentores Bíblicos (LAYA Engine + RAG BM25), Studio de Cards, Lojinha do Reino e Papéis de Parede 4K.**
 10. **Navegação Unificada, Design System Unslop, PWA & Performance:**
-    - **Menu Lateral Unificado Retrátil (`☰`):** Barra inferior mobile removida; toda a navegação (Desktop, Mobile e Android) fica centralizada em um único Menu Lateral retrátil/drawer com controle único de **Modo Claro / Modo Escuro**, **Painel ADM** e **Sair da Conta**.
+    - **Menu Lateral Unificado Retrátil (`☰`):** Barra inferior mobile removida; toda a navegação (Desktop, Mobile e Android) fica centralizada em um único Menu Lateral retrátil/drawer com controle único de **Modo Claro / Modo Escuro**, **Painel ADM**, **Sair da Conta** e exibição da versão atual (`v3.5.0`) no rodapé do menu e na aba **Configurações → Versão & Atualização**.
     - Tela de carregamento (`ChamaLoader`) com fundo branco sólido no Modo Claro e auto-recuperação automática de chunks (`vite:preloadError`).
     - PWA `manifest.json` (`v3.3`) com `start_url: "/app"`, ícones `maskable` e Splash nativa Android (`styles.xml` + `capacitor.config.json`) em `#070A10` eliminando tela branca na abertura.
 

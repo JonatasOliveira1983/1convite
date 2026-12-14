@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import html2canvas from 'html2canvas';
 import { App as CapApp } from '@capacitor/app';
 import { copyTextSafe, saveOrShareImage } from './utils/mobileActions';
+import { useAuth } from './hooks/useAuth';
+import { useTheme } from './hooks/useTheme';
+import { useGamificacao } from './hooks/useGamificacao';
+import { useUserProgress } from './hooks/useUserProgress';
 const lazyWithRetry = (importer) =>
   lazy(() =>
     importer().catch((err) => {
@@ -112,314 +116,6 @@ function compressAvatarImage(file, maxSize = 360, quality = 0.88) {
     reader.readAsDataURL(file);
   });
 }
-// ═══ COMPONENTE REWARD POPUP (CHAMINHA) ═══
-function RewardPopup({ amount, title, message, onClose }) {
-  return (
-    <div style={{
-      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(5px)',
-      zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: '20px', animation: 'fadeIn 0.2s ease-out'
-    }}>
-      <div className="glass-panel text-center" style={{
-        maxWidth: '320px', width: '100%', padding: '32px 24px', borderRadius: '24px',
-        border: '1px solid var(--slate-border)', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', gap: '16px', backgroundColor: 'var(--bg-app)',
-        boxShadow: '0 20px 40px rgba(0,0,0,0.4)', animation: 'scaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
-      }}>
-        {/* Estilo local para animações */}
-        <style>{`
-          @keyframes bounceChaminha {
-            0% { transform: translateY(0); }
-            100% { transform: translateY(-12px); }
-          }
-          @keyframes scaleUp {
-            0% { transform: scale(0.9); opacity: 0; }
-            100% { transform: scale(1); opacity: 1; }
-          }
-        `}</style>
-
-        {/* Chaminha Animado */}
-        <div style={{ animation: 'bounceChaminha 0.8s infinite alternate ease-in-out' }}>
-          <ChaminhaVideo size={100} />
-        </div>
-
-        <h3 style={{ fontSize: '1.4rem', fontWeight: '800', margin: 0, color: 'var(--text-primary)' }}>{title}</h3>
-        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: 0, lineHeight: '1.5' }}>{message}</p>
-        
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(245,158,11,0.1)',
-          padding: '8px 18px', borderRadius: '30px', border: '1px solid var(--orange)', margin: '4px 0'
-        }}>
-          <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--orange)' }}>+{amount}</span>
-          <ChaminhaCoin size={22} />
-        </div>
-
-        <button className="btn-primary" style={{ width: '100%', marginTop: '8px' }} onClick={onClose}>
-          Glória a Deus!
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ═══ COMPONENTE CHAMINHA FIXO (MASCOTE OFICIAL) ═══
-function ChaminhaFixo({ size = 80, style = {}, className = '' }) {
-  return (
-    <img 
-      src="/mascote-chaminha.png" 
-      alt="Mascote Chaminha" 
-      className={className}
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        objectFit: 'contain',
-        display: 'inline-block',
-        filter: 'drop-shadow(0 6px 16px rgba(249, 115, 22, 0.3))',
-        ...style
-      }} 
-    />
-  );
-}
-
-// ═══ COMPONENTE CHAMINHA COIN ═══
-
-// ═══ COMPONENTE CHAMINHA VIDEO (MASCOTE 3D) ═══
-function ChaminhaVideo({ size = 100, style = {} }) {
-  const videoRef = React.useRef(null);
-  const canvasRef = React.useRef(null);
-
-  React.useEffect(() => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    let animationFrameId;
-
-    const processFrame = () => {
-      if (video.paused || video.ended) {
-        animationFrameId = requestAnimationFrame(processFrame);
-        return;
-      }
-
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      try {
-        const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const data = frame.data;
-        const length = data.length;
-
-        for (let i = 0; i < length; i += 4) {
-          const r = data[i + 0];
-          const g = data[i + 1];
-          const b = data[i + 2];
-
-          // Detecção de tela verde (Chroma Key)
-          if (g > 90 && g > r * 1.15 && g > b * 1.15) {
-            data[i + 3] = 0; // Torna o pixel transparente
-          }
-        }
-        ctx.putImageData(frame, 0, 0);
-      } catch (e) {}
-
-      animationFrameId = requestAnimationFrame(processFrame);
-    };
-
-    const handlePlay = () => {
-      processFrame();
-    };
-
-    video.addEventListener('play', handlePlay);
-    video.addEventListener('playing', handlePlay);
-    video.addEventListener('loadedmetadata', handlePlay);
-    video.addEventListener('canplay', handlePlay);
-
-    if (!video.paused) {
-      processFrame();
-    }
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-      video.removeEventListener('play', handlePlay);
-      video.removeEventListener('playing', handlePlay);
-    };
-  }, []);
-
-  return (
-    <div style={{
-      width: size,
-      height: size,
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      position: 'relative',
-      overflow: 'visible',
-      ...style
-    }}>
-      <video
-        ref={videoRef}
-        src="/Imagens/Chaminha.mp4"
-        autoPlay
-        loop
-        muted
-        playsInline
-        style={{ position: 'absolute', opacity: 0, width: '1px', height: '1px', pointerEvents: 'none' }}
-      />
-      <canvas
-        ref={canvasRef}
-        width={160}
-        height={160}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'contain'
-        }}
-      />
-    </div>
-  );
-}
-
-function ChaminhaCoin({ size = 22, style = {} }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"
-      width={size} height={size} style={{ display: 'inline-block', verticalAlign: 'middle', ...style }}>
-      <defs>
-        <radialGradient id="cgCoin" cx="40%" cy="35%" r="60%">
-          <stop offset="0%" stopColor="#FFE566"/>
-          <stop offset="40%" stopColor="#F5C842"/>
-          <stop offset="100%" stopColor="#C8860A"/>
-        </radialGradient>
-        <linearGradient id="cgRim" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFD700"/>
-          <stop offset="50%" stopColor="#B8860B"/>
-          <stop offset="100%" stopColor="#FFD700"/>
-        </linearGradient>
-        <radialGradient id="cgFlame" cx="50%" cy="65%" r="55%">
-          <stop offset="0%" stopColor="#FFF0A0"/>
-          <stop offset="40%" stopColor="#FFB300"/>
-          <stop offset="100%" stopColor="#E85500"/>
-        </radialGradient>
-        <linearGradient id="cgTip" x1="50%" y1="0%" x2="50%" y2="100%">
-          <stop offset="0%" stopColor="#FF6000"/>
-          <stop offset="100%" stopColor="#FFB300"/>
-        </linearGradient>
-      </defs>
-      <ellipse cx="60" cy="114" rx="28" ry="5" fill="rgba(0,0,0,0.18)"/>
-      <circle cx="60" cy="62" r="48" fill="url(#cgRim)"/>
-      <circle cx="60" cy="62" r="42" fill="url(#cgCoin)"/>
-      <ellipse cx="48" cy="45" rx="14" ry="8" fill="rgba(255,255,255,0.25)" transform="rotate(-20,48,45)"/>
-      <circle cx="60" cy="62" r="46" fill="none" stroke="#C8860A" strokeWidth="1" strokeDasharray="3,3.7" opacity="0.5"/>
-      <path d="M60 24 C56 30 50 33 50 40 C50 47 55 50 60 52 C65 50 70 47 70 40 C70 33 64 30 60 24Z" fill="url(#cgTip)"/>
-      <path d="M54 35 C51 39 50 44 52 47 C54 44 55 41 57 39Z" fill="#FF8C00" opacity="0.7"/>
-      <path d="M66 35 C69 39 70 44 68 47 C66 44 65 41 63 39Z" fill="#FF8C00" opacity="0.7"/>
-      <ellipse cx="60" cy="72" rx="14" ry="18" fill="url(#cgFlame)"/>
-      <ellipse cx="55" cy="65" rx="4" ry="5" fill="rgba(255,255,200,0.35)" transform="rotate(-10,55,65)"/>
-      <ellipse cx="55.5" cy="70" rx="3.5" ry="3.8" fill="#3D1A00"/>
-      <ellipse cx="64.5" cy="70" rx="3.5" ry="3.8" fill="#3D1A00"/>
-      <circle cx="54.2" cy="68.5" r="1.2" fill="white" opacity="0.9"/>
-      <circle cx="63.2" cy="68.5" r="1.2" fill="white" opacity="0.9"/>
-      <ellipse cx="51" cy="73.5" rx="3" ry="1.8" fill="#FF7B00" opacity="0.45"/>
-      <ellipse cx="69" cy="73.5" rx="3" ry="1.8" fill="#FF7B00" opacity="0.45"/>
-      <path d="M56 75.5 Q60 79 64 75.5" fill="none" stroke="#3D1A00" strokeWidth="1.4" strokeLinecap="round"/>
-      <ellipse cx="54" cy="88.5" rx="5" ry="3" fill="#E8720A"/>
-      <ellipse cx="66" cy="88.5" rx="5" ry="3" fill="#E8720A"/>
-      <text x="60" y="106" textAnchor="middle" fontFamily="'Arial Black', Arial, sans-serif"
-        fontSize="8" fontWeight="900" letterSpacing="1.5" fill="#7A4500">CHAMINHA</text>
-    </svg>
-  );
-}
-
-const LOJINHA_ITEMS = [
-  { 
-    id: 'font-premium-1', 
-    type: 'font', 
-    name: 'Fonte Cursiva Elegante', 
-    price: 200, 
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="4 7 4 4 20 4 20 7"/>
-        <line x1="9" y1="20" x2="15" y2="20"/>
-        <line x1="12" y1="4" x2="12" y2="20"/>
-      </svg>
-    ), 
-    desc: 'Desbloqueia uma linda fonte manuscrita no Studio de Cards.' 
-  },
-  { 
-    id: 'font-premium-2', 
-    type: 'font', 
-    name: 'Fonte Papiro Antigo', 
-    price: 300, 
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-        <polyline points="14 2 14 8 20 8"/>
-        <line x1="16" y1="13" x2="8" y2="13"/>
-        <line x1="16" y1="17" x2="8" y2="17"/>
-      </svg>
-    ), 
-    desc: 'Desbloqueia uma fonte estilo épico medieval.' 
-  },
-  { 
-    id: 'bg-premium-1', 
-    type: 'bg', 
-    name: 'Fundo Ouro Velho', 
-    price: 250, 
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-      </svg>
-    ), 
-    desc: 'Textura premium dourada para fundos de cartões.' 
-  },
-  { 
-    id: 'bg-premium-2', 
-    type: 'bg', 
-    name: 'Fundo Jardim do Éden', 
-    price: 350, 
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
-    ), 
-    desc: 'Background com folhas vibrantes e luz celestial.' 
-  },
-  { 
-    id: 'sticker-1', 
-    type: 'sticker', 
-    name: 'Sticker: Pomba da Paz', 
-    price: 100, 
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 19l7-7 3 3-7 7-3-3z"/>
-        <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
-      </svg>
-    ), 
-    desc: 'Adicione este selo aos seus convites.' 
-  },
-  { 
-    id: 'sticker-2', 
-    type: 'sticker', 
-    name: 'Sticker: Cruz Minimalista', 
-    price: 100, 
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="12" y1="2" x2="12" y2="22"/>
-        <line x1="5" y1="8" x2="19" y2="8"/>
-      </svg>
-    ), 
-    desc: 'Um toque clássico e elegante de fé.' 
-  }
-];
-
-const COUNSELORS = [
-  { id: 'jesus', name: 'Mestre Jesus', title: 'Amor & Esperança', isPremium: false, price: 0, systemPrompt: 'Você é Jesus Cristo. Responda com amor, perdão e parábolas.' },
-  { id: 'paulo', name: 'Apóstolo Paulo', title: 'Graça & Fé', isPremium: true, price: 300, systemPrompt: 'Você é o Apóstolo Paulo. Responda com teologia, graça e perseverança.' },
-  { id: 'pedro', name: 'Apóstolo Pedro', title: 'Liderança & Coragem', isPremium: true, price: 200, systemPrompt: 'Você é o Apóstolo Pedro. Responda com impetuosidade, arrependimento e esperança.' },
-  { id: 'davi', name: 'Rei Davi', title: 'Adoração & Conforto', isPremium: true, price: 250, systemPrompt: 'Você é o Rei Davi. Responda com foco em adoração, salmos e conforto na angústia.' },
-  { id: 'salomao', name: 'Rei Salomão', title: 'Sabedoria Prática', isPremium: true, price: 400, systemPrompt: 'Você é o Rei Salomão. Responda com sabedoria prática e provérbios.' },
-  { id: 'ester', name: 'Rainha Ester', title: 'Propósito & Coragem', isPremium: true, price: 300, systemPrompt: 'Você é a Rainha Ester. Responda com foco em coragem e propósito divino.' }
-];
-
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [cafeInitialStep, setCafeInitialStep] = useState(1);
@@ -429,30 +125,145 @@ function App() {
     setCafeInitialStep(step);
     setActiveTab('cafe-com-deus');
   };
-  const [userCoins, setUserCoins] = useState(() => parseInt(localStorage.getItem('app-coins') || localStorage.getItem('arcade-coins')) || 0);
-  const [unlockedItems, setUnlockedItems] = useState(() => JSON.parse(localStorage.getItem('unlocked-items') || '[]'));
-  const gamificacaoLoadedRef = useRef(false);
-
-  const handleEarnCoins = (amount) => {
-    const val = Number(amount || 0);
-    if (!val) return;
-    setUserCoins((prev) => {
-      const next = Math.max(0, prev + val);
-      localStorage.setItem('app-coins', next);
-      return next;
-    });
-  };
   
-  // Controle de Acesso Premium & Vouchers VIP (180 dias)
-  const [isPremiumUser, setIsPremiumUser] = useState(() => {
-    return localStorage.getItem('1convite-premium') === 'true' || true;
-  });
-  const [userVipExpiry, setUserVipExpiry] = useState(() => {
-    const exp = localStorage.getItem('1convite_premium_expiry');
-    return exp ? parseInt(exp, 10) : null;
-  });
-  const [isAdminMode, setIsAdminMode] = useState(() => adminAuthService.isCurrentSessionAdmin());
-  const [showAdminPanel, setShowAdminPanel] = useState(() => adminAuthService.isCurrentSessionAdmin());
+  // Controle de Acesso Premium & Vouchers VIP (180 dias) - usando hook useAuth
+  const {
+    isLoggedIn,
+    setIsLoggedIn,
+    user,
+    setUser,
+    isVip,
+    isAdmin,
+    setIsAdmin,
+    userEntitlements,
+    setUserEntitlements,
+    userVipExpiry,
+    loading: authLoading,
+    profileName,
+    setProfileName,
+    profileEmail,
+    setProfileEmail,
+    profileAvatar,
+    setProfileAvatar,
+    userGender,
+    setUserGender,
+    isCustomAvatar,
+    setIsCustomAvatar,
+    login,
+    googleLogin,
+    guestLogin,
+    logout,
+    hasModuleAccess,
+    refreshAuth,
+  } = useAuth();
+
+  const {
+    theme,
+    setTheme,
+    fontSizeScale,
+    setFontSizeScale,
+    setFontSize,
+    enableCustomFontSize,
+    setEnableCustomFontSize,
+    toggleCustomFontSize,
+    darkMode,
+    toggleDarkMode,
+    setDarkMode,
+    currentConfig,
+    themeColors,
+  } = useTheme();
+
+  const {
+    userCoins,
+    setUserCoins,
+    unlockedItems,
+    setUnlockedItems,
+    unlockedCounselors,
+    setUnlockedCounselors,
+    rewardPopup,
+    setRewardPopup,
+    gamificacaoLoadedRef,
+    handleEarnCoins,
+    showReward,
+    unlockItem,
+    unlockCounselor,
+    isCounselorUnlocked,
+    isItemUnlocked,
+    spendCoins,
+    LOJINHA_ITEMS,
+    COUNSELORS,
+    ChaminhaFixo,
+    ChaminhaVideo,
+    ChaminhaCoin,
+    RewardPopup,
+  } = useGamificacao(profileEmail);
+
+  const {
+    // Bible
+    bibleSelectedBook,
+    setBibleSelectedBook,
+    bibleSelectedChapter,
+    setBibleSelectedChapter,
+    bibleSelectedVerse,
+    setBibleSelectedVerse,
+    bibleVerses,
+    setBibleVerses,
+    bibleChaptersCount,
+    setBibleChaptersCount,
+    bibleBooks,
+    setBibleBooks,
+    bibleProgress,
+    setBibleProgress,
+    bibleShowVersePicker,
+    setBibleShowVersePicker,
+    bibleShowAudioPlayer,
+    setBibleShowAudioPlayer,
+    bibleAudioPlaying,
+    setBibleAudioPlaying,
+    bibleAudioUrl,
+    setBibleAudioUrl,
+    bibleAudioSpeed,
+    setBibleAudioSpeed,
+    bibleComments,
+    setBibleComments,
+    bibleVerseHighlights,
+    setBibleVerseHighlights,
+    bibleSleepMinutes,
+    setBibleSleepMinutes,
+    isChapterRead,
+    markChapterAsRead,
+    markBookAsRead,
+    calcBookProgress,
+    addBibleComment,
+    toggleBibleHighlight,
+    bibleAudioRef,
+    ambientAudioRef,
+    biblePendingAutoPlayRef,
+    bibleLastInteractionRef,
+
+    // Trilha
+    trilhaAtiva,
+    setTrilhaAtiva,
+    avancarTrilha,
+    cancelarTrilha,
+
+    // Cafe com Deus
+    cafeProgress,
+    setCafeProgress,
+    marcarCafeDia,
+
+    // IDE Estudos
+    ideProgress,
+    setIdeProgress,
+    marcarIdeAula,
+
+    // Mulher Virtuosa
+    mulherProgress,
+    setMulherProgress,
+    marcarMulherHabito,
+  } = useUserProgress(profileEmail, activeTab);
+
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [installAppModalOpen, setInstallAppModalOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -500,33 +311,9 @@ function App() {
     return null;
   });
 
-  const [isLoggedIn, setIsLoggedIn] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('login') === 'true' || urlParams.get('vip')) return false;
-    try { localStorage.removeItem('1convite_guest_mode'); } catch {}
-    return localStorage.getItem('1convite_logged_in') === 'true';
-  });
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [unlockOfferId, setUnlockOfferId] = useState(null);
-  const [userEntitlements, setUserEntitlements] = useState(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem('1convite_entitlements') || '[]');
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-  const hasModuleAccess = (entKey) => {
-    if (!entKey) return true;
-    try {
-      if (isAdminMode || adminAuthService.isCurrentSessionAdmin()) return true;
-      if (localStorage.getItem('1convite_is_admin') === 'true') return true;
-      const em = (localStorage.getItem('1convite_user_email') || '').toLowerCase();
-      if (em.includes('spcompensa') || em.includes('jonatas')) return true;
-    } catch {}
-    return userEntitlements.includes(entKey);
-  };
+  // userEntitlements and hasModuleAccess now come from useAuth hook
 
   // Dia Atual para Café com Deus
   const getDayOfYear = () => {
@@ -548,8 +335,8 @@ function App() {
   };
   
   // Estados do Arcade agora encapsulados em components/Arcade/ArcadeHub.jsx
+  // user state now comes from useAuth hook
 
-  const [user, setUser] = useState(null);
   const [codigoDia, setCodigoDia] = useState(null);
   const [contatos, setContatos] = useState([]);
   const [historico, setHistorico] = useState([]);
@@ -870,11 +657,7 @@ function App() {
   };
 
 
-  // Customização de Temas & Cores
-  const [rewardPopup, setRewardPopup] = useState(null);
-  const [theme, setTheme] = useState(() => localStorage.getItem('app-theme') || 'theme-green');
-  const [fontSizeScale, setFontSizeScale] = useState(() => parseInt(localStorage.getItem('app-font-size') || '16'));
-  const [enableCustomFontSize, setEnableCustomFontSize] = useState(() => localStorage.getItem('app-enable-font-size') === 'true');
+  // Customização de Temas & Cores - usando hook useTheme
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
 
   // CONFIGURAÇÃO DO WHATSAPP COMERCIAL (FUNIL DE VENDAS)
@@ -918,89 +701,8 @@ function App() {
     return targetList[0] || ptVoices[0];
   };
 
-  const themeColors = {
-    'theme-orange': {
-      primary: '#F97316',
-      dark: '#EA580C',
-      light: '#FFF7ED',
-      mid: '#FFEDD5',
-      glow: 'rgba(249, 115, 22, 0.20)',
-      grad: 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)',
-      shadow: '0 8px 24px rgba(249, 115, 22, 0.15)'
-    },
-    'theme-blue': {
-      primary: '#3B82F6',
-      dark: '#2563EB',
-      light: '#EFF6FF',
-      mid: '#DBEAFE',
-      glow: 'rgba(59, 130, 246, 0.20)',
-      grad: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
-      shadow: '0 8px 24px rgba(59, 130, 246, 0.15)'
-    },
-    'theme-green': {
-      primary: '#10B981',
-      dark: '#059669',
-      light: '#ECFDF5',
-      mid: '#D1FAE5',
-      glow: 'rgba(16, 185, 129, 0.20)',
-      grad: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
-      shadow: '0 8px 24px rgba(16, 185, 129, 0.15)'
-    },
-    'theme-purple': {
-      primary: '#8B5CF6',
-      dark: '#7C3AED',
-      light: '#F5F3FF',
-      mid: '#EDE9FE',
-      glow: 'rgba(139, 92, 246, 0.20)',
-      grad: 'linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%)',
-      shadow: '0 8px 24px rgba(139, 92, 246, 0.15)'
-    },
-    'theme-sepia': {
-      primary: '#D97706',
-      dark: '#B45309',
-      light: '#FFFBEB',
-      mid: '#FEF3C7',
-      glow: 'rgba(217, 119, 6, 0.20)',
-      grad: 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
-      shadow: '0 8px 24px rgba(217, 119, 6, 0.15)'
-    }
-  };
-
-  useEffect(() => {
-    const themeClasses = ['theme-orange', 'theme-blue', 'theme-green', 'theme-purple', 'theme-sepia'];
-    themeClasses.forEach(c => {
-      document.body.classList.remove(c);
-      document.documentElement.classList.remove(c);
-    });
-    document.body.classList.add(theme);
-    document.documentElement.classList.add(theme);
-    localStorage.setItem('app-theme', theme);
-
-    const cfg = themeColors[theme] || themeColors['theme-green'];
-    const r = document.documentElement;
-    r.style.setProperty('--orange', cfg.primary);
-    r.style.setProperty('--orange-dark', cfg.dark);
-    r.style.setProperty('--orange-light', cfg.light);
-    r.style.setProperty('--orange-mid', cfg.mid);
-    r.style.setProperty('--orange-glow', cfg.glow);
-    r.style.setProperty('--grad-orange', cfg.grad);
-    r.style.setProperty('--shadow-orange', cfg.shadow);
-    r.style.setProperty('--primary-color', cfg.primary);
-  }, [theme]);
-
-  useEffect(() => {
-    const scale = enableCustomFontSize ? fontSizeScale : 16;
-    document.documentElement.style.fontSize = `${scale}px`;
-    document.documentElement.style.setProperty('--app-base-font', `${scale}px`);
-    document.documentElement.style.setProperty('--reading-font-size', `${scale * 1.05}px`);
-    document.documentElement.style.setProperty('--verse-font-size', `${scale * 1.05}px`);
-    localStorage.setItem('app-font-size', fontSizeScale);
-    localStorage.setItem('app-enable-font-size', enableCustomFontSize);
-  }, [enableCustomFontSize, fontSizeScale]);
-
   // ── LAYA ENGINE — SABEDORIA BÍBLICA & ORÁCULO EM CPU ──
   const [activeCounselor, setActiveCounselor] = useState(null);
-  const [unlockedCounselors, setUnlockedCounselors] = useState(() => JSON.parse(localStorage.getItem('unlocked-counselors') || '["jesus"]'));
   const [layaSubTab, setLayaSubTab] = useState('mentores'); // 'mentores' | 'oraculo'
   const [layaActiveCategory, setLayaActiveCategory] = useState('TODOS');
   const [layaOraculoQuery, setLayaOraculoQuery] = useState('');
@@ -1196,42 +898,45 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Bíblia
+  // Bíblia - usando hook useUserProgress
+  // bibleSelectedBook, setBibleSelectedBook, bibleSelectedChapter, setBibleSelectedChapter,
+  // bibleSelectedVerse, setBibleSelectedVerse, bibleVerses, setBibleVerses,
+  // bibleChaptersCount, bibleBooks, bibleProgress, setBibleProgress,
+  // bibleShowVersePicker, setBibleShowVersePicker,
+  // bibleShowAudioPlayer, setBibleShowAudioPlayer,
+  // bibleAudioPlaying, setBibleAudioPlaying,
+  // bibleAudioUrl, setBibleAudioUrl,
+  // bibleAudioSpeed, setBibleAudioSpeed,
+  // bibleComments, setBibleComments,
+  // All Bible, Trilha, Cafe, IDE, Mulher Virtuosa state & functions provided by useUserProgress hook
+// All Auth state (profileName, profileEmail, profileAvatar, userGender, isVip, isAdmin, etc.) provided by useAuth hook
+// All Theme state (theme, darkMode, fontSizeScale, etc.) provided by useTheme hook
+// All Gamificacao state (userCoins, unlockedItems, Chaminha components) provided by useGamificacao hook
+
+  // Estados locais de UI da Bíblia, Dicionário e Trilhas (mantidos em App.jsx)
   const [bibleViewMode, setBibleViewMode] = useState('reading');
   const [bibleBookFilter, setBibleBookFilter] = useState('');
   const [bibleTestamentTab, setBibleTestamentTab] = useState('all');
-  const [bibleShowVersePicker, setBibleShowVersePicker] = useState(false);
-  const [bibleBooks, setBibleBooks] = useState([]);
-  const [bibleSelectedBook, setBibleSelectedBook] = useState({ livro_abrev: 'gn', livro_nome: 'Gênesis' });
-  const [bibleChaptersCount, setBibleChaptersCount] = useState(50);
-  const [bibleSelectedChapter, setBibleSelectedChapter] = useState(1);
-  const [bibleVerses, setBibleVerses] = useState([]);
-  const [bibleSelectedVerse, setBibleSelectedVerse] = useState(null);
   const [bibleSearchQuery, setBibleSearchQuery] = useState('');
   const [bibleResults, setBibleResults] = useState([]);
   const [bibleLoading, setBibleLoading] = useState(false);
   const [bibleError, setBibleError] = useState('');
-
-  // Dicionário Teológico
   const [dicionario, setDicionario] = useState({});
   const [selectedDicionarioTermo, setSelectedDicionarioTermo] = useState(null);
-
-  // Áudio da Bíblia
-  const [bibleAudioUrl, setBibleAudioUrl] = useState('');
-  const [bibleAudioPlaying, setBibleAudioPlaying] = useState(false);
   const [bibleAudioDuration, setBibleAudioDuration] = useState(0);
   const [bibleAudioCurrentTime, setBibleAudioCurrentTime] = useState(0);
   const [bibleAutoAdvance, setBibleAutoAdvance] = useState(() => localStorage.getItem('bible-auto-advance') !== 'false');
-  const [bibleSleepMinutes, setBibleSleepMinutes] = useState(0); // 0 = off, -1 = fim do capítulo, >0 = minutos
   const [bibleSleepRemainingSec, setBibleSleepRemainingSec] = useState(0);
-  const [bibleChapterLimit, setBibleChapterLimit] = useState(0); // 0 = livre, >0 = meta de capítulos
+  const [bibleChapterLimit, setBibleChapterLimit] = useState(0);
   const [bibleChaptersHeardCount, setBibleChaptersHeardCount] = useState(0);
   const [bibleShowSleepMenu, setBibleShowSleepMenu] = useState(false);
-  const bibleAudioRef = useRef(null);
-  const biblePendingAutoPlayRef = useRef(false);
-  const bibleLastInteractionRef = useRef(Date.now());
   const biblePrevOutputCountRef = useRef(null);
   const bibleAudioCandidatesRef = useRef([]);
+  const [bibleHighlights, setBibleHighlights] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('bible-highlights')) || {}; } catch { return {}; }
+  });
+  const [listaTrilhas, setListaTrilhas] = useState([]);
+  const [trilhaLoading, setTrilhaLoading] = useState(false);
 
   const buildBebliaAudioUrl = (abrev, cap) => {
     const abrevList = [
@@ -1262,65 +967,8 @@ function App() {
     return `https://beblia.bible/BibleAudio/portuguese/${enBooks[idx]}/${String(cap).padStart(3, '0')}.mp3`;
   };
 
-  // Destaques, Comentários e Progresso da Bíblia (isolados por usuário + Turso Cloud)
-  const [bibleHighlights, setBibleHighlights] = useState(() => JSON.parse(localStorage.getItem('bible-highlights')) || {});
-  const [bibleComments, setBibleComments] = useState(() => JSON.parse(localStorage.getItem('bible-comments')) || {});
-  const [bibleProgress, setBibleProgress] = useState(() => {
-    const email = localStorage.getItem('1convite_user_email') || '';
-    const saved = readLocalModuleState(email, 'biblia', null, ['bible-progress']);
-    if (saved && saved.progress && typeof saved.progress === 'object') return saved.progress;
-    if (saved && typeof saved === 'object' && !saved.progress) return saved;
-    return {};
-  });
-
-  // Calcula progresso de um livro: { percent, readChapters, totalChapters }
-  const calcBookProgress = (bookAbrev, totalChapters) => {
-    const read = bibleProgress[bookAbrev];
-    if (!read || !totalChapters) return { percent: 0, readCount: 0, totalChapters };
-    const readCount = Object.keys(read).filter(k => read[k]).length;
-    return { percent: Math.round((readCount / totalChapters) * 100), readCount, totalChapters };
-  };
-
-  // Marca um capítulo como lido/não lido e sincroniza com Turso
-  const markChapterAsRead = (bookAbrev, chapter, value = true) => {
-    setBibleProgress(prev => {
-      const updated = {
-        ...prev,
-        [bookAbrev]: { ...(prev[bookAbrev] || {}), [chapter]: value }
-      };
-      try { localStorage.setItem('bible-progress', JSON.stringify(updated)); } catch {}
-      saveUserModuleProgress(profileEmail, 'biblia', {
-        progress: updated,
-        lastBook: bibleSelectedBook,
-        lastChapter: chapter
-      });
-      return updated;
-    });
-  };
-
-  // Marca ou desmarca todos os capítulos de um livro de uma vez (sincronizado com Turso)
-  const markBookAsRead = (bookAbrev, totalChapters, value = true) => {
-    setBibleProgress(prev => {
-      const bookMap = {};
-      for (let c = 1; c <= totalChapters; c++) {
-        bookMap[c] = value;
-      }
-      const updated = { ...prev, [bookAbrev]: bookMap };
-      try { localStorage.setItem('bible-progress', JSON.stringify(updated)); } catch {}
-      saveUserModuleProgress(profileEmail, 'biblia', {
-        progress: updated,
-        lastBook: bibleSelectedBook,
-        lastChapter: bibleSelectedChapter
-      });
-      return updated;
-    });
-  };
-
-  // Verifica se um capítulo está marcado como lido
-  const isChapterRead = (bookAbrev, chapter) => !!(bibleProgress[bookAbrev]?.[chapter]);
   const [commentModalOpen, setCommentModalOpen] = useState(false);
   const [commentText, setCommentText] = useState('');
-  const [bibleShowAudioPlayer, setBibleShowAudioPlayer] = useState(true);
   const [activeSabadoBlock, setActiveSabadoBlock] = useState('menu');
   const [isNarrating, setIsNarrating] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -1338,7 +986,6 @@ function App() {
   const [ambientVolume, setAmbientVolume] = useState(0.25);
   const [narrationRate, setNarrationRate] = useState(0.82);
   const [meditationVoice, setMeditationVoice] = useState('pt-BR-FranciscaNeural');
-  const ambientAudioRef = useRef(null);
   const meditationTimeoutRef = useRef(null);
   const currentSegmentIndexRef = useRef(0);
   const meditationVideoRef = useRef(null);
@@ -1373,21 +1020,6 @@ function App() {
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }
   }, []);
-
-  // Trilhas de Crescimento
-  const [trilhaAtiva, setTrilhaAtiva] = useState(null);
-  const [listaTrilhas, setListaTrilhas] = useState([]);
-  const [trilhaLoading, setTrilhaLoading] = useState(false);
-
-  // Modo Escuro & Perfil
-  const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('1convite_dark_mode');
-    if (saved !== null) return saved === 'true';
-    return true;
-  });
-
-  const [profileName, setProfileName] = useState(() => localStorage.getItem('1convite_user_name') || 'Membro Convidado');
-  const [profileEmail, setProfileEmail] = useState(() => localStorage.getItem('1convite_user_email') || 'membro@1convite.com');
 
   // Sincroniza progresso da Bíblia por usuário com o Turso Cloud
   useEffect(() => {
@@ -1486,19 +1118,11 @@ function App() {
     }, 600);
     return () => clearTimeout(timer);
   }, [userCoins, unlockedItems, profileEmail]);
-  const [userGender, setUserGender] = useState(() => localStorage.getItem('1convite_user_gender') || 'homem');
-  const [isCustomAvatar, setIsCustomAvatar] = useState(() => localStorage.getItem('1convite_custom_avatar_uploaded') === 'true');
-  const [profileAvatar, setProfileAvatar] = useState(() => {
-    const custom = localStorage.getItem('1convite_custom_avatar');
-    if (custom) return custom;
-    const gender = localStorage.getItem('1convite_user_gender') || 'homem';
-    return getDefaultAvatar(gender);
-  });
   const [profileSavedMsg, setProfileSavedMsg] = useState('');
 
   // ── Versão do Sistema & Atualizações Automáticas em Tempo Real ────────────────
-  const CURRENT_APP_VERSION = 'v3.3.0';
-  const CURRENT_APP_BUILD = 2026112423;
+  const CURRENT_APP_VERSION = 'v3.5.0';
+  const CURRENT_APP_BUILD = 2026121401;
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatusMsg, setUpdateStatusMsg] = useState('');
   const [showChangelog, setShowChangelog] = useState(false);
@@ -1649,14 +1273,24 @@ function App() {
   // Auxiliar para decodificar JWT do Google no Frontend
   const parseJwt = (token) => {
     try {
-      const base64Url = token.split('.')[1];
+      if (!token || typeof token !== 'string') return null;
+      const parts = token.split('.');
+      if (parts.length !== 3) return null;
+      
+      const base64Url = parts[1];
       const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-      const jsonPayload = decodeURIComponent(window.atob(base64).split('').map(function(c) {
-          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-      }).join(''));
+      // Add padding if needed
+      const padded = base64.padEnd(base64.length + ((4 - base64.length % 4) % 4), '=');
+      
+      const decoded = window.atob(padded);
+      // Handle unicode characters properly
+      const jsonPayload = decodeURIComponent(Array.from(decoded).map(c => 
+        '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
+      ).join(''));
+      
       return JSON.parse(jsonPayload);
     } catch (e) {
-      console.error('Erro ao fazer parse do JWT', e);
+      console.warn('Erro ao fazer parse do JWT (token may be invalid):', e.message);
       return null;
     }
   };
@@ -1723,28 +1357,6 @@ function App() {
     }
   }, [profileEmail]);
 
-  useEffect(() => {
-    document.body.style.removeProperty('background-color');
-    document.body.style.removeProperty('backgroundColor');
-    const rootEl = document.documentElement;
-    localStorage.setItem('1convite_dark_mode', darkMode);
-    if (darkMode) {
-      document.body.classList.add('dark-mode');
-      document.body.classList.remove('light-mode');
-      rootEl.classList.add('dark-mode');
-      rootEl.classList.remove('light-mode');
-      rootEl.setAttribute('data-theme', 'dark');
-      rootEl.style.colorScheme = 'dark';
-    } else {
-      document.body.classList.remove('dark-mode');
-      document.body.classList.add('light-mode');
-      rootEl.classList.remove('dark-mode');
-      rootEl.classList.add('light-mode');
-      rootEl.setAttribute('data-theme', 'light');
-      rootEl.style.colorScheme = 'light';
-    }
-  }, [darkMode]);
-
   const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -1756,7 +1368,26 @@ function App() {
           localStorage.setItem('1convite_custom_avatar', compressedAvatar);
           localStorage.setItem('1convite_custom_avatar_uploaded', 'true');
         } catch (lsErr) {
-          console.warn('LocalStorage limit:', lsErr);
+          if (lsErr.name === 'QuotaExceededError' || lsErr.code === 22) {
+            // Try to clear old cache and retry
+            try {
+              const keysToRemove = [];
+              for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && (key.startsWith('1convite_') && !key.includes('user_') && !key.includes('premium') && !key.includes('entitlements'))) {
+                  keysToRemove.push(key);
+                }
+              }
+              keysToRemove.forEach(k => localStorage.removeItem(k));
+              localStorage.setItem('1convite_custom_avatar', compressedAvatar);
+              localStorage.setItem('1convite_custom_avatar_uploaded', 'true');
+            } catch (retryErr) {
+              console.warn('LocalStorage quota exceeded even after cleanup:', retryErr);
+              // Fallback: don't store locally, rely on server sync
+            }
+          } else {
+            console.warn('LocalStorage error:', lsErr);
+          }
         }
         setProfileSavedMsg('Foto de perfil atualizada com sucesso!');
         setTimeout(() => setProfileSavedMsg(''), 4000);
@@ -1857,7 +1488,7 @@ function App() {
     setTimeout(() => setProfileSavedMsg(''), 3000);
   };
 
-  // Google Login Callback
+  // Google Login Callback - usando hook useAuth
   const handleGoogleLoginResponse = async (response) => {
     const payload = parseJwt(response.credential);
     if (!payload) return;
@@ -1868,22 +1499,7 @@ function App() {
       avatar: payload.picture
     };
 
-    try {
-      const res = await fetch(`${API_BASE}/auth/google`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(googleUser)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        setProfileName(data.user.nome);
-        setProfileEmail(data.user.email);
-        setProfileAvatar(data.user.avatar);
-      }
-    } catch (err) {
-      console.error('Erro de rede ao logar com o Google:', err);
-    }
+    await googleLogin(googleUser);
   };
 
   // Simular Login Google para desenvolvimento/testes locais imediatos
@@ -1896,79 +1512,21 @@ function App() {
     // Avatar default dinâmico
     const avatar = `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(nome)}`;
 
-    try {
-      const res = await fetch(`${API_BASE}/auth/google`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, email, avatar })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        setProfileName(data.user.nome);
-        setProfileEmail(data.user.email);
-        setProfileAvatar(data.user.avatar);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    await googleLogin({ nome, email, avatar });
   };
 
   const handleGuestLogin = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/auth/google`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nome: "Convidado Visitante",
-          email: "visitante@1convite.com",
-          avatar: "https://api.dicebear.com/7.x/initials/svg?seed=Visitante"
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        setProfileName(data.user.nome);
-        setProfileEmail(data.user.email);
-        setProfileAvatar(data.user.avatar);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    await guestLogin();
   };
 
   const handleLogout = () => {
     if (!confirm('Deseja realmente sair da conta e voltar para a tela de login?')) return;
-    try {
-      localStorage.removeItem('1convite_logged_in');
-      localStorage.removeItem('1convite_guest_mode');
-      localStorage.removeItem('1convite_user_auth');
-      localStorage.removeItem('1convite_active_tab');
-      localStorage.removeItem('1convite_admin_session');
-      localStorage.removeItem('1convite_custom_avatar');
-      localStorage.removeItem('1convite_custom_avatar_uploaded');
-      localStorage.removeItem('1convite_entitlements');
-      localStorage.removeItem('1convite_user_gender');
-      localStorage.removeItem('1convite_user_name');
-      localStorage.removeItem('1convite_user_email');
-      localStorage.removeItem('1convite_user_uuid');
-      localStorage.removeItem('1convite_is_admin');
-      localStorage.removeItem('app-coins');
-      localStorage.removeItem('unlocked-items');
-      localStorage.removeItem('1convite_gamificacao_email');
-      localStorage.removeItem('1convite_trilha_ativa');
-      adminAuthService.logout();
-    } catch (e) {
-      console.warn(e);
-    }
+    logout();
     gamificacaoLoadedRef.current = false;
     setUserCoins(0);
     setUnlockedItems([]);
     setTrilhaAtiva(null);
-    setIsAdminMode(false);
     setShowAdminPanel(false);
-    setIsLoggedIn(false);
-    setUserEntitlements([]);
     setIsCustomAvatar(false);
     setProfileAvatar(getDefaultAvatar('homem'));
     setProfileName('Membro Convidado');
@@ -3021,11 +2579,7 @@ Em nome de Jesus, Amém.`;
     });
   };
 
-  const cancelarTrilha = (confirmar = true) => {
-    if (confirmar && !confirm('Deseja realmente trocar ou reiniciar a trilha ativa?')) return;
-    setTrilhaAtiva(null);
-    localStorage.removeItem('1convite_trilha_ativa');
-  };
+  // cancelarTrilha provided by useUserProgress hook
 
   // ── Dicionário Teológico ─────────────────────────────────────
   const formatVerseText = (text) => {
@@ -3229,24 +2783,17 @@ Em nome de Jesus, Amém.`;
             setIsCustomAvatar(false);
           }
           if (userData.isAdmin) {
-            setIsAdminMode(true);
             setShowAdminPanel(false);
-            setIsPremiumUser(true);
             setActiveTab('admin-panel');
             return;
           } else {
-            setIsAdminMode(false);
             setShowAdminPanel(false);
-            if (userData.isPremium) {
-              setIsPremiumUser(true);
-              setUserVipExpiry(userData.expiry);
-            }
+            // isVip and isAdmin come from useAuth hook
           }
           setActiveTab('dashboard');
         }}
         onExploreGuest={() => {
-          setIsLoggedIn(true);
-          setIsAdminMode(false);
+          // Guest mode - navigate to dashboard
           setShowAdminPanel(false);
           setActiveTab('dashboard');
         }}
@@ -3443,12 +2990,11 @@ Em nome de Jesus, Amém.`;
                 <span className="desktop-nav-label">Instalar Aplicativo</span>
               </button>
             )}
-            {(isAdminMode || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
+            {(isAdmin || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
               <button
                 type="button"
                 className={`desktop-nav-item ${activeTab === 'admin-panel' ? 'active' : ''}`}
                 onClick={() => {
-                  setIsAdminMode(true);
                   setActiveTab('admin-panel');
                   setIsSidebarOpen(false);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3500,7 +3046,7 @@ Em nome de Jesus, Amém.`;
             <img src={profileAvatar} alt={profileName} className="desktop-user-avatar" />
             <div className="desktop-user-meta">
               <strong>{profileName || 'Membro 1Convite'}</strong>
-              <span>{isPremiumUser ? 'Acesso VIP Ativo' : 'Modo Convidado'}</span>
+              <span>{isVip ? 'Acesso VIP Ativo' : 'Modo Convidado'} • {CURRENT_APP_VERSION}</span>
             </div>
           </button>
         </aside>
@@ -8265,7 +7811,7 @@ Em nome de Jesus, Amém.`;
                 </div>
 
                 <h2 className="hero-title" style={{ fontSize: '1.35rem', marginBottom: '6px' }}>
-                  {isAdminMode
+                  {isAdmin
                     ? 'Jonatas'
                     : (localStorage.getItem('1convite_guest_mode') === 'true' || !profileName || profileName.includes('Administrador Mestre'))
                       ? 'Visitante'
@@ -8276,7 +7822,7 @@ Em nome de Jesus, Amém.`;
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                   </svg>
                   <span>
-                    {isAdminMode 
+                    {isAdmin 
                       ? 'Administrador Mestre • Acesso Total'
                       : userVipExpiry 
                         ? `Membro VIP • Até ${new Date(userVipExpiry).toLocaleDateString('pt-BR')}` 
@@ -8286,12 +7832,12 @@ Em nome de Jesus, Amém.`;
                   </span>
                 </span>
 
-                {(isAdminMode || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
+                {(isAdmin || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
                   <div style={{ marginTop: '14px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '10px', position: 'relative', zIndex: 3 }}>
                     <button
                       type="button"
                       onClick={() => {
-                        setIsAdminMode(true);
+                        setIsAdmin(true);
                         setShowAdminPanel(false);
                         setActiveTab('admin-panel');
                         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -9125,7 +8671,7 @@ Em nome de Jesus, Amém.`;
         {activeTab === 'cafe-com-deus' && (
           <CafeComDeusView 
             onBack={() => setActiveTab('dashboard')} 
-            isPremium={isPremiumUser}
+            isPremium={isVip}
             onOpenUpgrade={() => setShowUpgradeModal(true)}
             isDarkMode={darkMode}
             initialStep={cafeInitialStep || 1}
@@ -9190,7 +8736,7 @@ Em nome de Jesus, Amém.`;
         )}
 
         {/* ════════════ ABA PAINEL ADM INTEGRADO AO LAYOUT ════════════ */}
-        {activeTab === 'admin-panel' && (isAdminMode || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
+        {activeTab === 'admin-panel' && (isAdmin || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
           <AdminPanel
             onOpenApp={() => setActiveTab('dashboard')}
             onOpenLanding={() => navigateAppRoute(false)}
@@ -9207,21 +8753,16 @@ Em nome de Jesus, Amém.`;
           isOpen={showUpgradeModal}
           onClose={() => setShowUpgradeModal(false)}
           onActivatePremium={(code, voucherData) => {
-            setIsPremiumUser(true);
             const nextEnts = Array.isArray(voucherData?.entitlements) && voucherData.entitlements.length
               ? voucherData.entitlements
               : ['ebooks', 'pregador', 'mulher_virtuosa'];
-            setUserEntitlements((prev) => Array.from(new Set([...prev, ...nextEnts])));
             if (voucherData?.expiryTimestamp) {
-              setUserVipExpiry(Number(voucherData.expiryTimestamp));
+              localStorage.setItem('1convite_premium_expiry', String(voucherData.expiryTimestamp));
             }
             try {
               localStorage.setItem('1convite-premium', 'true');
               localStorage.setItem('1convite-voucher-used', code);
               localStorage.setItem('1convite_entitlements', JSON.stringify(nextEnts));
-              if (voucherData?.expiryTimestamp) {
-                localStorage.setItem('1convite_premium_expiry', String(voucherData.expiryTimestamp));
-              }
             } catch (e) {
               console.error(e);
             }

@@ -1,0 +1,65 @@
+<resources>
+    <string name="app_name">I.D.E. Estudos</string>
+    <string name="brand_subtitle">Identidade · Destino · Eternidade</string>
+    <string name="podcast_name">I.D.E. — Boas Notícias</string>
+    <string name="ecosystem_badge">Ecossistema 1Convite</string>
+
+    <string name="nav_trail">Trilha</string>
+    <string name="nav_journal">Diário</string>
+    <string name="nav_baptism">Batismo</string>
+    <string name="nav_certificate">Certificado</string>
+
+    <string name="hero_tagline">Estude a Bíblia sem pressa, de Gênesis ao Apocalipse.</string>
+    <string name="continue_study_label">Continuar de onde parei</string>
+    <string name="start_journey_label">Começar Jornada — Estudo 01</string>
+    <string name="all_blocks_filter">Todos (28)</string>
+
+    <string name="status_not_started">Não iniciada</string>
+    <string name="status_in_progress">Em andamento</string>
+    <string name="status_completed">Concluída</string>
+
+    <string name="tab_podcast">Podcast</string>
+    <string name="tab_guide">Guia &amp; PDF</string>
+    <string name="tab_quiz">Quiz &amp; Diário</string>
+    <string name="tab_appeal">Decisão</string>
+
+    <string name="cd_back">Voltar</string>
+    <string name="cd_play_pause">Reproduzir ou pausar podcast</string>
+    <string name="cd_prev_line">Trecho anterior</string>
+    <string name="cd_next_line">Próximo trecho</string>
+    <string name="cd_hero_banner">Ilustração de um jardim iluminado ao amanhecer representando o Reino Original</string>
+    <string name="cd_podcast_cover">Arte do podcast I.D.E. — Boas Notícias</string>
+    <string name="cd_baptism_banner">Ilustração serena de águas tranquilas ao amanhecer simbolizando o batismo</string>
+    <string name="cd_certificate_ornament">Brasão ornamental do certificado de conclusão I.D.E.</string>
+    <string name="cd_export_pdf">Exportar guia de estudos em PDF</string>
+    <string name="cd_search_cep">Buscar igrejas por CEP</string>
+    <string name="cd_use_gps">Usar localização aproximada por GPS</string>
+
+    <string name="export_guide_pdf">Baixar Guia de Estudos (PDF)</string>
+    <string name="save_reflection">Salvar no Diário</string>
+    <string name="reflection_saved">Reflexão salva no seu Diário pessoal.</string>
+    <string name="appeal_primary_cta">Quero me batizar — Buscar igreja cristã perto de mim</string>
+    <string name="appeal_secondary_cta_fmt">Concluir Aula %02d e seguir no meu ritmo</string>
+    <string name="appeal_completed_cta_fmt">Aula %02d concluída — Ir para a próxima</string>
+    <string name="appeal_final_completed">Jornada completa — Ver Certificado 28/28</string>
+
+    <string name="journal_title">Diário de Reflexão</string>
+    <string name="journal_subtitle">Suas anotações pessoais durante a jornada de 28 estudos</string>
+    <string name="journal_empty_title">Seu diário ainda está em branco</string>
+    <string name="journal_empty_body">Ao final de cada estudo, escreva o que falou ao seu coração. Suas reflexões ficam guardadas com carinho neste espaço privado.</string>
+
+    <string name="baptism_title">Decisão &amp; Batismo</string>
+    <string name="baptism_subtitle">Encontre uma comunidade cristã perto de você</string>
+    <string name="marco_zero_badge">Marco Zero do Projeto 1Convite</string>
+    <string name="cep_hint">Digite seu CEP (ex: 04930-000)</string>
+    <string name="gps_button">Usar GPS</string>
+    <string name="search_button">Buscar</string>
+    <string name="request_baptism_button">Consultar datas de batismo</string>
+    <string name="open_maps_button">Ver rota</string>
+
+    <string name="certificate_title">Certificado I.D.E.</string>
+    <string name="certificate_subtitle">Jornada de Gênesis ao Apocalipse — 28 Estudos</string>
+    <string name="certificate_name_label">Nome completo para o certificado</string>
+    <string name="certificate_export_pdf">Baixar Certificado (PDF)</string>
+    <string name="certificate_share_image">Compartilhar Imagem (PNG)</string>
+</resources>
