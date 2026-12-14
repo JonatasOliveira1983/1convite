@@ -3,6 +3,7 @@ import html2canvas from 'html2canvas';
 import { App as CapApp } from '@capacitor/app';
 import { copyTextSafe, saveOrShareImage } from './utils/mobileActions';
 import { useAuth } from './hooks/useAuth';
+import { useTheme } from './hooks/useTheme';
 const lazyWithRetry = (importer) =>
   lazy(() =>
     importer().catch((err) => {
@@ -467,6 +468,20 @@ function App() {
     refreshAuth,
   } = useAuth();
 
+  const {
+    theme,
+    setTheme,
+    fontSizeScale,
+    setFontSize,
+    enableCustomFontSize,
+    toggleCustomFontSize,
+    darkMode,
+    toggleDarkMode,
+    setDarkMode,
+    currentConfig,
+    themeColors,
+  } = useTheme();
+
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [installAppModalOpen, setInstallAppModalOpen] = useState(false);
@@ -861,11 +876,8 @@ function App() {
   };
 
 
-  // Customização de Temas & Cores
+  // Customização de Temas & Cores - usando hook useTheme
   const [rewardPopup, setRewardPopup] = useState(null);
-  const [theme, setTheme] = useState(() => localStorage.getItem('app-theme') || 'theme-green');
-  const [fontSizeScale, setFontSizeScale] = useState(() => parseInt(localStorage.getItem('app-font-size') || '16'));
-  const [enableCustomFontSize, setEnableCustomFontSize] = useState(() => localStorage.getItem('app-enable-font-size') === 'true');
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
 
   // CONFIGURAÇÃO DO WHATSAPP COMERCIAL (FUNIL DE VENDAS)
@@ -908,86 +920,6 @@ function App() {
 
     return targetList[0] || ptVoices[0];
   };
-
-  const themeColors = {
-    'theme-orange': {
-      primary: '#F97316',
-      dark: '#EA580C',
-      light: '#FFF7ED',
-      mid: '#FFEDD5',
-      glow: 'rgba(249, 115, 22, 0.20)',
-      grad: 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)',
-      shadow: '0 8px 24px rgba(249, 115, 22, 0.15)'
-    },
-    'theme-blue': {
-      primary: '#3B82F6',
-      dark: '#2563EB',
-      light: '#EFF6FF',
-      mid: '#DBEAFE',
-      glow: 'rgba(59, 130, 246, 0.20)',
-      grad: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
-      shadow: '0 8px 24px rgba(59, 130, 246, 0.15)'
-    },
-    'theme-green': {
-      primary: '#10B981',
-      dark: '#059669',
-      light: '#ECFDF5',
-      mid: '#D1FAE5',
-      glow: 'rgba(16, 185, 129, 0.20)',
-      grad: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
-      shadow: '0 8px 24px rgba(16, 185, 129, 0.15)'
-    },
-    'theme-purple': {
-      primary: '#8B5CF6',
-      dark: '#7C3AED',
-      light: '#F5F3FF',
-      mid: '#EDE9FE',
-      glow: 'rgba(139, 92, 246, 0.20)',
-      grad: 'linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%)',
-      shadow: '0 8px 24px rgba(139, 92, 246, 0.15)'
-    },
-    'theme-sepia': {
-      primary: '#D97706',
-      dark: '#B45309',
-      light: '#FFFBEB',
-      mid: '#FEF3C7',
-      glow: 'rgba(217, 119, 6, 0.20)',
-      grad: 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
-      shadow: '0 8px 24px rgba(217, 119, 6, 0.15)'
-    }
-  };
-
-  useEffect(() => {
-    const themeClasses = ['theme-orange', 'theme-blue', 'theme-green', 'theme-purple', 'theme-sepia'];
-    themeClasses.forEach(c => {
-      document.body.classList.remove(c);
-      document.documentElement.classList.remove(c);
-    });
-    document.body.classList.add(theme);
-    document.documentElement.classList.add(theme);
-    localStorage.setItem('app-theme', theme);
-
-    const cfg = themeColors[theme] || themeColors['theme-green'];
-    const r = document.documentElement;
-    r.style.setProperty('--orange', cfg.primary);
-    r.style.setProperty('--orange-dark', cfg.dark);
-    r.style.setProperty('--orange-light', cfg.light);
-    r.style.setProperty('--orange-mid', cfg.mid);
-    r.style.setProperty('--orange-glow', cfg.glow);
-    r.style.setProperty('--grad-orange', cfg.grad);
-    r.style.setProperty('--shadow-orange', cfg.shadow);
-    r.style.setProperty('--primary-color', cfg.primary);
-  }, [theme]);
-
-  useEffect(() => {
-    const scale = enableCustomFontSize ? fontSizeScale : 16;
-    document.documentElement.style.fontSize = `${scale}px`;
-    document.documentElement.style.setProperty('--app-base-font', `${scale}px`);
-    document.documentElement.style.setProperty('--reading-font-size', `${scale * 1.05}px`);
-    document.documentElement.style.setProperty('--verse-font-size', `${scale * 1.05}px`);
-    localStorage.setItem('app-font-size', fontSizeScale);
-    localStorage.setItem('app-enable-font-size', enableCustomFontSize);
-  }, [enableCustomFontSize, fontSizeScale]);
 
   // ── LAYA ENGINE — SABEDORIA BÍBLICA & ORÁCULO EM CPU ──
   const [activeCounselor, setActiveCounselor] = useState(null);
@@ -1370,13 +1302,6 @@ function App() {
   const [listaTrilhas, setListaTrilhas] = useState([]);
   const [trilhaLoading, setTrilhaLoading] = useState(false);
 
-  // Modo Escuro & Perfil
-  const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('1convite_dark_mode');
-    if (saved !== null) return saved === 'true';
-    return true;
-  });
-
   const [profileName, setProfileName] = useState(() => localStorage.getItem('1convite_user_name') || 'Membro Convidado');
   const [profileEmail, setProfileEmail] = useState(() => localStorage.getItem('1convite_user_email') || 'membro@1convite.com');
 
@@ -1723,28 +1648,6 @@ function App() {
       };
     }
   }, [profileEmail]);
-
-  useEffect(() => {
-    document.body.style.removeProperty('background-color');
-    document.body.style.removeProperty('backgroundColor');
-    const rootEl = document.documentElement;
-    localStorage.setItem('1convite_dark_mode', darkMode);
-    if (darkMode) {
-      document.body.classList.add('dark-mode');
-      document.body.classList.remove('light-mode');
-      rootEl.classList.add('dark-mode');
-      rootEl.classList.remove('light-mode');
-      rootEl.setAttribute('data-theme', 'dark');
-      rootEl.style.colorScheme = 'dark';
-    } else {
-      document.body.classList.remove('dark-mode');
-      document.body.classList.add('light-mode');
-      rootEl.classList.remove('dark-mode');
-      rootEl.classList.add('light-mode');
-      rootEl.setAttribute('data-theme', 'light');
-      rootEl.style.colorScheme = 'light';
-    }
-  }, [darkMode]);
 
   const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
