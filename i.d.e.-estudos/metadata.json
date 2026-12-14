@@ -1,0 +1,6 @@
+{
+  "name": "I.D.E. Estudos",
+  "description": "Trilha de 28 estudos bíblicos de Gênesis ao Apocalipse com podcast I.D.E. — Boas Notícias, guia em PDF, quiz, diário de reflexão, localizador de igrejas para batismo e certificado — ecossistema 1Convite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
