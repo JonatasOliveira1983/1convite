@@ -1997,12 +1997,22 @@ app.get('/api/v1/biblia/audio-stream/:book/:chapter.mp3', (req, res) => {
       const librivoxUpstream = `https://archive.org/download/${livro.id}/${filePath}`;
       return streamHttpsWithRedirects(librivoxUpstream, req, res, (err2) => {
         if (!res.headersSent) {
-          res.status(502).json({ error: 'Falha ao buscar áudio upstream: ' + err2.message });
+          res.status(503).json({ 
+            error: 'Áudio indisponível no momento', 
+            fallback: 'unavailable',
+            source: 'librivox',
+            details: err2.message 
+          });
         }
       });
     }
     if (!res.headersSent) {
-      res.status(502).json({ error: 'Falha ao buscar áudio upstream' });
+      res.status(503).json({ 
+        error: 'Áudio indisponível no momento', 
+        fallback: 'unavailable',
+        source: 'beblia',
+        details: 'Tanto beblia.bible quanto LibriVox falharam' 
+      });
     }
   });
 });
@@ -2706,7 +2716,9 @@ app.post('/api/v1/auth/register', async (req, res) => {
       if (!Number(voucher.active)) {
         return res.json({ success: false, message: 'Este código foi desativado pelo administrador.' });
       }
-      if (Number(voucher.max_uses) > 0 && Number(voucher.used_count || 0) >= Number(voucher.max_uses)) {
+      const maxUses = Number(voucher.max_uses) || 0;
+      const isUnlimited = maxUses >= 999999;
+      if (!isUnlimited && maxUses > 0 && Number(voucher.used_count || 0) >= maxUses) {
         return res.json({ success: false, message: 'Este código atingiu o limite máximo de utilizações permitidas.' });
       }
 
@@ -3567,7 +3579,9 @@ app.post('/api/v1/vouchers/validate', async (req, res) => {
     if (!Number(voucher.active)) {
       return res.json({ success: false, message: 'Este código foi desativado pelo administrador.' });
     }
-    if (Number(voucher.max_uses) > 0 && Number(voucher.used_count || 0) >= Number(voucher.max_uses)) {
+    const maxUses = Number(voucher.max_uses) || 0;
+    const isUnlimited = maxUses >= 999999;
+    if (!isUnlimited && maxUses > 0 && Number(voucher.used_count || 0) >= maxUses) {
       return res.json({ success: false, message: 'Este código atingiu o limite máximo de utilizações permitidas.' });
     }
     await dbRun(
@@ -3824,7 +3838,7 @@ app.get('/api/v1/igrejas/proximas', async (req, res) => {
         photonQueries.map(async (qTerm) => {
           try {
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 7000);
+            const timer = setTimeout(() => controller.abort(), 3000); // Reduced from 7s to 3s
             const pResp = await fetch(
               `https://photon.komoot.io/api/?q=${encodeURIComponent(qTerm)}&lat=${lat}&lon=${lon}&limit=25`,
               { headers: { 'User-Agent': '1Convite-IDE/3.3' }, signal: controller.signal }
@@ -3871,61 +3885,63 @@ app.get('/api/v1/igrejas/proximas', async (req, res) => {
       );
 
       // 2) Complementa com Overpass se ainda houver poucos resultados
-      if (rawChurches.length < 5) {
+      if (rawChurches.length < 3) { // Reduced threshold from 5 to 3
         const radiusMeters = Math.min(radiusKm, 10) * 1000;
-        const overpassQuery = `[out:json][timeout:8];(node["amenity"="place_of_worship"]["religion"="christian"](around:${radiusMeters},${lat},${lon});way["amenity"="place_of_worship"]["religion"="christian"](around:${radiusMeters},${lat},${lon}););out center 25;`;
+        const overpassQuery = `[out:json][timeout:5];(node["amenity"="place_of_worship"]["religion"="christian"](around:${radiusMeters},${lat},${lon});way["amenity"="place_of_worship"]["religion"="christian"](around:${radiusMeters},${lat},${lon}););out center 20;`; // Reduced timeout from 8 to 5, limit from 25 to 20
         const mirrors = [
           'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
           'https://overpass-api.de/api/interpreter',
         ];
-        for (const mirrorUrl of mirrors) {
-          try {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 6000);
-            const overResp = await fetch(mirrorUrl, {
-              method: 'POST',
-              body: overpassQuery,
-              headers: { 'User-Agent': '1Convite-IDE/3.3' },
-              signal: controller.signal,
-            });
-            clearTimeout(timer);
-            if (!overResp.ok) continue;
-            const ct = String(overResp.headers.get('content-type') || '');
-            if (!ct.includes('json')) continue;
-            const overData = await overResp.json();
-            const elements = Array.isArray(overData?.elements) ? overData.elements : [];
-            for (const el of elements) {
-              const cLat = el.lat ?? el.center?.lat;
-              const cLon = el.lon ?? el.center?.lon;
-              if (cLat == null || cLon == null) continue;
-              const tags = el.tags || {};
-              const name = tags.name || 'Comunidade Cristã Local';
-              const denom = String(tags.denomination || '').toLowerCase();
-              const isAdventist =
-                denom.includes('adventist') ||
-                name.toLowerCase().includes('adventista') ||
-                name.toLowerCase().includes('iasd');
-              const addrParts = [tags['addr:street'], tags['addr:housenumber'], tags['addr:suburb'], tags['addr:city']].filter(Boolean);
-              pushChurch({
-                id: `osm_${el.id}`,
-                name,
-                denominationOrNote: isAdventist ? 'Igreja Adventista do Sétimo Dia' : 'Igreja Cristã Local',
-                address: addrParts.length ? addrParts.join(', ') : 'Endereço aproximado no mapa',
-                lat: cLat,
-                lon: cLon,
-                nextBaptismInfo: isAdventist
-                  ? 'Agendamento batismal aberto • Consulte a secretaria local'
-                  : 'Consulte a secretaria local sobre o próximo batismo',
-                pastoralContact: tags.phone || tags['contact:phone'] || tags.website || 'Contato presencial no endereço',
-                isMarcoZero: false,
-                isAdventist,
+        // Run mirrors in parallel, take first successful (Promise.race style)
+        await Promise.allSettled(
+          mirrors.map(async (mirrorUrl) => {
+            try {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 3000); // Reduced from 6s to 3s
+              const overResp = await fetch(mirrorUrl, {
+                method: 'POST',
+                body: overpassQuery,
+                headers: { 'User-Agent': '1Convite-IDE/3.3' },
+                signal: controller.signal,
               });
+              clearTimeout(timer);
+              if (!overResp.ok) return;
+              const ct = String(overResp.headers.get('content-type') || '');
+              if (!ct.includes('json')) return;
+              const overData = await overResp.json();
+              const elements = Array.isArray(overData?.elements) ? overData.elements : [];
+              for (const el of elements) {
+                const cLat = el.lat ?? el.center?.lat;
+                const cLon = el.lon ?? el.center?.lon;
+                if (cLat == null || cLon == null) continue;
+                const tags = el.tags || {};
+                const name = tags.name || 'Comunidade Cristã Local';
+                const denom = String(tags.denomination || '').toLowerCase();
+                const isAdventist =
+                  denom.includes('adventist') ||
+                  name.toLowerCase().includes('adventista') ||
+                  name.toLowerCase().includes('iasd');
+                const addrParts = [tags['addr:street'], tags['addr:housenumber'], tags['addr:suburb'], tags['addr:city']].filter(Boolean);
+                pushChurch({
+                  id: `osm_${el.id}`,
+                  name,
+                  denominationOrNote: isAdventist ? 'Igreja Adventista do Sétimo Dia' : 'Igreja Cristã Local',
+                  address: addrParts.length ? addrParts.join(', ') : 'Endereço aproximado no mapa',
+                  lat: cLat,
+                  lon: cLon,
+                  nextBaptismInfo: isAdventist
+                    ? 'Agendamento batismal aberto • Consulte a secretaria local'
+                    : 'Consulte a secretaria local sobre o próximo batismo',
+                  pastoralContact: tags.phone || tags['contact:phone'] || tags.website || 'Contato presencial no endereço',
+                  isMarcoZero: false,
+                  isAdventist,
+                });
+              }
+            } catch (overErr) {
+              console.warn('[OVERPASS WARN]', mirrorUrl, overErr.message);
             }
-            if (rawChurches.length > 0) break;
-          } catch (overErr) {
-            console.warn('[OVERPASS WARN]', mirrorUrl, overErr.message);
-          }
-        }
+          })
+        );
       }
 
       if (rawChurches.length > 0) {

@@ -1649,14 +1649,24 @@ function App() {
   // Auxiliar para decodificar JWT do Google no Frontend
   const parseJwt = (token) => {
     try {
-      const base64Url = token.split('.')[1];
+      if (!token || typeof token !== 'string') return null;
+      const parts = token.split('.');
+      if (parts.length !== 3) return null;
+      
+      const base64Url = parts[1];
       const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-      const jsonPayload = decodeURIComponent(window.atob(base64).split('').map(function(c) {
-          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-      }).join(''));
+      // Add padding if needed
+      const padded = base64.padEnd(base64.length + ((4 - base64.length % 4) % 4), '=');
+      
+      const decoded = window.atob(padded);
+      // Handle unicode characters properly
+      const jsonPayload = decodeURIComponent(Array.from(decoded).map(c => 
+        '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
+      ).join(''));
+      
       return JSON.parse(jsonPayload);
     } catch (e) {
-      console.error('Erro ao fazer parse do JWT', e);
+      console.warn('Erro ao fazer parse do JWT (token may be invalid):', e.message);
       return null;
     }
   };
@@ -1756,7 +1766,26 @@ function App() {
           localStorage.setItem('1convite_custom_avatar', compressedAvatar);
           localStorage.setItem('1convite_custom_avatar_uploaded', 'true');
         } catch (lsErr) {
-          console.warn('LocalStorage limit:', lsErr);
+          if (lsErr.name === 'QuotaExceededError' || lsErr.code === 22) {
+            // Try to clear old cache and retry
+            try {
+              const keysToRemove = [];
+              for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && (key.startsWith('1convite_') && !key.includes('user_') && !key.includes('premium') && !key.includes('entitlements'))) {
+                  keysToRemove.push(key);
+                }
+              }
+              keysToRemove.forEach(k => localStorage.removeItem(k));
+              localStorage.setItem('1convite_custom_avatar', compressedAvatar);
+              localStorage.setItem('1convite_custom_avatar_uploaded', 'true');
+            } catch (retryErr) {
+              console.warn('LocalStorage quota exceeded even after cleanup:', retryErr);
+              // Fallback: don't store locally, rely on server sync
+            }
+          } else {
+            console.warn('LocalStorage error:', lsErr);
+          }
         }
         setProfileSavedMsg('Foto de perfil atualizada com sucesso!');
         setTimeout(() => setProfileSavedMsg(''), 4000);

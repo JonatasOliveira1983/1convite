@@ -343,9 +343,16 @@ export async function createCharge({
   let pix = null;
   if (normalizedType === 'PIX') {
     try {
-      pix = await asaasRequest(`/payments/${payment.id}/pixQrCode`);
+      const pixResponse = await asaasRequest(`/payments/${payment.id}/pixQrCode`);
+      // Asaas returns { qrCode: "base64...", payload: "000201..." }
+      pix = {
+        qrCode: pixResponse?.qrCode || null,
+        payload: pixResponse?.payload || null,
+        encodedImage: pixResponse?.encodedImage || pixResponse?.qrCode || null, // compat
+      };
     } catch (err) {
       console.warn('[ASAAS] Falha ao obter QR Code PIX:', err.message);
+      pix = { qrCode: null, payload: null, encodedImage: null };
     }
   }
 
