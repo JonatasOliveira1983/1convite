@@ -1,19 +1,20 @@
 // ═════════════════════════════════════════════════════════════════
-// 1CONVITE — ACERVO PRÓPRIO DE FUNDOS (FOTOS, ILUSTRAÇÕES & ESTÚDIO)
-// 100% hospedado localmente em frontend/public/ (zero CORS, offline-ready)
+// 1CONVITE — BANCO DE IMAGENS LUMINOSAS (PEXELS + ILUSTRAÇÕES)
+// 100% hospedado em frontend/public/card-backgrounds/ (zero CORS,
+// carregamento instantâneo, imagens claras, vivas e inspiradoras)
 // ═════════════════════════════════════════════════════════════════
 
 export const CARD_BG_CATEGORIES = [
   { id: 'todos', label: 'Todos' },
   { id: 'ilustracoes', label: 'Ilustrações' },
-  { id: 'natureza', label: 'Natureza & Luz' },
-  { id: 'cafe', label: 'Café & Comunhão' },
-  { id: 'fe', label: 'Bíblia & Oração' },
-  { id: 'estudio', label: 'Estúdio Minimal' },
+  { id: 'natureza', label: 'Amanhecer & Natureza' },
+  { id: 'cafe', label: 'Café & Mesa' },
+  { id: 'fe', label: 'Palavra & Caminho' },
+  { id: 'estudio', label: 'Estúdio' },
 ];
 
 export const CARD_BACKGROUNDS_LIBRARY = [
-  // ── ILUSTRAÇÕES & DESENHOS AUTORAIS ──
+  // ── ILUSTRAÇÕES & DESENHOS AUTORAIS (6) ──
   {
     id: 'ilust_amanhecer',
     label: 'Amanhecer Aquarela',
@@ -21,6 +22,22 @@ export const CARD_BACKGROUNDS_LIBRARY = [
     type: 'image',
     url: '/card-backgrounds/ilustracao-amanhecer.jpg',
     accent: '#F59E0B',
+  },
+  {
+    id: 'ilust_biblia_sol',
+    label: 'Bíblia & Sol Matinal',
+    category: 'ilustracoes',
+    type: 'image',
+    url: '/card-backgrounds/ilustracao-biblia-sol.jpg',
+    accent: '#F59E0B',
+  },
+  {
+    id: 'ilust_campo_esperanca',
+    label: 'Campo de Esperança',
+    category: 'ilustracoes',
+    type: 'image',
+    url: '/card-backgrounds/ilustracao-campo-esperanca.jpg',
+    accent: '#FBBF24',
   },
   {
     id: 'ilust_cafe_paz',
@@ -46,194 +63,179 @@ export const CARD_BACKGROUNDS_LIBRARY = [
     url: '/card-backgrounds/ilustracao-caminho-estrelas.jpg',
     accent: '#FBBF24',
   },
-  {
-    id: 'ilust_meditacao',
-    label: 'Arte Meditativa',
-    category: 'ilustracoes',
-    type: 'image',
-    url: '/meditation_illustration.jpg',
-    accent: '#F97316',
-  },
 
-  // ── NATUREZA & LUZ ──
+  // ── AMANHECER & NATUREZA VIVA — PEXELS (8) ──
   {
-    id: 'nat_montanhas',
-    label: 'Montanhas & Alvorada',
+    id: 'px_amanhecer_montanhas',
+    label: 'Amanhecer nas Montanhas',
     category: 'natureza',
     type: 'image',
-    url: '/assets/feed/hero_mountains.jpg',
-    accent: '#F97316',
+    url: '/card-backgrounds/pexels-amanhecer-montanhas.jpg',
+    accent: '#F59E0B',
   },
   {
-    id: 'nat_pordosol',
-    label: 'Pôr do Sol Dourado',
+    id: 'px_nascer_sol_mar',
+    label: 'Nascer do Sol no Mar',
     category: 'natureza',
     type: 'image',
-    url: '/assets/auth/login_sunset_bg.jpg',
+    url: '/card-backgrounds/pexels-nascer-sol-mar.jpg',
     accent: '#FB923C',
   },
   {
-    id: 'nat_alvorada_cel',
-    label: 'Alvorada do Reino',
+    id: 'px_campo_luz',
+    label: 'Campo Iluminado',
     category: 'natureza',
     type: 'image',
-    url: '/wallpapers/1convite-celular-alvorada.jpg',
-    accent: '#F59E0B',
-  },
-  {
-    id: 'nat_trilha',
-    label: 'Horizonte de Esperança',
-    category: 'natureza',
-    type: 'image',
-    url: '/landing-cards/trilha-reino.jpg',
-    accent: '#38BDF8',
-  },
-  {
-    id: 'nat_templo_cume',
-    label: 'Cume & Renovação',
-    category: 'natureza',
-    type: 'image',
-    url: '/assets/feed/treino_templo.jpg',
-    accent: '#22C55E',
-  },
-
-  // ── CAFÉ & COMUNHÃO ──
-  {
-    id: 'cafe_xicara',
-    label: 'Xícara Artesanal',
-    category: 'cafe',
-    type: 'image',
-    url: '/assets/feed/cafe_xicara.jpg',
-    accent: '#F59E0B',
-  },
-  {
-    id: 'cafe_conversa',
-    label: 'Café & Comunhão',
-    category: 'cafe',
-    type: 'image',
-    url: '/assets/feed/cafe_conversa.jpg',
-    accent: '#F97316',
-  },
-  {
-    id: 'cafe_studio',
-    label: 'Mesa de Encontro',
-    category: 'cafe',
-    type: 'image',
-    url: '/landing-cards/studio-cards.jpg',
-    accent: '#FB923C',
-  },
-  {
-    id: 'cafe_saude',
-    label: 'Manhã de Bem-Estar',
-    category: 'cafe',
-    type: 'image',
-    url: '/assets/feed/templo_saude.jpg',
-    accent: '#34D399',
-  },
-
-  // ── BÍBLIA & ORAÇÃO ──
-  {
-    id: 'fe_biblia',
-    label: 'Bíblia & Luz Sagrada',
-    category: 'fe',
-    type: 'image',
-    url: '/assets/feed/palavra_biblia.jpg',
-    accent: '#F59E0B',
-  },
-  {
-    id: 'fe_oracao_365',
-    label: 'Momento de Oração',
-    category: 'fe',
-    type: 'image',
-    url: '/landing-cards/oracao-365.jpg',
-    accent: '#F97316',
-  },
-  {
-    id: 'fe_santuario',
-    label: 'Santuário de Paz',
-    category: 'fe',
-    type: 'image',
-    url: '/assets/feed/igreja_santuario.jpg',
-    accent: '#EAB308',
-  },
-  {
-    id: 'fe_adoracao',
-    label: 'Celebração & Fé',
-    category: 'fe',
-    type: 'image',
-    url: '/assets/feed/igreja_adoracao.jpg',
-    accent: '#F97316',
-  },
-  {
-    id: 'fe_biblia_audio',
-    label: 'Palavra Viva',
-    category: 'fe',
-    type: 'image',
-    url: '/landing-cards/biblia-audio.jpg',
+    url: '/card-backgrounds/pexels-campo-luz.jpg',
     accent: '#FBBF24',
   },
   {
-    id: 'fe_sabedoria',
-    label: 'Sabedoria & Luz',
-    category: 'fe',
+    id: 'px_lago_paz',
+    label: 'Lago de Paz',
+    category: 'natureza',
     type: 'image',
-    url: '/landing-cards/mentores-sabedoria.jpg',
-    accent: '#A78BFA',
+    url: '/card-backgrounds/pexels-lago-paz.jpg',
+    accent: '#38BDF8',
   },
-
-  // ── ESTÚDIO MINIMAL (GRADIENTES NOBRES) ──
   {
-    id: 'est_obsidiana',
-    label: 'Obsidiana Dourada',
-    category: 'estudio',
+    id: 'px_flores_manha',
+    label: 'Flores da Manhã',
+    category: 'natureza',
     type: 'image',
-    url: '/wallpapers/1convite-desktop-obsidiana.jpg',
-    accent: '#F59E0B',
+    url: '/card-backgrounds/pexels-flores-manha.jpg',
+    accent: '#F472B6',
   },
   {
-    id: 'est_dourado',
-    label: 'Âmbar Real',
-    category: 'estudio',
-    type: 'gradient',
-    colors: ['#3B230B', '#120A04'],
-    css: 'linear-gradient(145deg, #3B230B 0%, #1C1107 52%, #0B0704 100%)',
-    accent: '#F59E0B',
-  },
-  {
-    id: 'est_esmeralda',
-    label: 'Esmeralda Serena',
-    category: 'estudio',
-    type: 'gradient',
-    colors: ['#064E3B', '#021C16'],
-    css: 'linear-gradient(145deg, #064E3B 0%, #052E25 55%, #02120E 100%)',
+    id: 'px_raios_floresta',
+    label: 'Raios de Luz na Mata',
+    category: 'natureza',
+    type: 'image',
+    url: '/card-backgrounds/pexels-raios-floresta.jpg',
     accent: '#34D399',
   },
   {
-    id: 'est_noite_azul',
-    label: 'Noite de Paz',
-    category: 'estudio',
-    type: 'gradient',
-    colors: ['#1E293B', '#020617'],
-    css: 'linear-gradient(145deg, #1E293B 0%, #0F172A 55%, #020617 100%)',
+    id: 'px_nuvens_sol',
+    label: 'Céu Aberto & Luz',
+    category: 'natureza',
+    type: 'image',
+    url: '/card-backgrounds/pexels-nuvens-sol.jpg',
     accent: '#60A5FA',
   },
   {
-    id: 'est_purpura',
-    label: 'Púrpura Celestial',
+    id: 'px_ceu_dourado',
+    label: 'Céu Dourado',
+    category: 'natureza',
+    type: 'image',
+    url: '/card-backgrounds/pexels-ceu-dourado.jpg',
+    accent: '#F59E0B',
+  },
+
+  // ── CAFÉ & MESA DE COMUNHÃO — PEXELS (4) ──
+  {
+    id: 'px_cafe_manha',
+    label: 'Café da Manhã',
+    category: 'cafe',
+    type: 'image',
+    url: '/card-backgrounds/pexels-cafe-manha.jpg',
+    accent: '#F59E0B',
+  },
+  {
+    id: 'px_cafe_janela',
+    label: 'Café & Conversa',
+    category: 'cafe',
+    type: 'image',
+    url: '/card-backgrounds/pexels-cafe-janela.jpg',
+    accent: '#F97316',
+  },
+  {
+    id: 'px_mesa_cafe',
+    label: 'Mesa de Comunhão',
+    category: 'cafe',
+    type: 'image',
+    url: '/card-backgrounds/pexels-mesa-cafe.jpg',
+    accent: '#FB923C',
+  },
+  {
+    id: 'px_cafe_livro',
+    label: 'Café & Devocional',
+    category: 'cafe',
+    type: 'image',
+    url: '/card-backgrounds/pexels-cafe-livro.jpg',
+    accent: '#FBBF24',
+  },
+
+  // ── PALAVRA & CAMINHO — PEXELS (2) ──
+  {
+    id: 'px_biblia_luz',
+    label: 'Leitura & Luz',
+    category: 'fe',
+    type: 'image',
+    url: '/card-backgrounds/pexels-biblia-luz.jpg',
+    accent: '#F59E0B',
+  },
+  {
+    id: 'px_caminho_luz',
+    label: 'Caminho de Esperança',
+    category: 'fe',
+    type: 'image',
+    url: '/card-backgrounds/pexels-caminho-luz.jpg',
+    accent: '#F97316',
+  },
+
+  // ── ESTÚDIO LUMINOSO & NOBRE (6) ──
+  {
+    id: 'est_alvorada',
+    label: 'Alvorada Dourada',
     category: 'estudio',
     type: 'gradient',
-    colors: ['#311056', '#0A0414'],
-    css: 'linear-gradient(145deg, #311056 0%, #18082B 55%, #090312 100%)',
-    accent: '#C084FC',
+    colors: ['#B45309', '#451A03'],
+    css: 'linear-gradient(145deg, #D97706 0%, #92400E 52%, #451A03 100%)',
+    accent: '#FDE68A',
+  },
+  {
+    id: 'est_esmeralda',
+    label: 'Esmeralda Viva',
+    category: 'estudio',
+    type: 'gradient',
+    colors: ['#047857', '#064E3B'],
+    css: 'linear-gradient(145deg, #059669 0%, #047857 52%, #064E3B 100%)',
+    accent: '#A7F3D0',
+  },
+  {
+    id: 'est_oceano',
+    label: 'Azul Horizonte',
+    category: 'estudio',
+    type: 'gradient',
+    colors: ['#1D4ED8', '#1E3A8A'],
+    css: 'linear-gradient(145deg, #2563EB 0%, #1D4ED8 52%, #1E3A8A 100%)',
+    accent: '#BFDBFE',
   },
   {
     id: 'est_terracota',
     label: 'Terracota Quente',
     category: 'estudio',
     type: 'gradient',
-    colors: ['#5C2415', '#170804'],
-    css: 'linear-gradient(145deg, #5C2415 0%, #2C1009 55%, #120603 100%)',
-    accent: '#FB923C',
+    colors: ['#C2410C', '#7C2D12'],
+    css: 'linear-gradient(145deg, #EA580C 0%, #C2410C 52%, #7C2D12 100%)',
+    accent: '#FED7AA',
+  },
+  {
+    id: 'est_ametista',
+    label: 'Ametista Real',
+    category: 'estudio',
+    type: 'gradient',
+    colors: ['#6D28D9', '#3B0764'],
+    css: 'linear-gradient(145deg, #7C3AED 0%, #5B21B6 52%, #3B0764 100%)',
+    accent: '#DDD6FE',
+  },
+  {
+    id: 'est_vinho',
+    label: 'Vinho Nobre',
+    category: 'estudio',
+    type: 'gradient',
+    colors: ['#9F1239', '#4C0519'],
+    css: 'linear-gradient(145deg, #BE123C 0%, #881337 52%, #4C0519 100%)',
+    accent: '#FECDD3',
   },
 ];
 
@@ -257,56 +259,55 @@ export const CARD_TEXT_COLORS = [
 ];
 
 /**
- * Seleciona automaticamente 3 fundos distintos e harmônicos para o dia do ano,
- * mudando todos os dias para os 3 modelos prontos do Passo 2.
+ * Gera os 3 modelos prontos do dia focados na IDEIA/PENSAMENTO da meditação,
+ * com troca automática de fundos luminosos todos os dias e chamada para ouvir.
  */
 export function getDailyReadyTemplates(dayNumber, meditation, sintese) {
   const safeDay = Math.max(1, Number(dayNumber) || 1);
-  const photoAndArtPool = CARD_BACKGROUNDS_LIBRARY.filter((b) => b.type === 'image');
-  const poolLen = photoAndArtPool.length;
+  const brightPool = CARD_BACKGROUNDS_LIBRARY.filter((b) => b.type === 'image');
+  const poolLen = brightPool.length;
 
-  const pickBg = (offset) => photoAndArtPool[(safeDay * 3 + offset) % poolLen] || CARD_BACKGROUNDS_LIBRARY[0];
+  const pickBg = (offset) => brightPool[(safeDay * 3 + offset) % poolLen] || CARD_BACKGROUNDS_LIBRARY[0];
 
-  const cleanVerse = String(meditation?.verse || 'O Senhor é o meu pastor; nada me faltará.').replace(/\s+/g, ' ').trim();
-  const shortVerse = cleanVerse.length > 170 ? `${cleanVerse.slice(0, 167)}...` : cleanVerse;
-  const sinteseText = String(sintese?.sintese || meditation?.title || 'Deus tem uma palavra de paz para o seu dia hoje.').trim();
+  const sinteseText = String(sintese?.sintese || meditation?.title || 'Deus tem uma palavra de força e paz para o seu dia hoje.').trim();
   const aplicacaoText = String(sintese?.aplicacao || '').trim();
-  const prayerShort = String(meditation?.prayer || 'Que a paz de Deus guarde o seu coração e a sua casa hoje.').trim();
-  const trimmedPrayer = prayerShort.length > 175 ? `${prayerShort.slice(0, 172)}...` : prayerShort;
+  const cleanVerse = String(meditation?.verse || 'O Senhor é o meu pastor; nada me faltará.').replace(/\s+/g, ' ').trim();
+  const shortVerse = cleanVerse.length > 165 ? `${cleanVerse.slice(0, 162)}...` : cleanVerse;
+  const titleText = String(meditation?.title || 'Reflexão Diária').trim();
 
   return [
     {
-      id: 'palavra',
-      badge: 'Modelo 1 • Palavra do Dia',
-      title: 'Palavra para Você',
-      tag: 'PALAVRA DE HOJE',
-      text: shortVerse,
-      ref: meditation?.title || 'Reflexão Diária • 1Convite',
+      id: 'pensamento',
+      badge: 'Modelo 1 • Ideia do Dia',
+      title: 'Pensamento Forte',
+      tag: 'PENSAMENTO DO DIA',
+      text: sinteseText,
+      ref: `${titleText} • Toque no link e ouça (2 min)`,
       bg: pickBg(0),
       cardStyle: 'glass',
-      fontPreset: 'serif',
-    },
-    {
-      id: 'cafe',
-      badge: 'Modelo 2 • Convite ao Próximo',
-      title: 'Convite de Comunhão',
-      tag: '1CONVITE PARA VOCÊ',
-      text: aplicacaoText
-        ? `Lembrei de você hoje! ${aplicacaoText} Que tal tomarmos um café ou conversarmos essa semana?`
-        : `Lembrei de você hoje! "${sinteseText}" Que tal a gente tomar um café e colocar a conversa em dia?`,
-      ref: 'Um convite sincero de quem se importa com você',
-      bg: pickBg(5),
-      cardStyle: 'editorial',
       fontPreset: 'sans',
     },
     {
-      id: 'oracao',
-      badge: 'Modelo 3 • Bênção & Oração',
-      title: 'Oração pelo Seu Dia',
-      tag: 'ORANDO POR VOCÊ',
-      text: trimmedPrayer,
-      ref: `Dia ${safeDay} • 1Convite`,
-      bg: pickBg(11),
+      id: 'convite',
+      badge: 'Modelo 2 • Para o Próximo',
+      title: 'Convite Especial',
+      tag: '1CONVITE PARA VOCÊ',
+      text: aplicacaoText
+        ? `Lembrei de você hoje! ${sinteseText} Que tal a gente conversar ou tomar um café essa semana?`
+        : `Lembrei de você hoje! “${sinteseText}” Queria saber como você está — ouça essa reflexão de 2 minutos!`,
+      ref: 'Toque no link para ouvir a reflexão de hoje',
+      bg: pickBg(7),
+      cardStyle: 'editorial',
+      fontPreset: 'serif',
+    },
+    {
+      id: 'palavra',
+      badge: 'Modelo 3 • Palavra & Oração',
+      title: 'Versículo & Bênção',
+      tag: 'PALAVRA DE HOJE',
+      text: shortVerse,
+      ref: `${meditation?.verseRef || '1Convite'} • Ouça a oração completa no link`,
+      bg: pickBg(13),
       cardStyle: 'clean',
       fontPreset: 'serif',
     },

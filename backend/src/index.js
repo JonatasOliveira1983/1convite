@@ -1511,7 +1511,7 @@ app.post('/api/v1/convites-diarios', async (req, res) => {
       [code, userContact, senderName, recipientName, dayNumber, templateId, tag, title, quoteText, verseRef, bgId, bgUrl, channel, nowIso, nowIso]
     );
 
-    const shareUrl = `https://1convite.com.br/?c=${code}`;
+    const shareUrl = `https://1convite.com.br/c/${code}`;
     res.json({
       success: true,
       code,
@@ -1652,15 +1652,18 @@ app.get('/api/v1/convites-diarios/public/:code', async (req, res) => {
       return res.status(404).json({ success: false, error: 'Convite não encontrado.' });
     }
 
-    const nowIso = new Date().toISOString();
-    await dbRun(
-      `UPDATE tb_convites_diarios SET clicks_count = COALESCE(clicks_count, 0) + 1, last_activity_at = $1 WHERE code = $2`,
-      [nowIso, code]
-    );
-    await dbRun(
-      `INSERT INTO tb_convites_eventos (id, convite_code, event_type, created_at) VALUES ($1, $2, 'clicked', $3)`,
-      [`evt_${crypto.randomUUID()}`, code, nowIso]
-    );
+    const isPreview = String(req.query.preview || '') === '1';
+    if (!isPreview) {
+      const nowIso = new Date().toISOString();
+      await dbRun(
+        `UPDATE tb_convites_diarios SET clicks_count = COALESCE(clicks_count, 0) + 1, last_activity_at = $1 WHERE code = $2`,
+        [nowIso, code]
+      );
+      await dbRun(
+        `INSERT INTO tb_convites_eventos (id, convite_code, event_type, created_at) VALUES ($1, $2, 'clicked', $3)`,
+        [`evt_${crypto.randomUUID()}`, code, nowIso]
+      );
+    }
 
     res.json({
       success: true,

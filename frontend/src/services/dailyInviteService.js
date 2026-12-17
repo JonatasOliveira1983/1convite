@@ -96,7 +96,7 @@ export async function createDailyInvite(payload) {
     success: true,
     offline: true,
     code: localCode,
-    shareUrl: `https://1convite.com.br/?c=${localCode}`,
+    shareUrl: `https://1convite.com.br/c/${localCode}`,
     invite: fallbackInvite,
   };
 }

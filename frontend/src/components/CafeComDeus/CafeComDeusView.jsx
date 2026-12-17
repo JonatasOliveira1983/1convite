@@ -161,18 +161,18 @@ export default function CafeComDeusView({
     [selectedDay, currentMeditation, currentSintese]
   );
 
-  const [selectedTemplateId, setSelectedTemplateId] = useState('palavra');
+  const [selectedTemplateId, setSelectedTemplateId] = useState('pensamento');
   const [cardFormat, setCardFormat] = useState('square'); // 'square' | 'story'
   const [cardTag, setCardTag] = useState('');
   const [cardText, setCardText] = useState('');
   const [cardRef, setCardRef] = useState('');
   const [cardBgId, setCardBgId] = useState('');
   const [bgCategoryFilter, setBgCategoryFilter] = useState('todos');
-  const [cardFontId, setCardFontId] = useState('serif');
+  const [cardFontId, setCardFontId] = useState('sans');
   const [cardStyleId, setCardStyleId] = useState('glass');
   const [cardColorId, setCardColorId] = useState('white');
   const [cardFontScale, setCardFontScale] = useState(1);
-  const [cardOverlayOpacity, setCardOverlayOpacity] = useState(0.56);
+  const [cardOverlayOpacity, setCardOverlayOpacity] = useState(0.36);
   const [showCustomizePanel, setShowCustomizePanel] = useState(false);
   const [recipientName, setRecipientName] = useState('');
   const [isGeneratingCard, setIsGeneratingCard] = useState(false);
@@ -474,7 +474,7 @@ export default function CafeComDeusView({
       const greeting = recipientName.trim()
         ? `Oi ${recipientName.trim()}, lembrei de você hoje!`
         : 'Oi! Lembrei de você hoje!';
-      const shareMessage = `${greeting}\n\n“${cardText}”\n${cardRef ? `— ${cardRef}\n` : ''}\nAbra seu convite especial e ouça a reflexão de hoje:\n${shareUrl}`;
+      const shareMessage = `${greeting}\n\n“${cardText}”\n\nToque abaixo para ouvir a reflexão narrada de hoje (2 min) e me responder:\n${shareUrl}`;
 
       // 2. Gera imagem HD e tenta compartilhar nativamente (se channel === 'native') ou abre WhatsApp
       if (channel === 'native' && typeof navigator !== 'undefined' && navigator.share) {
@@ -964,7 +964,7 @@ export default function CafeComDeusView({
                     onClick={() => applyDailyTemplate(tpl)}
                     style={{
                       backgroundImage: tpl.bg?.url
-                        ? `linear-gradient(180deg, rgba(10,12,18,0.35), rgba(10,12,18,0.88)), url(${tpl.bg.url})`
+                        ? `linear-gradient(180deg, rgba(10,12,18,0.08) 0%, rgba(10,12,18,0.28) 48%, rgba(10,12,18,0.78) 100%), url(${tpl.bg.url})`
                         : tpl.bg?.css,
                     }}
                   >

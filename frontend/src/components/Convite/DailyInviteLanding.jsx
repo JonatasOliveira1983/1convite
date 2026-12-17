@@ -184,15 +184,19 @@ export default function DailyInviteLanding({ code, onEnterApp }) {
             overflow: 'hidden',
             boxShadow: '0 24px 60px rgba(0,0,0,0.65)',
           }}>
-            {/* Cabeçalho visual com o fundo do card */}
+            {/* Cabeçalho visual com a imagem luminosa do card */}
             <div style={{
               position: 'relative',
-              padding: '28px 22px 24px',
+              padding: '30px 22px 26px',
               backgroundImage: invite.bg_url
-                ? `linear-gradient(180deg, rgba(10,12,18,0.45) 0%, rgba(10,12,18,0.86) 100%), url(${invite.bg_url})`
-                : 'linear-gradient(145deg, #2A1D0D 0%, #0F172A 100%)',
+                ? `linear-gradient(180deg, rgba(10,12,18,0.22) 0%, rgba(10,12,18,0.48) 55%, rgba(10,12,18,0.82) 100%), url(${invite.bg_url})`
+                : 'linear-gradient(145deg, #D97706 0%, #451A03 100%)',
               backgroundSize: 'cover',
               backgroundPosition: 'center',
+              minHeight: '240px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'flex-end',
             }}>
               <div style={{
                 display: 'inline-flex',
@@ -249,31 +253,34 @@ export default function DailyInviteLanding({ code, onEnterApp }) {
                 onClick={handleToggleListen}
                 style={{
                   width: '100%',
-                  minHeight: '48px',
-                  borderRadius: '14px',
-                  border: '1px solid rgba(249, 115, 22, 0.45)',
-                  background: isPlayingAudio ? 'rgba(249, 115, 22, 0.2)' : 'rgba(249, 115, 22, 0.12)',
-                  color: '#FED7AA',
-                  fontWeight: 700,
-                  fontSize: '0.92rem',
+                  minHeight: '54px',
+                  borderRadius: '16px',
+                  border: 'none',
+                  background: isPlayingAudio
+                    ? 'linear-gradient(135deg, #EA580C 0%, #C2410C 100%)'
+                    : 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)',
+                  color: '#FFFFFF',
+                  fontWeight: 800,
+                  fontSize: '0.96rem',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '10px',
+                  boxShadow: '0 10px 26px rgba(249, 115, 22, 0.36)',
                 }}
               >
                 {isPlayingAudio ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
                 ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
                 )}
                 <span>
                   {isLoadingAudio
-                    ? 'Preparando reflexão narrada...'
+                    ? 'Preparando meditação narrada...'
                     : isPlayingAudio
-                    ? (audioStatusText || 'Pausar reflexão do dia')
-                    : 'Ouvir a Reflexão de Hoje (com piano)'}
+                    ? (audioStatusText || 'Pausar meditação do dia')
+                    : 'Ouvir a Meditação de Hoje (2 min com piano)'}
                 </span>
               </button>
             </div>
