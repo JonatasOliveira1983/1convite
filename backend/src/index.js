@@ -42,7 +42,7 @@ import {
 import {
   STANDARD_INVITE_DAYS,
   ALL_APP_ENTITLEMENTS,
-  getKiwifyWebhookToken,
+  getKiwifyWebhookTokens,
   isKiwifyConfigured,
   verifyKiwifySignature,
   resolveKiwifyProduct,
@@ -3859,15 +3859,15 @@ async function processKiwifyWebhookInternal(parsed, rawPayload) {
 
 async function handleKiwifyWebhookRequest(req, res) {
   try {
-    const token = getKiwifyWebhookToken();
-    if (!token) {
-      console.error('[KIWIFY WEBHOOK] KIWIFY_WEBHOOK_TOKEN não configurado no servidor.');
-      return res.status(503).json({ success: false, message: 'KIWIFY_WEBHOOK_TOKEN não configurado.' });
+    const tokens = getKiwifyWebhookTokens();
+    if (tokens.length === 0) {
+      console.error('[KIWIFY WEBHOOK] KIWIFY_WEBHOOK_TOKENS / KIWIFY_WEBHOOK_TOKEN não configurado no servidor.');
+      return res.status(503).json({ success: false, message: 'KIWIFY_WEBHOOK_TOKENS não configurado.' });
     }
 
     const signature = String(req.query?.signature || '').trim();
     const rawBody = req.rawBody;
-    if (!rawBody || !verifyKiwifySignature(rawBody, signature, token)) {
+    if (!rawBody || !verifyKiwifySignature(rawBody, signature, tokens)) {
       return res.status(401).json({ success: false, message: 'Assinatura HMAC-SHA1 inválida.' });
     }
 

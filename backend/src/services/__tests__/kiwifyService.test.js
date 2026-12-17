@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   STANDARD_INVITE_DAYS,
   KIWIFY_PRODUCTS,
+  getKiwifyWebhookTokens,
   computeKiwifySignature,
   verifyKiwifySignature,
   resolveKiwifyProduct,
@@ -34,6 +35,22 @@ describe('kiwifyService', () => {
       expect(verifyKiwifySignature(raw, '', secretToken)).toBe(false);
       expect(verifyKiwifySignature(raw, 'a'.repeat(40), secretToken)).toBe(false);
       expect(verifyKiwifySignature(raw, 'nao-hex', secretToken)).toBe(false);
+    });
+
+    it('aceita múltiplos tokens em KIWIFY_WEBHOOK_TOKENS separados por vírgula', () => {
+      const tokens = getKiwifyWebhookTokens({
+        KIWIFY_WEBHOOK_TOKENS: 'tok_1, tok_2 , tok_3,tok_4,tok_5,tok_6,tok_7',
+      });
+      expect(tokens).toHaveLength(7);
+
+      const raw = Buffer.from('{"order_id":"ord_777","webhook_event_type":"order_approved"}', 'utf8');
+      const sigToken4 = computeKiwifySignature(raw, 'tok_4');
+      const sigToken7 = computeKiwifySignature(raw, 'tok_7');
+      const sigOutro = computeKiwifySignature(raw, 'tok_nao_cadastrado');
+
+      expect(verifyKiwifySignature(raw, sigToken4, tokens)).toBe(true);
+      expect(verifyKiwifySignature(raw, sigToken7, tokens)).toBe(true);
+      expect(verifyKiwifySignature(raw, sigOutro, tokens)).toBe(false);
     });
   });
 

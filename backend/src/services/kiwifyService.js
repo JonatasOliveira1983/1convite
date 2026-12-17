@@ -106,17 +106,37 @@ export const KIWIFY_PRODUCTS = {
   },
 };
 
+/**
+ * Retorna a lista de tokens configurados para validação de webhooks Kiwify.
+ * Suporta múltiplos tokens em KIWIFY_WEBHOOK_TOKENS (separados por vírgula, ponto e vírgula ou quebra de linha)
+ * e mantém compatibilidade com KIWIFY_WEBHOOK_TOKEN (único ou também separado por vírgula).
+ */
+export function getKiwifyWebhookTokens(env = process.env) {
+  const combined = [
+    String(env.KIWIFY_WEBHOOK_TOKENS || ''),
+    String(env.KIWIFY_WEBHOOK_TOKEN || ''),
+  ].join(',');
+
+  const unique = new Set();
+  for (const part of combined.split(/[,;\n\r]+/)) {
+    const clean = part.trim();
+    if (clean) unique.add(clean);
+  }
+  return Array.from(unique);
+}
+
 export function getKiwifyWebhookToken(env = process.env) {
-  return String(env.KIWIFY_WEBHOOK_TOKEN || '').trim();
+  return getKiwifyWebhookTokens(env)[0] || '';
 }
 
 export function isKiwifyConfigured(env = process.env) {
-  return Boolean(getKiwifyWebhookToken(env));
+  return getKiwifyWebhookTokens(env).length > 0;
 }
 
 /**
  * Valida a assinatura ?signature= enviada pela Kiwify.
  * A Kiwify assina o corpo CRU (raw bytes) com HMAC-SHA1 em hexadecimal usando o token do webhook.
+ * Aceita um único token ou uma lista de tokens (ex.: 1 token por produto/webhook na Kiwify).
  * A comparação é feita em tempo constante via crypto.timingSafeEqual.
  */
 export function computeKiwifySignature(rawBody, token) {
@@ -124,23 +144,32 @@ export function computeKiwifySignature(rawBody, token) {
   return crypto.createHmac('sha1', String(token)).update(buf).digest('hex');
 }
 
-export function verifyKiwifySignature(rawBody, receivedSignature, token = getKiwifyWebhookToken()) {
-  const cleanToken = String(token || '').trim();
+export function verifyKiwifySignature(rawBody, receivedSignature, tokensOrToken = getKiwifyWebhookTokens()) {
   const cleanSig = String(receivedSignature || '').trim().toLowerCase();
-  if (!cleanToken || !cleanSig || !rawBody) {
-    return false;
-  }
-  if (!/^[a-f0-9]{40}$/.test(cleanSig)) {
+  if (!cleanSig || !rawBody || !/^[a-f0-9]{40}$/.test(cleanSig)) {
     return false;
   }
 
-  const expectedHex = computeKiwifySignature(rawBody, cleanToken).toLowerCase();
-  const receivedBuf = Buffer.from(cleanSig, 'hex');
-  const expectedBuf = Buffer.from(expectedHex, 'hex');
-  if (receivedBuf.length !== expectedBuf.length) {
+  const tokenList = Array.isArray(tokensOrToken)
+    ? tokensOrToken.map((t) => String(t || '').trim()).filter(Boolean)
+    : String(tokensOrToken || '')
+        .split(/[,;\n\r]+/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+  if (tokenList.length === 0) {
     return false;
   }
-  return crypto.timingSafeEqual(receivedBuf, expectedBuf);
+
+  const receivedBuf = Buffer.from(cleanSig, 'hex');
+  for (const candidateToken of tokenList) {
+    const expectedHex = computeKiwifySignature(rawBody, candidateToken).toLowerCase();
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    if (receivedBuf.length === expectedBuf.length && crypto.timingSafeEqual(receivedBuf, expectedBuf)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -270,8 +299,10 @@ export function getKiwifyConfigStatus(env = process.env) {
       envKeys: product.envKeys,
     };
   }
+  const tokens = getKiwifyWebhookTokens(env);
   return {
-    webhookTokenConfigured: isKiwifyConfigured(env),
+    webhookTokenConfigured: tokens.length > 0,
+    webhookTokensCount: tokens.length,
     mappedProducts,
   };
 }
