@@ -78,18 +78,38 @@ export async function synthesizeNeuralTTS({ text, voice = 'pt-BR-FranciscaNeural
     } catch (_) {}
   }
 
-  // 3. Sintetiza via Microsoft Edge Neural TTS
+  // 3. Sintetiza via Microsoft Edge Neural TTS (com retry resiliente)
   const tempFile = path.join(CACHE_DIR, `temp_${Date.now()}_${Math.random().toString(36).substring(7)}.mp3`);
   try {
-    const tts = new EdgeTTS({
-      voice: selectedVoice,
-      lang: 'pt-BR',
-      outputFormat: 'audio-24khz-48kbitrate-mono-mp3'
-    });
-
-    await tts.ttsPromise(clean, tempFile);
+    let lastError = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const tts = new EdgeTTS({
+          voice: selectedVoice,
+          lang: 'pt-BR',
+          rate,
+          pitch,
+          outputFormat: 'audio-24khz-48kbitrate-mono-mp3',
+          timeout: 45000
+        });
+        await tts.ttsPromise(clean, tempFile);
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 900));
+        }
+      }
+    }
+    if (lastError) {
+      throw lastError;
+    }
 
     const audioBuffer = fs.readFileSync(tempFile);
+    if (!audioBuffer || audioBuffer.length < 256) {
+      throw new Error('Áudio MP3 retornado vazio ou corrompido.');
+    }
 
     // Salva no cache permanente e na memória
     try {

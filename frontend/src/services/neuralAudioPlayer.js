@@ -1,9 +1,16 @@
 // ═════════════════════════════════════════════════════════════════════
-// MOTOR DE ÁUDIO NEURAL NATURAL (MICROSOFT EDGE TTS + SOM AMBIENTE)
+// MOTOR DE ÁUDIO NEURAL NATURAL (PRÉ-GRAVADO + CACHE SEMANAL + PIANO)
 // ═════════════════════════════════════════════════════════════════════
-// Elimina vozes robóticas reproduzindo voz humana de estúdio (MP3)
-// com ambientação suave de piano para meditações e orações no 1Convite.
+// Reproduz meditações pré-gravadas (Francisca & Antônio) com introdução
+// suave de piano (3,5s) SOMENTE após garantir que a narração está pronta.
+// Elimina definitivamente o bug de "piano tocando sem narração".
 // ═════════════════════════════════════════════════════════════════════
+
+import {
+  getCachedMeditationBlob,
+  fetchAndCacheMeditationBlob,
+  normalizeVoiceSlug,
+} from './weeklyAudioCache';
 
 let currentAudio = null;
 let currentAmbientAudio = null;
@@ -11,6 +18,8 @@ let currentSessionId = 0;
 let isPlayingInternal = false;
 let isPausedInternal = false;
 let currentBlobUrl = null;
+let introTimerId = null;
+let pendingIntroStart = null; // caso pause durante a intro de piano
 
 const getTtsEndpoint = () => {
   if (typeof window !== 'undefined') {
@@ -22,73 +31,61 @@ const getTtsEndpoint = () => {
   return 'https://oneconvite.onrender.com/api/v1/tts/synthesize';
 };
 
-// Fallback nativo calibrado em caso de falta de conexão
-function speakWithBestNativeVoice(text, sessionId, onEnd, onError) {
-  if (typeof window === 'undefined' || !window.speechSynthesis) {
-    if (onEnd) onEnd();
-    return;
+function clearIntroTimer() {
+  if (introTimerId) {
+    clearTimeout(introTimerId);
+    introTimerId = null;
   }
-
-  try {
-    window.speechSynthesis.cancel();
-    const clean = text.replace(/[*#_`]/g, ' ').replace(/\s+/g, ' ').trim();
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = 'pt-BR';
-    utterance.rate = 0.88;
-    utterance.pitch = 1.0;
-
-    const voices = window.speechSynthesis.getVoices() || [];
-    const ptVoices = voices.filter(v => v.lang && (v.lang.includes('pt-BR') || v.lang.includes('pt_BR') || v.lang.startsWith('pt')));
-    const bestVoice = ptVoices.find(v => 
-      v.name.includes('Google') || 
-      v.name.includes('Natural') || 
-      v.name.includes('Francisca') || 
-      v.name.includes('Online')
-    ) || ptVoices[0];
-
-    if (bestVoice) {
-      utterance.voice = bestVoice;
-    }
-
-    utterance.onend = () => {
-      if (sessionId === currentSessionId) {
-        stopAmbientSound();
-        isPlayingInternal = false;
-        if (onEnd) onEnd();
-      }
-    };
-
-    utterance.onerror = (e) => {
-      if (sessionId === currentSessionId) {
-        stopAmbientSound();
-        isPlayingInternal = false;
-        if (onError) onError(e);
-      }
-    };
-
-    window.speechSynthesis.speak(utterance);
-  } catch (err) {
-    stopAmbientSound();
-    isPlayingInternal = false;
-    if (onEnd) onEnd();
-  }
+  pendingIntroStart = null;
 }
 
-// Inicia música ambiente suave (Piano)
-function startAmbientSound(volume = 0.12) {
+function startAmbientSound(targetVolume = 0.14) {
   try {
     if (!currentAmbientAudio) {
       currentAmbientAudio = new Audio('/piano.mp3');
       currentAmbientAudio.loop = true;
     }
-    currentAmbientAudio.volume = volume;
-    currentAmbientAudio.play().catch(() => {
-      // Autoplay de som secundário pode ser ignorado sem interromper a voz
-    });
+    currentAmbientAudio.currentTime = 0;
+    currentAmbientAudio.volume = 0.02;
+    const playPromise = currentAmbientAudio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
+    }
+    // Fade-in suave do piano
+    let vol = 0.02;
+    const step = (targetVolume - vol) / 10;
+    const fadeIn = setInterval(() => {
+      if (!currentAmbientAudio || isPausedInternal || !isPlayingInternal) {
+        clearInterval(fadeIn);
+        return;
+      }
+      vol = Math.min(targetVolume, vol + step);
+      currentAmbientAudio.volume = vol;
+      if (vol >= targetVolume - 0.005) {
+        clearInterval(fadeIn);
+      }
+    }, 80);
   } catch (_) {}
 }
 
-// Interrompe música ambiente com fade out suave
+function duckAmbientSound(targetVolume = 0.1) {
+  if (!currentAmbientAudio) return;
+  try {
+    let vol = currentAmbientAudio.volume;
+    const fade = setInterval(() => {
+      if (!currentAmbientAudio) {
+        clearInterval(fade);
+        return;
+      }
+      vol = Math.max(targetVolume, vol - 0.015);
+      currentAmbientAudio.volume = vol;
+      if (vol <= targetVolume + 0.005) {
+        clearInterval(fade);
+      }
+    }, 70);
+  } catch (_) {}
+}
+
 function stopAmbientSound() {
   if (currentAmbientAudio) {
     try {
@@ -102,7 +99,7 @@ function stopAmbientSound() {
           audio.pause();
           audio.currentTime = 0;
         }
-      }, 50);
+      }, 45);
     } catch (_) {
       try {
         currentAmbientAudio.pause();
@@ -112,29 +109,210 @@ function stopAmbientSound() {
   }
 }
 
+function waitForAudioReady(audio, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    if (audio.readyState >= 2) {
+      resolve();
+      return;
+    }
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(new Error('Tempo esgotado ao preparar o áudio da meditação.'));
+      }
+    }, timeoutMs);
+
+    const onReady = () => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        resolve();
+      }
+    };
+    const onErr = () => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(new Error('Não foi possível decodificar o áudio da meditação.'));
+      }
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      audio.removeEventListener('canplay', onReady);
+      audio.removeEventListener('loadeddata', onReady);
+      audio.removeEventListener('error', onErr);
+    };
+
+    audio.addEventListener('canplay', onReady, { once: true });
+    audio.addEventListener('loadeddata', onReady, { once: true });
+    audio.addEventListener('error', onErr, { once: true });
+    audio.load();
+  });
+}
+
+function attachMediaSession(title = 'Reflexão Diária • 1Convite') {
+  if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.metadata = new window.MediaMetadata({
+        title,
+        artist: '1Convite',
+        album: 'Café com Deus • Palavra Viva',
+        artwork: [{ src: '/og-1convite.jpg', sizes: '1200x630', type: 'image/jpeg' }],
+      });
+      navigator.mediaSession.playbackState = 'playing';
+      navigator.mediaSession.setActionHandler('play', () => resumeNeuralSpeech());
+      navigator.mediaSession.setActionHandler('pause', () => pauseNeuralSpeech());
+      navigator.mediaSession.setActionHandler('stop', () => stopNeuralSpeech());
+    } catch (_) {}
+  }
+}
+
 /**
- * Reproduz o texto com voz neural natural em MP3 e trilha instrumental suave
- * @param {string} text - Texto completo
- * @param {object} options - Opções e callbacks
- * @param {string} [options.voice='pt-BR-FranciscaNeural'] - 'pt-BR-FranciscaNeural' ou 'pt-BR-AntonioNeural'
- * @param {string} [options.rate='-4%'] - Velocidade de leitura meditativa
- * @param {boolean} [options.ambient=true] - Ativar piano suave de fundo
- * @param {number} [options.ambientVolume=0.12] - Volume da música ambiente
- * @param {function} [options.onStart]
- * @param {function} [options.onEnd]
- * @param {function} [options.onProgress] - (currentTime, duration, percent)
- * @param {function} [options.onError]
+ * Reproduz a meditação diária pré-gravada (com cache semanal + intro de piano de 3,5s).
+ * O piano só inicia DEPOIS que o MP3 da narração já está carregado e pronto para tocar.
+ */
+export async function playMeditationAudio({
+  day,
+  voice = 'pt-BR-FranciscaNeural',
+  fallbackText = '',
+  title = 'Reflexão Diária • 1Convite',
+  ambient = true,
+  ambientVolume = 0.11,
+  introDelayMs = 3500,
+  onLoading,
+  onIntro,
+  onStart,
+  onProgress,
+  onEnd,
+  onError,
+}) {
+  stopNeuralSpeech();
+
+  const sessionId = ++currentSessionId;
+  isPlayingInternal = true;
+  isPausedInternal = false;
+
+  if (onLoading) onLoading(true);
+
+  try {
+    const voiceSlug = normalizeVoiceSlug(voice);
+    let audioBlob = await getCachedMeditationBlob(day, voiceSlug);
+
+    if (!audioBlob) {
+      try {
+        audioBlob = await fetchAndCacheMeditationBlob(day, voiceSlug);
+      } catch (medErr) {
+        // Fallback para endpoint de síntese direta caso o endpoint por dia esteja indisponível
+        if (fallbackText && fallbackText.trim()) {
+          const resp = await fetch(getTtsEndpoint(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: fallbackText, voice, rate: '-4%' }),
+          });
+          if (!resp.ok) throw medErr;
+          audioBlob = await resp.blob();
+        } else {
+          throw medErr;
+        }
+      }
+    }
+
+    if (sessionId !== currentSessionId) return;
+
+    if (!audioBlob || audioBlob.size < 512) {
+      throw new Error('Áudio da meditação vazio ou indisponível.');
+    }
+
+    if (currentBlobUrl) {
+      URL.revokeObjectURL(currentBlobUrl);
+    }
+    currentBlobUrl = URL.createObjectURL(audioBlob);
+
+    const audio = new Audio(currentBlobUrl);
+    audio.preload = 'auto';
+    currentAudio = audio;
+
+    // Garante que o MP3 decodifica perfeitamente ANTES de soltar o piano
+    await waitForAudioReady(audio);
+    if (sessionId !== currentSessionId) return;
+
+    if (onLoading) onLoading(false);
+
+    audio.ontimeupdate = () => {
+      if (sessionId === currentSessionId && onProgress && audio.duration) {
+        onProgress(audio.currentTime, audio.duration, (audio.currentTime / audio.duration) * 100);
+      }
+    };
+
+    audio.onended = () => {
+      if (sessionId === currentSessionId) {
+        isPlayingInternal = false;
+        stopAmbientSound();
+        if (onEnd) onEnd();
+      }
+    };
+
+    audio.onerror = () => {
+      if (sessionId === currentSessionId) {
+        stopNeuralSpeech();
+        if (onError) onError(new Error('Falha ao reproduzir o áudio da meditação.'));
+      }
+    };
+
+    const startVoiceNow = async () => {
+      if (sessionId !== currentSessionId || isPausedInternal) return;
+      clearIntroTimer();
+      if (ambient) {
+        duckAmbientSound(ambientVolume);
+      }
+      if (onStart) onStart();
+      try {
+        await audio.play();
+        attachMediaSession(title);
+      } catch (playErr) {
+        if (sessionId === currentSessionId) {
+          stopNeuralSpeech();
+          if (onError) onError(playErr);
+        }
+      }
+    };
+
+    if (ambient && introDelayMs > 0) {
+      // Começa com o piano suave (introdução de ~3,5s) e depois entra a narração!
+      startAmbientSound(Math.min(0.24, ambientVolume + 0.08));
+      if (onIntro) onIntro(introDelayMs);
+      pendingIntroStart = startVoiceNow;
+      introTimerId = setTimeout(() => {
+        startVoiceNow();
+      }, introDelayMs);
+    } else {
+      if (ambient) startAmbientSound(ambientVolume);
+      await startVoiceNow();
+    }
+  } catch (err) {
+    if (sessionId === currentSessionId) {
+      if (onLoading) onLoading(false);
+      stopNeuralSpeech();
+      if (onError) onError(err);
+    }
+  }
+}
+
+/**
+ * Reproduz texto avulso com voz neural MP3 (usado em outros módulos do app)
  */
 export async function playNeuralSpeech(text, options = {}) {
   const {
     voice = 'pt-BR-FranciscaNeural',
     rate = '-4%',
     ambient = true,
-    ambientVolume = 0.12,
+    ambientVolume = 0.11,
     onStart,
     onEnd,
     onProgress,
-    onError
+    onError,
   } = options;
 
   stopNeuralSpeech();
@@ -148,28 +326,12 @@ export async function playNeuralSpeech(text, options = {}) {
   isPlayingInternal = true;
   isPausedInternal = false;
 
-  if (onStart) onStart();
-
-  // Inicia som ambiente se solicitado
-  if (ambient) {
-    startAmbientSound(ambientVolume);
-  }
-
-  // Tenta obter o áudio sintetizado via API do Cloudflare Pages / Render
   try {
-    let response;
-    const requestBody = JSON.stringify({ text, voice, rate });
-    const targetEndpoint = getTtsEndpoint();
-
-    try {
-      response = await fetch(targetEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: requestBody
-      });
-    } catch (netErr) {
-      console.warn('[NeuralTTS] Erro de rede no endpoint primário:', netErr);
-    }
+    const response = await fetch(getTtsEndpoint(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voice, rate }),
+    });
 
     if (!response || !response.ok) {
       throw new Error(`Falha no servidor de áudio neural: ${response?.status || 'desconectado'}`);
@@ -185,8 +347,9 @@ export async function playNeuralSpeech(text, options = {}) {
 
     const audio = new Audio(currentBlobUrl);
     currentAudio = audio;
+    await waitForAudioReady(audio);
+    if (sessionId !== currentSessionId) return;
 
-    // Monitora progresso da narração
     audio.ontimeupdate = () => {
       if (sessionId === currentSessionId && onProgress && audio.duration) {
         onProgress(audio.currentTime, audio.duration, (audio.currentTime / audio.duration) * 100);
@@ -202,38 +365,36 @@ export async function playNeuralSpeech(text, options = {}) {
     };
 
     audio.onerror = (err) => {
-      console.warn('[NeuralTTS] Erro no áudio recebido, usando voz nativa:', err);
-      speakWithBestNativeVoice(text, sessionId, onEnd, onError);
+      if (sessionId === currentSessionId) {
+        stopNeuralSpeech();
+        if (onError) onError(err);
+      }
     };
 
+    if (ambient) startAmbientSound(ambientVolume);
+    if (onStart) onStart();
     await audio.play();
-
-    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
-      try {
-        navigator.mediaSession.metadata = new window.MediaMetadata({
-          title: 'Café com Deus • Meditação Diária',
-          artist: '1Convite',
-          album: 'A Palavra Viva',
-          artwork: [{ src: '/og-1convite.jpg', sizes: '1200x630', type: 'image/jpeg' }],
-        });
-        navigator.mediaSession.playbackState = 'playing';
-        navigator.mediaSession.setActionHandler('play', () => resumeNeuralSpeech());
-        navigator.mediaSession.setActionHandler('pause', () => pauseNeuralSpeech());
-        navigator.mediaSession.setActionHandler('stop', () => stopNeuralSpeech());
-      } catch (_) {}
-    }
-
+    attachMediaSession();
   } catch (error) {
-    console.warn('[NeuralTTS] Backend indisponível ou offline. Ativando voz nativa de fallback:', error);
-    speakWithBestNativeVoice(text, sessionId, onEnd, onError);
+    if (sessionId === currentSessionId) {
+      stopNeuralSpeech();
+      if (onError) onError(error);
+    }
   }
 }
 
-/**
- * Pausa a reprodução atual
- */
+export function seekNeuralSpeech(percent) {
+  if (!currentAudio || !currentAudio.duration || isNaN(currentAudio.duration)) return;
+  const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+  currentAudio.currentTime = (clamped / 100) * currentAudio.duration;
+}
+
 export function pauseNeuralSpeech() {
   isPausedInternal = true;
+  if (introTimerId) {
+    clearTimeout(introTimerId);
+    introTimerId = null;
+  }
   if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
     try { navigator.mediaSession.playbackState = 'paused'; } catch (_) {}
   }
@@ -243,37 +404,32 @@ export function pauseNeuralSpeech() {
   if (currentAmbientAudio) {
     try { currentAmbientAudio.pause(); } catch (_) {}
   }
-  if (typeof window !== 'undefined' && window.speechSynthesis) {
-    try { window.speechSynthesis.pause(); } catch (_) {}
-  }
 }
 
-/**
- * Retoma a reprodução pausada
- */
 export function resumeNeuralSpeech() {
   isPausedInternal = false;
   if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
     try { navigator.mediaSession.playbackState = 'playing'; } catch (_) {}
   }
-  if (currentAudio) {
-    try { currentAudio.play(); } catch (_) {}
-  }
   if (currentAmbientAudio) {
-    try { currentAmbientAudio.play(); } catch (_) {}
+    try { currentAmbientAudio.play().catch(() => {}); } catch (_) {}
   }
-  if (typeof window !== 'undefined' && window.speechSynthesis) {
-    try { window.speechSynthesis.resume(); } catch (_) {}
+  if (pendingIntroStart) {
+    const fn = pendingIntroStart;
+    pendingIntroStart = null;
+    fn();
+    return;
+  }
+  if (currentAudio) {
+    try { currentAudio.play().catch(() => {}); } catch (_) {}
   }
 }
 
-/**
- * Interrompe imediatamente qualquer áudio em execução
- */
 export function stopNeuralSpeech() {
   currentSessionId++;
   isPlayingInternal = false;
   isPausedInternal = false;
+  clearIntroTimer();
   if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
     try { navigator.mediaSession.playbackState = 'none'; } catch (_) {}
   }
@@ -292,17 +448,8 @@ export function stopNeuralSpeech() {
   }
 
   stopAmbientSound();
-
-  if (typeof window !== 'undefined' && window.speechSynthesis) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch (_) {}
-  }
 }
 
-/**
- * Retorna se o áudio neural está tocando no momento
- */
 export function isNeuralSpeaking() {
   return isPlayingInternal && !isPausedInternal;
 }

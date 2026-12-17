@@ -1,34 +1,64 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { renderCardToHD } from '../../utils/cardCanvasGenerator';
 import cafeData from '../../data/cafe_com_deus_365.json';
 import sinteseData from '../../data/cafeComDeusSintese365.json';
-import { playNeuralSpeech, stopNeuralSpeech, isNeuralSpeaking } from '../../services/neuralAudioPlayer';
+import {
+  CARD_BG_CATEGORIES,
+  CARD_BACKGROUNDS_LIBRARY,
+  CARD_FONT_PRESETS,
+  CARD_STYLE_PRESETS,
+  CARD_TEXT_COLORS,
+  getDailyReadyTemplates,
+} from '../../data/cardBackgroundsLibrary';
+import {
+  playMeditationAudio,
+  pauseNeuralSpeech,
+  resumeNeuralSpeech,
+  stopNeuralSpeech,
+  seekNeuralSpeech,
+} from '../../services/neuralAudioPlayer';
+import {
+  syncCurrentWeekAudio,
+  getWeekCacheStatus,
+  normalizeVoiceSlug,
+} from '../../services/weeklyAudioCache';
+import {
+  createDailyInvite,
+  fetchDailyInviteDashboard,
+  saveDailyInviteMeta,
+} from '../../services/dailyInviteService';
 import { markDailyJourneyCompleted } from '../../utils/dailyBadgeTracker';
-import { fetchUserModuleProgress, saveUserModuleProgress, readLocalModuleState, isPersistentUser } from '../../services/userProgressService';
+import {
+  fetchUserModuleProgress,
+  saveUserModuleProgress,
+  readLocalModuleState,
+  isPersistentUser,
+} from '../../services/userProgressService';
 import './CafeComDeusView.css';
 
-export default function CafeComDeusView({ 
-  onBack, 
-  isPremium = true, 
-  onOpenUpgrade, 
-  isDarkMode, 
-  onToggleDarkMode, 
+const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const GOAL_PRESETS = [3, 5, 7, 10];
+
+export default function CafeComDeusView({
+  onBack,
+  isPremium = true,
+  onOpenUpgrade,
+  isDarkMode,
   initialStep = 1,
   onNavigateTemplo,
-  userEmail = ''
+  userEmail = '',
+  userName = '',
 }) {
-  // Calcula o dia atual do ano (1 a 365)
+  const currentYear = new Date().getFullYear();
+
   const getDayOfYear = () => {
     const now = new Date();
     const start = new Date(now.getFullYear(), 0, 0);
     const diff = now - start;
-    const oneDay = 1000 * 60 * 60 * 24;
-    const day = Math.floor(diff / oneDay);
-    return Math.max(1, Math.min(365, day));
+    return Math.max(1, Math.min(365, Math.floor(diff / 86400000)));
   };
 
-  // Converte número do dia (1 a 365) para a data real do calendário
-  const getDateInfo = (dayNum, year = new Date().getFullYear()) => {
+  const getDateInfo = (dayNum, year = currentYear) => {
     const date = new Date(year, 0, dayNum);
     const weekday = date.toLocaleDateString('pt-BR', { weekday: 'long' });
     const day = date.getDate();
@@ -39,13 +69,22 @@ export default function CafeComDeusView({
       formatted: `${capWeekday}, ${day} de ${capMonth}`,
       short: `${day} de ${capMonth}`,
       dayMonth: `${day} ${month.substring(0, 3)}`,
-      headerTag: `${day} DE ${capMonth.toUpperCase()}`
+      headerTag: `${day} DE ${capMonth.toUpperCase()}`,
     };
   };
 
   const todayDayNumber = getDayOfYear();
   const [selectedDay, setSelectedDay] = useState(todayDayNumber);
-  const [currentStep, setCurrentStep] = useState(initialStep || 1); // 1 = Meditação, 2 = Síntese, 3 = Oração, 4 = Criar 1Convite
+  // 1 = Meditação & Oração | 2 = Criar 1Convite (Studio) | 3 = Minha Meta (Próximo)
+  const [currentStep, setCurrentStep] = useState(() => {
+    const s = Number(initialStep) || 1;
+    return Math.max(1, Math.min(3, s));
+  });
+
+  useEffect(() => {
+    const s = Number(initialStep);
+    if (s >= 1 && s <= 3) setCurrentStep(s);
+  }, [initialStep]);
 
   const [completedDays, setCompletedDays] = useState(() => {
     const saved = readLocalModuleState(userEmail, 'cafe_com_deus', null, ['cafe-com-deus-completed']);
@@ -59,57 +98,180 @@ export default function CafeComDeusView({
     let cancelled = false;
     fetchUserModuleProgress(userEmail, 'cafe_com_deus').then((cloudData) => {
       if (cancelled || !cloudData) return;
-      const cloudDays = Array.isArray(cloudData) ? cloudData : (Array.isArray(cloudData.completedDays) ? cloudData.completedDays : []);
+      const cloudDays = Array.isArray(cloudData)
+        ? cloudData
+        : Array.isArray(cloudData.completedDays)
+        ? cloudData.completedDays
+        : [];
       setCompletedDays((prev) => {
         const merged = Array.from(new Set([...(prev || []), ...cloudDays]));
-        try { localStorage.setItem('cafe-com-deus-completed', JSON.stringify(merged)); } catch {}
+        try {
+          localStorage.setItem('cafe-com-deus-completed', JSON.stringify(merged));
+        } catch {}
         if (merged.length !== cloudDays.length) {
           saveUserModuleProgress(userEmail, 'cafe_com_deus', { completedDays: merged });
         }
         return merged;
       });
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [userEmail]);
 
   const [showCalendar, setShowCalendar] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(() => new Date(2026, 0, todayDayNumber).getMonth());
-  const [showAudioOptions, setShowAudioOptions] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(currentYear, 0, todayDayNumber).getMonth());
 
-  // Estados do Player de Áudio Neural
-  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
-  const [isAudioLoading, setIsAudioLoading] = useState(false);
+  // ── ESTADOS DO PLAYER DE ÁUDIO PRÉ-GRAVADO + CACHE SEMANAL ──
+  const [selectedVoice, setSelectedVoice] = useState('pt-BR-FranciscaNeural');
+  const [ambientPiano, setAmbientPiano] = useState(true);
+  const [showAudioOptions, setShowAudioOptions] = useState(false);
+  const [audioPhase, setAudioPhase] = useState('idle'); // 'idle' | 'loading' | 'intro' | 'playing' | 'paused' | 'error'
+  const [audioErrorMsg, setAudioErrorMsg] = useState('');
   const [audioProgress, setAudioProgress] = useState(0);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
-  const [selectedVoice, setSelectedVoice] = useState('pt-BR-FranciscaNeural');
-  const [ambientPiano, setAmbientPiano] = useState(true);
+  const [weekCacheInfo, setWeekCacheInfo] = useState({ cachedCount: 0, totalDays: 7, syncing: false, weekKey: '' });
 
-  // Estados do Estúdio 1Convite (Passo 4)
-  const [cardFormat, setCardFormat] = useState('square'); // 'square' (1:1) ou 'story' (9:16)
-  const [cardSelectedIntent, setCardSelectedIntent] = useState('palavra'); // 'palavra', 'cafe', 'treino', 'igreja', 'custom'
-  const [cardCustomText, setCardCustomText] = useState('');
-  const [cardSelectedBg, setCardSelectedBg] = useState(0);
+  // ── ESTADOS DO PASSO 2: STUDIO 1CONVITE UNIFICADO ──
+  const currentMeditation = useMemo(
+    () => cafeData.find((item) => item.day === selectedDay) || cafeData[0],
+    [selectedDay]
+  );
+  const currentSintese = useMemo(
+    () => sinteseData.find((item) => item.day === selectedDay) || sinteseData[0],
+    [selectedDay]
+  );
+  const dailyTemplates = useMemo(
+    () => getDailyReadyTemplates(selectedDay, currentMeditation, currentSintese),
+    [selectedDay, currentMeditation, currentSintese]
+  );
+
+  const [selectedTemplateId, setSelectedTemplateId] = useState('palavra');
+  const [cardFormat, setCardFormat] = useState('square'); // 'square' | 'story'
+  const [cardTag, setCardTag] = useState('');
+  const [cardText, setCardText] = useState('');
+  const [cardRef, setCardRef] = useState('');
+  const [cardBgId, setCardBgId] = useState('');
+  const [bgCategoryFilter, setBgCategoryFilter] = useState('todos');
+  const [cardFontId, setCardFontId] = useState('serif');
+  const [cardStyleId, setCardStyleId] = useState('glass');
+  const [cardColorId, setCardColorId] = useState('white');
+  const [cardFontScale, setCardFontScale] = useState(1);
+  const [cardOverlayOpacity, setCardOverlayOpacity] = useState(0.56);
+  const [showCustomizePanel, setShowCustomizePanel] = useState(false);
+  const [recipientName, setRecipientName] = useState('');
   const [isGeneratingCard, setIsGeneratingCard] = useState(false);
-  const cardPreviewRef = useRef(null);
+  const [lastShareFeedback, setLastShareFeedback] = useState('');
 
-  // Interrompe o áudio ao trocar de dia ou passo
+  // Aplica o modelo pronto selecionado sempre que mudar o dia ou o modelo
+  const applyDailyTemplate = useCallback((tpl) => {
+    if (!tpl) return;
+    setSelectedTemplateId(tpl.id);
+    setCardTag(tpl.tag);
+    setCardText(tpl.text);
+    setCardRef(tpl.ref);
+    setCardBgId(tpl.bg?.id || CARD_BACKGROUNDS_LIBRARY[0].id);
+    setCardStyleId(tpl.cardStyle || 'glass');
+    setCardFontId(tpl.fontPreset || 'serif');
+  }, []);
+
+  useEffect(() => {
+    const match = dailyTemplates.find((t) => t.id === selectedTemplateId) || dailyTemplates[0];
+    applyDailyTemplate(match);
+  }, [selectedDay]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── ESTADOS DO PASSO 3: MINHA META & PAINEL DO PRÓXIMO ──
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [goalPeriod, setGoalPeriod] = useState('semanal');
+  const [goalTarget, setGoalTarget] = useState(5);
+  const [goalFocusNote, setGoalFocusNote] = useState('');
+  const [goalSavedToast, setGoalSavedToast] = useState(false);
+  const [periodStats, setPeriodStats] = useState({ sent: 0, clicked: 0, viewed: 0, listened: 0, responded: 0 });
+  const [allTimeStats, setAllTimeStats] = useState({ sent: 0, clicked: 0, viewed: 0, listened: 0, responded: 0 });
+  const [recentInvites, setRecentInvites] = useState([]);
+
+  const loadMissionDashboard = useCallback(async () => {
+    setDashboardLoading(true);
+    try {
+      const data = await fetchDailyInviteDashboard(userEmail);
+      if (data?.meta) {
+        setGoalPeriod(data.meta.period || 'semanal');
+        setGoalTarget(Number(data.meta.target_count) || 5);
+        setGoalFocusNote(data.meta.focus_note || '');
+      }
+      if (data?.periodStats) setPeriodStats(data.periodStats);
+      if (data?.allTimeStats) setAllTimeStats(data.allTimeStats);
+      if (Array.isArray(data?.recentInvites)) setRecentInvites(data.recentInvites);
+    } finally {
+      setDashboardLoading(false);
+    }
+  }, [userEmail]);
+
+  useEffect(() => {
+    if (currentStep === 3) {
+      loadMissionDashboard();
+    }
+  }, [currentStep, loadMissionDashboard]);
+
+  // Sincronização silenciosa do cache semanal (7 dias no celular, limpando semanas anteriores)
+  useEffect(() => {
+    let cancelled = false;
+    const slug = normalizeVoiceSlug(selectedVoice);
+
+    getWeekCacheStatus(selectedDay, slug).then((status) => {
+      if (cancelled) return;
+      setWeekCacheInfo({
+        cachedCount: status.cachedDays.length,
+        totalDays: status.totalDays,
+        syncing: !status.ready,
+        weekKey: status.weekKey,
+      });
+
+      if (!status.ready) {
+        syncCurrentWeekAudio(selectedDay, slug, (prog) => {
+          if (cancelled) return;
+          setWeekCacheInfo({
+            cachedCount: prog.completed,
+            totalDays: prog.total,
+            syncing: prog.completed < prog.total,
+            weekKey: prog.weekKey,
+          });
+        }).then((finalStatus) => {
+          if (cancelled) return;
+          setWeekCacheInfo({
+            cachedCount: finalStatus.cachedDays.length,
+            totalDays: finalStatus.totalDays,
+            syncing: false,
+            weekKey: finalStatus.weekKey,
+          });
+        });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDay, selectedVoice]);
+
+  // Interrompe áudio ao trocar de dia, passo ou sair da tela
   useEffect(() => {
     stopNeuralSpeech();
-    setIsAudioPlaying(false);
-    setIsAudioLoading(false);
+    setAudioPhase('idle');
+    setAudioErrorMsg('');
     setAudioProgress(0);
     setAudioCurrentTime(0);
     setAudioDuration(0);
-  }, [selectedDay, currentStep]);
+  }, [selectedDay, currentStep, selectedVoice]);
 
-  // Limpeza de áudio ao sair da tela
   useEffect(() => {
-    return () => {
-      stopNeuralSpeech();
-    };
+    return () => stopNeuralSpeech();
   }, []);
+
+  const currentDateInfo = getDateInfo(selectedDay);
+  const prevDateInfo = selectedDay > 1 ? getDateInfo(selectedDay - 1) : null;
+  const nextDateInfo = selectedDay < 365 ? getDateInfo(selectedDay + 1) : null;
+  const isCompleted = completedDays.includes(selectedDay);
 
   const formatAudioTime = (sec) => {
     if (!sec || isNaN(sec)) return '00:00';
@@ -118,326 +280,271 @@ export default function CafeComDeusView({
     return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  // Informações de data do dia selecionado
-  const currentDateInfo = getDateInfo(selectedDay);
-  const prevDateInfo = selectedDay > 1 ? getDateInfo(selectedDay - 1) : null;
-  const nextDateInfo = selectedDay < 365 ? getDateInfo(selectedDay + 1) : null;
-
-  // Busca a meditação e a síntese correspondentes
-  const currentMeditation = cafeData.find(item => item.day === selectedDay) || cafeData[0];
-  const currentSintese = sinteseData.find(item => item.day === selectedDay) || sinteseData[0];
-
-  const isCompleted = completedDays.includes(selectedDay);
-
-  // Acervo Curado de Imagens em Alta Resolução (Pelo menos 2 para cada categoria)
-  const CARD_BACKGROUNDS = [
-    // Categoria 1: Palavra de Hoje (2 imagens)
-    {
-      id: 'palavra_montanhas',
-      label: 'Montanhas & Alvorada',
-      category: 'palavra',
-      type: 'image',
-      url: '/assets/feed/hero_mountains.jpg'
-    },
-    {
-      id: 'palavra_biblia',
-      label: 'Bíblia & Luz Sagrada',
-      category: 'palavra',
-      type: 'image',
-      url: '/assets/feed/palavra_biblia.jpg'
-    },
-    // Categoria 2: Café & Conversa (2 imagens)
-    {
-      id: 'cafe_xicara',
-      label: 'Xícara Artesanal',
-      category: 'cafe',
-      type: 'image',
-      url: '/assets/feed/cafe_xicara.jpg'
-    },
-    {
-      id: 'cafe_conversa',
-      label: 'Café & Comunhão',
-      category: 'cafe',
-      type: 'image',
-      url: '/assets/feed/cafe_conversa.jpg'
-    },
-    // Categoria 3: Cuidar do Templo (2 imagens)
-    {
-      id: 'templo_atleta',
-      label: 'Atleta no Cume',
-      category: 'treino',
-      type: 'image',
-      url: '/assets/feed/treino_templo.jpg'
-    },
-    {
-      id: 'templo_saude',
-      label: 'Saúde & Vitalidade',
-      category: 'treino',
-      type: 'image',
-      url: '/assets/feed/templo_saude.jpg'
-    },
-    // Categoria 4: Igreja & Fé (2 imagens)
-    {
-      id: 'igreja_santuario',
-      label: 'Santuário Sagrado',
-      category: 'igreja',
-      type: 'image',
-      url: '/assets/feed/igreja_santuario.jpg'
-    },
-    {
-      id: 'igreja_adoracao',
-      label: 'Celebração & Fé',
-      category: 'igreja',
-      type: 'image',
-      url: '/assets/feed/igreja_adoracao.jpg'
-    },
-    // Gradientes Cinematográficos de Estúdio
-    {
-      id: 'dourado',
-      label: 'Dourado Real',
-      category: 'custom',
-      type: 'gradient',
-      colors: ['#2A1D0D', '#0F0A04'],
-      css: 'linear-gradient(145deg, #2A1D0D 0%, #150E05 100%)'
-    },
-    {
-      id: 'purpura',
-      label: 'Púrpura Celestial',
-      category: 'custom',
-      type: 'gradient',
-      colors: ['#221040', '#0A0414'],
-      css: 'linear-gradient(145deg, #221040 0%, #0A0414 100%)'
-    }
-  ];
-
-  const activeBg = CARD_BACKGROUNDS[cardSelectedBg] || CARD_BACKGROUNDS[0];
-
-  // Filtra fundos da categoria ativa com destaque
-  const categoryBgs = CARD_BACKGROUNDS.filter(bg => 
-    cardSelectedIntent === 'custom' ? true : bg.category === cardSelectedIntent || bg.category === 'custom'
-  );
-
-  // Troca de intenção com seleção automática do fundo temático correspondente
-  const handleSelectIntent = (intentKey) => {
-    setCardSelectedIntent(intentKey);
-    const firstMatchIdx = CARD_BACKGROUNDS.findIndex(bg => bg.category === intentKey);
-    if (firstMatchIdx !== -1) {
-      setCardSelectedBg(firstMatchIdx);
-    }
-  };
-
-  // Textos para o Card baseado na intenção escolhida
-  const getCardContent = () => {
-    switch (cardSelectedIntent) {
-      case 'cafe':
-        return {
-          title: 'CONVITE PARA UM CAFÉ',
-          text: 'Que tal a gente tomar um café hoje ou esses dias para colocar a conversa em dia? Você é muito especial para mim.',
-          ref: '1Convite • Relacionamento Intencional'
-        };
-      case 'treino':
-        return {
-          title: 'CUIDADO DO TEMPLO',
-          text: 'Cuidar da saúde e do corpo é honrar o Templo do Espírito. Bora treinar ou fazer uma caminhada juntos?',
-          ref: '1Convite • Saúde & Vitalidade'
-        };
-      case 'igreja':
-        return {
-          title: 'CONVITE ESPECIAL',
-          text: 'Gostaria muito de te fazer um convite: vamos comigo à igreja neste fim de semana? Adoraria ter a sua companhia na casa de Deus.',
-          ref: '1Convite • Comunhão & Fé'
-        };
-      case 'custom':
-        return {
-          title: 'MENSAGEM DO CORAÇÃO',
-          text: cardCustomText || 'Escreva aqui a sua mensagem de carinho ou convite especial...',
-          ref: '1Convite'
-        };
-      case 'palavra':
-      default:
-        return {
-          title: 'A PALAVRA DE HOJE',
-          text: currentMeditation.verse,
-          ref: currentMeditation.title
-        };
-    }
-  };
-
-  const cardContent = getCardContent();
-
-  const startAudioPlayback = (voiceToUse = selectedVoice, stepToUse = currentStep, ambientToUse = ambientPiano) => {
-    stopNeuralSpeech();
-    let textToSpeak = '';
-    
-    if (stepToUse === 3) {
-      // Passo 3: Oração Guiada
-      textToSpeak = `Oração do 1Convite para hoje. ${currentMeditation.prayer || currentSintese.oracao_sintese || 'Senhor Deus, abençoa este dia, enche o meu coração de paz e usa a minha vida como um instrumento de amor e convite para alcançar o próximo. Em nome de Jesus, amém.'}`;
-    } else {
-      // Passo 1: Meditação Diária
-      textToSpeak = `Café com Deus. ${currentMeditation.title}. Versículo bíblico: ${currentMeditation.verse}. ${currentMeditation.body}`;
-    }
-
-    setIsAudioLoading(true);
-    setIsAudioPlaying(true);
-    setAudioProgress(0);
-
-    playNeuralSpeech(textToSpeak, {
-      voice: voiceToUse,
-      rate: '-4%',
-      ambient: ambientToUse,
-      ambientVolume: 0.12,
-      onStart: () => {
-        setIsAudioLoading(false);
-        setIsAudioPlaying(true);
-      },
-      onProgress: (current, duration, percent) => {
-        setAudioCurrentTime(current);
-        setAudioDuration(duration);
-        setAudioProgress(percent);
-      },
-      onEnd: () => {
-        setIsAudioPlaying(false);
-        setIsAudioLoading(false);
-        setAudioProgress(100);
-      },
-      onError: () => {
-        setIsAudioPlaying(false);
-        setIsAudioLoading(false);
+  const toggleDayCompletion = (dayToToggle = selectedDay) => {
+    setCompletedDays((prev) => {
+      const isAdding = !prev.includes(dayToToggle);
+      const updated = isAdding
+        ? [...prev, dayToToggle]
+        : prev.filter((d) => d !== dayToToggle);
+      try {
+        localStorage.setItem('cafe-com-deus-completed', JSON.stringify(updated));
+      } catch {}
+      if (isPersistentUser(userEmail)) {
+        saveUserModuleProgress(userEmail, 'cafe_com_deus', { completedDays: updated });
       }
+      if (isAdding && dayToToggle === todayDayNumber) {
+        markDailyJourneyCompleted('cafe');
+      }
+      return updated;
     });
   };
 
-  const togglePlayAudio = () => {
-    if (isAudioPlaying) {
-      stopNeuralSpeech();
-      setIsAudioPlaying(false);
-      setIsAudioLoading(false);
+  // Monta roteiro completo de fallback (Meditação + Aplicação + Oração)
+  const buildFullNarrationFallback = () => {
+    const parts = [
+      currentMeditation?.title ? `${currentMeditation.title}.` : '',
+      currentMeditation?.verse ? `Palavra do dia: ${currentMeditation.verse}.` : '',
+      currentMeditation?.reflection || '',
+      currentSintese?.aplicacao
+        ? `Para viver hoje: ${currentSintese.aplicacao}.`
+        : currentSintese?.sintese
+        ? `Para guardar no coração: ${currentSintese.sintese}.`
+        : '',
+      currentMeditation?.prayer ? `Vamos orar juntos. ${currentMeditation.prayer}` : '',
+    ];
+    return parts.filter(Boolean).join(' ');
+  };
+
+  const handleTogglePlayMeditation = () => {
+    if (audioPhase === 'playing' || audioPhase === 'intro') {
+      pauseNeuralSpeech();
+      setAudioPhase('paused');
       return;
     }
-    startAudioPlayback(selectedVoice, currentStep, ambientPiano);
+    if (audioPhase === 'paused') {
+      resumeNeuralSpeech();
+      setAudioPhase('playing');
+      return;
+    }
+
+    setAudioErrorMsg('');
+    setAudioPhase('loading');
+
+    playMeditationAudio({
+      day: selectedDay,
+      voice: selectedVoice,
+      fallbackText: buildFullNarrationFallback(),
+      title: `${currentMeditation?.title || 'Reflexão Diária'} • 1Convite`,
+      ambient: ambientPiano,
+      ambientVolume: 0.11,
+      introDelayMs: 3500,
+      onLoading: (isLoad) => {
+        if (isLoad) setAudioPhase('loading');
+      },
+      onIntro: () => {
+        setAudioPhase('intro');
+      },
+      onStart: () => {
+        setAudioPhase('playing');
+      },
+      onProgress: (cur, dur, pct) => {
+        setAudioCurrentTime(cur);
+        setAudioDuration(dur);
+        setAudioProgress(pct);
+      },
+      onEnd: () => {
+        setAudioPhase('idle');
+        setAudioProgress(100);
+        if (!completedDays.includes(selectedDay)) {
+          toggleDayCompletion(selectedDay);
+        }
+      },
+      onError: (err) => {
+        setAudioPhase('error');
+        setAudioErrorMsg(err?.message || 'Não foi possível carregar o áudio agora. Tente novamente.');
+      },
+    });
   };
 
-  const handleSelectVoice = (voiceKey) => {
-    setSelectedVoice(voiceKey);
-    if (isAudioPlaying) {
-      startAudioPlayback(voiceKey, currentStep, ambientPiano);
-    }
-  };
-
-  const toggleComplete = () => {
-    const nextDone = !isCompleted;
-    let updated;
-    if (isCompleted) {
-      updated = completedDays.filter(d => d !== selectedDay);
-    } else {
-      updated = [...completedDays, selectedDay];
-    }
-    setCompletedDays(updated);
-    try {
-      localStorage.setItem('cafe-com-deus-completed', JSON.stringify(updated));
-    } catch (e) {
-      console.error(e);
-    }
-    saveUserModuleProgress(userEmail, 'cafe_com_deus', { completedDays: updated });
-    markDailyJourneyCompleted(nextDone);
-  };
-
-  const handlePrev = () => {
-    if (selectedDay > 1) {
-      setSelectedDay(selectedDay - 1);
-      setCurrentStep(1);
-    }
-  };
-
-  const handleNext = () => {
-    if (selectedDay < 365) {
-      setSelectedDay(selectedDay + 1);
-      setCurrentStep(1);
-    }
-  };
-
-  const goToStep = (step) => {
+  const handleStopAudio = () => {
     stopNeuralSpeech();
-    setIsAudioPlaying(false);
-    setCurrentStep(step);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setAudioPhase('idle');
+    setAudioProgress(0);
+    setAudioCurrentTime(0);
   };
 
-  // Exportação e Download do Card em Alta Definição (1080p Nativo)
-  const handleExportCard = async (shareMode = 'download') => {
-    if (isGeneratingCard) return;
+  const handleSeekBarClick = (e) => {
+    if (!audioDuration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    seekNeuralSpeech(pct);
+    setAudioProgress(pct);
+  };
+
+  // ── HELPERS DO PASSO 2 (STUDIO UNIFICADO) ──
+  const activeBg = useMemo(
+    () => CARD_BACKGROUNDS_LIBRARY.find((b) => b.id === cardBgId) || CARD_BACKGROUNDS_LIBRARY[0],
+    [cardBgId]
+  );
+  const activeFont = useMemo(
+    () => CARD_FONT_PRESETS.find((f) => f.id === cardFontId) || CARD_FONT_PRESETS[0],
+    [cardFontId]
+  );
+  const activeColor = useMemo(
+    () => CARD_TEXT_COLORS.find((c) => c.id === cardColorId) || CARD_TEXT_COLORS[0],
+    [cardColorId]
+  );
+  const filteredBgs = useMemo(() => {
+    if (bgCategoryFilter === 'todos') return CARD_BACKGROUNDS_LIBRARY;
+    return CARD_BACKGROUNDS_LIBRARY.filter((b) => b.category === bgCategoryFilter);
+  }, [bgCategoryFilter]);
+
+  const generateCurrentCardHD = async () => {
+    return renderCardToHD({
+      format: cardFormat,
+      bg: activeBg,
+      content: {
+        tag: cardTag || '1CONVITE',
+        text: cardText,
+        ref: cardRef,
+        date: currentDateInfo.headerTag,
+        senderName: userName || '',
+      },
+      style: {
+        cardStyle: cardStyleId,
+        fontFamily: activeFont.canvasFont,
+        fontItalic: activeFont.italic,
+        fontScale: cardFontScale,
+        textColor: activeColor.color,
+        accentColor: activeColor.accent,
+        overlayOpacity: cardOverlayOpacity,
+      },
+    });
+  };
+
+  const handleDownloadCard = async () => {
     setIsGeneratingCard(true);
     try {
-      const dataUrl = await renderCardToHD({
-        format: cardFormat,
-        bg: activeBg,
-        content: {
-          tag: cardContent.title,
-          date: currentDateInfo.short,
-          text: cardContent.text,
-          ref: cardContent.ref,
-          link: '1convite.com.br'
-        }
-      });
-
-      if (shareMode === 'share') {
-        const cleanQuote = String(cardContent.text || '').replace(/^["“”]+|["“”]+$/g, '').trim();
-        const shareText = `*${cardContent.title}* (${currentDateInfo.short})\n\n“${cleanQuote}”\n\n${cardContent.ref ? `_${cardContent.ref}_\n\n` : ''}Acesse a meditação completa e a Bíblia em áudio: https://1convite.com.br`;
-
-        // Tenta compartilhar imagem nativamente se o dispositivo suportar Web Share API de arquivos
-        let sharedNatively = false;
-        if (navigator.share && navigator.canShare) {
-          try {
-            const res = await fetch(dataUrl);
-            const blob = await res.blob();
-            const file = new File([blob], `1convite-${cardFormat}-dia-${selectedDay}.jpg`, { type: 'image/jpeg' });
-            if (navigator.canShare({ files: [file] })) {
-              await navigator.share({
-                files: [file],
-                title: '1Convite',
-                text: shareText
-              });
-              sharedNatively = true;
-            }
-          } catch (shareErr) {
-            console.log('[Native share skipped]:', shareErr);
-          }
-        }
-
-        // Se não compartilhou nativamente com arquivo, baixa a imagem HD e abre o WhatsApp com o texto
-        if (!sharedNatively) {
-          downloadDataUrl(dataUrl);
-          const encodedText = encodeURIComponent(shareText);
-          const whatsappUrl = `https://api.whatsapp.com/send?text=${encodedText}`;
-          window.open(whatsappUrl, '_blank');
-        }
-      } else {
-        downloadDataUrl(dataUrl);
-      }
-    } catch (err) {
-      console.error('[Card Export Error]:', err);
+      const dataUrl = await generateCurrentCardHD();
+      const link = document.createElement('a');
+      link.download = `1convite-dia-${selectedDay}-${cardFormat}.jpg`;
+      link.href = dataUrl;
+      link.click();
+      setLastShareFeedback('Imagem HD salva no seu aparelho!');
+      setTimeout(() => setLastShareFeedback(''), 3500);
     } finally {
       setIsGeneratingCard(false);
     }
   };
 
-  const downloadDataUrl = (dataUrl) => {
-    const link = document.createElement('a');
-    link.download = `1convite-${cardFormat}-hd-dia-${selectedDay}.jpg`;
-    link.href = dataUrl;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+  const handleSendTrackedInvite = async (channel = 'whatsapp') => {
+    setIsGeneratingCard(true);
+    try {
+      // 1. Registra o convite rastreável no backend (Turso)
+      const created = await createDailyInvite({
+        userEmail,
+        senderName: userName || 'Um amigo no 1Convite',
+        recipientName: recipientName.trim(),
+        dayNumber: selectedDay,
+        templateId: selectedTemplateId,
+        tag: cardTag || '1CONVITE',
+        title: currentMeditation?.title || 'Reflexão Diária',
+        quoteText: cardText,
+        verseRef: cardRef,
+        bgId: activeBg.id,
+        bgUrl: activeBg.type === 'image' ? activeBg.url : '',
+        channel,
+      });
+
+      const shareUrl = created?.shareUrl || 'https://1convite.com.br';
+      const greeting = recipientName.trim()
+        ? `Oi ${recipientName.trim()}, lembrei de você hoje!`
+        : 'Oi! Lembrei de você hoje!';
+      const shareMessage = `${greeting}\n\n“${cardText}”\n${cardRef ? `— ${cardRef}\n` : ''}\nAbra seu convite especial e ouça a reflexão de hoje:\n${shareUrl}`;
+
+      // 2. Gera imagem HD e tenta compartilhar nativamente (se channel === 'native') ou abre WhatsApp
+      if (channel === 'native' && typeof navigator !== 'undefined' && navigator.share) {
+        try {
+          const dataUrl = await generateCurrentCardHD();
+          const res = await fetch(dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], `1convite-dia-${selectedDay}.jpg`, { type: 'image/jpeg' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: '1Convite para Você',
+              text: shareMessage,
+              files: [file],
+            });
+          } else {
+            await navigator.share({ title: '1Convite para Você', text: shareMessage, url: shareUrl });
+          }
+        } catch (_) {
+          // Usuário cancelou ou fallback para link copiado
+        }
+      } else if (channel === 'copy') {
+        await navigator.clipboard?.writeText(shareMessage);
+      } else {
+        // WhatsApp
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      }
+
+      setRecipientName('');
+      setLastShareFeedback(
+        channel === 'copy'
+          ? 'Link rastreável copiado! Contabilizado na sua Meta do Próximo.'
+          : 'Convite registrado! Acompanhe no Passo 3 quando a pessoa abrir ou responder.'
+      );
+      setTimeout(() => setLastShareFeedback(''), 5000);
+      loadMissionDashboard();
+    } finally {
+      setIsGeneratingCard(false);
+    }
+  };
+
+  const handleSaveGoal = async (nextPeriod = goalPeriod, nextTarget = goalTarget, nextNote = goalFocusNote) => {
+    setGoalPeriod(nextPeriod);
+    setGoalTarget(nextTarget);
+    setGoalFocusNote(nextNote);
+    await saveDailyInviteMeta(userEmail, {
+      period: nextPeriod,
+      targetCount: nextTarget,
+      focusNote: nextNote,
+    });
+    setGoalSavedToast(true);
+    setTimeout(() => setGoalSavedToast(false), 2600);
+    loadMissionDashboard();
+  };
+
+  // Dias do mês selecionado no calendário
+  const calendarDaysForMonth = useMemo(() => {
+    const list = [];
+    for (let d = 1; d <= 365; d++) {
+      const dt = new Date(currentYear, 0, d);
+      if (dt.getMonth() === calendarMonth) {
+        list.push({ dayOfYear: d, dayOfMonth: dt.getDate() });
+      }
+    }
+    return list;
+  }, [calendarMonth, currentYear]);
+
+  const goalProgressPct = Math.min(100, Math.round((periodStats.sent / Math.max(1, goalTarget)) * 100));
+
+  const formatShortDate = (iso) => {
+    if (!iso) return '';
+    try {
+      return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+    } catch {
+      return '';
+    }
   };
 
   return (
-    <div className="cafe-container animate-fade-in">
-      {/* Topo / Header */}
+    <div className={`cafe-container ${isDarkMode ? 'dark' : 'light'}`}>
+      {/* ── CABEÇALHO SUPERIOR ── */}
       <header className="cafe-header">
-        <button onClick={onBack} className="cafe-back-btn" aria-label="Voltar">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <button type="button" className="cafe-back-btn" onClick={onBack} aria-label="Voltar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
         </button>
@@ -445,20 +552,21 @@ export default function CafeComDeusView({
         <div className="cafe-title-wrap">
           <div className="cafe-badge">
             <span className="cafe-badge-dot" />
-            <span>JORNADA DIÁRIA 1CONVITE</span>
+            <span>{currentDateInfo.headerTag} • DIA {selectedDay}</span>
           </div>
-          <h1 className="cafe-main-title">Café com Deus</h1>
+          <h1 className="cafe-main-title">Reflexão Diária</h1>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button 
-            onClick={() => setShowCalendar(!showCalendar)} 
+        <div className="cafe-header-actions">
+          <button
+            type="button"
             className={`cafe-cal-btn ${showCalendar ? 'active' : ''}`}
-            aria-label="Abrir calendário"
-            title="Ver todos os 365 dias do ano"
+            onClick={() => setShowCalendar((v) => !v)}
+            aria-label="Abrir calendário dos 365 dias"
+            title="Calendário 365 Dias"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
               <line x1="16" y1="2" x2="16" y2="6" />
               <line x1="8" y1="2" x2="8" y2="6" />
               <line x1="3" y1="10" x2="21" y2="10" />
@@ -467,830 +575,831 @@ export default function CafeComDeusView({
         </div>
       </header>
 
-      {/* Calendário Real 2026 */}
-      {showCalendar && (() => {
-        const YEAR = 2026;
-        const monthNames = [
-          'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-          'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-        ];
-        const firstDayWeekday = new Date(YEAR, calendarMonth, 1).getDay();
-        const daysInMonth = new Date(YEAR, calendarMonth + 1, 0).getDate();
-        const getDayNumFromDate = (m, d) => {
-          const dt = new Date(YEAR, m, d);
-          const start = new Date(YEAR, 0, 0);
-          return Math.max(1, Math.min(365, Math.floor((dt - start) / (1000 * 60 * 60 * 24))));
-        };
-
-        return (
-          <div className="cafe-calendar-panel animate-scale-up">
-            <div className="cafe-calendar-header" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-              <button
-                type="button"
-                className="cafe-nav-arrow"
-                onClick={() => setCalendarMonth(m => Math.max(0, m - 1))}
-                disabled={calendarMonth === 0}
-                aria-label="Mês anterior"
-              >
-                ‹
-              </button>
-              <div style={{ textAlign: 'center' }}>
-                <h3 style={{ margin: 0 }}>{monthNames[calendarMonth]} {YEAR}</h3>
-                <span className="cafe-cal-sub">{completedDays.length} de 365 dias concluídos</span>
-              </div>
-              <button
-                type="button"
-                className="cafe-nav-arrow"
-                onClick={() => setCalendarMonth(m => Math.min(11, m + 1))}
-                disabled={calendarMonth === 11}
-                aria-label="Próximo mês"
-              >
-                ›
-              </button>
-            </div>
-
-            <div className="cafe-quick-actions">
-              <button
-                onClick={() => {
-                  const todayDt = new Date(YEAR, 0, todayDayNumber);
-                  setCalendarMonth(todayDt.getMonth());
-                  setSelectedDay(todayDayNumber);
-                  setCurrentStep(1);
-                  setShowCalendar(false);
-                }}
-                className="cafe-btn-today"
-              >
-                Ir para Hoje ({getDateInfo(todayDayNumber, YEAR).short})
-              </button>
-            </div>
-
-            <div className="cafe-weekdays-row">
-              {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((w, idx) => (
-                <span key={idx} className="cafe-weekday-label">{w}</span>
-              ))}
-            </div>
-
-            <div className="cafe-days-grid">
-              {Array.from({ length: firstDayWeekday }).map((_, idx) => (
-                <span key={`empty-${idx}`} />
-              ))}
-              {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(dayNumInMonth => {
-                const dayOfYear = getDayNumFromDate(calendarMonth, dayNumInMonth);
-                return (
-                  <button
-                    key={dayNumInMonth}
-                    onClick={() => { setSelectedDay(dayOfYear); setCurrentStep(1); setShowCalendar(false); }}
-                    className={`cafe-day-dot ${selectedDay === dayOfYear ? 'selected' : ''} ${completedDays.includes(dayOfYear) ? 'completed' : ''} ${dayOfYear === todayDayNumber ? 'is-today' : ''}`}
-                    title={`${dayNumInMonth} de ${monthNames[calendarMonth]} (Dia ${dayOfYear})`}
-                  >
-                    {dayNumInMonth}
-                  </button>
-                );
-              })}
-            </div>
+      {/* ── CALENDÁRIO 365 DIAS ── */}
+      {showCalendar && (
+        <div className="cafe-calendar-panel">
+          <div className="cafe-calendar-header">
+            <h3>Jornada 365 Dias ({completedDays.length}/365 concluídos)</h3>
+            <span className="cafe-cal-sub">Escolha qualquer dia para ouvir ou criar um convite</span>
           </div>
-        );
-      })()}
 
-      {/* Navegação Dia a Dia */}
-      <div className="cafe-nav-bar">
-        <button 
-          onClick={handlePrev} 
-          disabled={selectedDay <= 1} 
-          className="cafe-nav-arrow"
-          aria-label="Dia anterior"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-          <span>{prevDateInfo ? prevDateInfo.dayMonth : 'Início'}</span>
-        </button>
+          <div className="cafe-quick-actions">
+            <button
+              type="button"
+              className="cafe-btn-today"
+              onClick={() => {
+                setSelectedDay(todayDayNumber);
+                setCalendarMonth(new Date(currentYear, 0, todayDayNumber).getMonth());
+                setShowCalendar(false);
+              }}
+            >
+              Ir para Hoje ({getDateInfo(todayDayNumber).short})
+            </button>
+          </div>
 
-        <div className="cafe-current-indicator">
-          <span className="cafe-day-tag">
-            {selectedDay === todayDayNumber ? 'HOJE • ' : ''}{currentDateInfo.headerTag}
-          </span>
-          <span className="cafe-day-number-sub">DIA {selectedDay} / 365</span>
+          <div className="cafe-months-row">
+            {MONTHS_PT.map((m, idx) => (
+              <button
+                key={m}
+                type="button"
+                className={`cafe-month-pill ${calendarMonth === idx ? 'active' : ''}`}
+                onClick={() => setCalendarMonth(idx)}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
+          <div className="cafe-cal-days-grid">
+            {calendarDaysForMonth.map((item) => {
+              const isSel = item.dayOfYear === selectedDay;
+              const isDone = completedDays.includes(item.dayOfYear);
+              const isToday = item.dayOfYear === todayDayNumber;
+              return (
+                <button
+                  key={item.dayOfYear}
+                  type="button"
+                  className={`cafe-cal-day-btn ${isSel ? 'selected' : ''} ${isDone ? 'done' : ''} ${isToday ? 'today' : ''}`}
+                  onClick={() => {
+                    setSelectedDay(item.dayOfYear);
+                    setShowCalendar(false);
+                  }}
+                >
+                  {item.dayOfMonth}
+                </button>
+              );
+            })}
+          </div>
         </div>
+      )}
 
-        <button 
-          onClick={handleNext} 
-          disabled={selectedDay >= 365} 
-          className="cafe-nav-arrow"
-          aria-label="Próximo dia"
-        >
-          <span>{nextDateInfo ? nextDateInfo.dayMonth : 'Fim'}</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 18l6-6-6-6" />
-          </svg>
-        </button>
-      </div>
-
-      {/* ════════════ STEPPER VISUAL DA JORNADA (4 PASSOS) ════════════ */}
-      <nav className="cafe-stepper-wrap" aria-label="Progresso da Jornada Diária">
-        <button
-          onClick={() => goToStep(1)}
-          className={`cafe-step-item ${currentStep === 1 ? 'is-active' : ''} ${currentStep > 1 ? 'is-passed' : ''}`}
-          title="1. Meditação da Palavra"
-        >
-          <div className="cafe-step-circle">{currentStep > 1 ? '✓' : '1'}</div>
-          <span className="cafe-step-label">1. Meditação</span>
-        </button>
-
-        <div className={`cafe-step-line ${currentStep >= 2 ? 'is-passed' : ''}`} />
-
-        <button
-          onClick={() => goToStep(2)}
-          className={`cafe-step-item ${currentStep === 2 ? 'is-active' : ''} ${currentStep > 2 ? 'is-passed' : ''}`}
-          title="2. Síntese e Prática"
-        >
-          <div className="cafe-step-circle">{currentStep > 2 ? '✓' : '2'}</div>
-          <span className="cafe-step-label">2. Síntese</span>
-        </button>
-
-        <div className={`cafe-step-line ${currentStep >= 3 ? 'is-passed' : ''}`} />
-
-        <button
-          onClick={() => goToStep(3)}
-          className={`cafe-step-item ${currentStep === 3 ? 'is-active' : ''} ${currentStep > 3 ? 'is-passed' : ''}`}
-          title="3. Oração e Selagem"
-        >
-          <div className="cafe-step-circle">{currentStep > 3 ? '✓' : '3'}</div>
-          <span className="cafe-step-label">3. Oração</span>
-        </button>
-
-        <div className={`cafe-step-line ${currentStep >= 4 ? 'is-passed' : ''}`} />
-
-        <button
-          onClick={() => goToStep(4)}
-          className={`cafe-step-item ${currentStep === 4 ? 'is-active' : ''}`}
-          title="4. Criar Card 1Convite"
-        >
-          <div className="cafe-step-circle">4</div>
-          <span className="cafe-step-label">4. 1Convite</span>
-        </button>
+      {/* ── STEPPER DE 3 PASSOS UNIFICADOS ── */}
+      <nav className="cafe-steps-3" aria-label="Etapas da Reflexão Diária">
+        {[
+          {
+            step: 1,
+            label: 'Meditação',
+            sub: 'Palavra & Oração',
+            icon: (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+              </svg>
+            ),
+          },
+          {
+            step: 2,
+            label: '1Convite',
+            sub: 'Criar & Enviar',
+            icon: (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <polyline points="21 15 16 10 5 21" />
+              </svg>
+            ),
+          },
+          {
+            step: 3,
+            label: 'Minha Meta',
+            sub: 'Alcançar o Próximo',
+            icon: (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="5" />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              </svg>
+            ),
+          },
+        ].map((item) => (
+          <button
+            key={item.step}
+            type="button"
+            className={`cafe-step3-btn ${currentStep === item.step ? 'active' : ''}`}
+            onClick={() => setCurrentStep(item.step)}
+          >
+            <span className="cafe-step3-num">{item.step}</span>
+            <span className="cafe-step3-icon">{item.icon}</span>
+            <span className="cafe-step3-title">{item.label}</span>
+            <span className="cafe-step3-sub">{item.sub}</span>
+          </button>
+        ))}
       </nav>
 
-      {/* ════════════ PASSO 1: MEDITAÇÃO CAFÉ COM DEUS ════════════ */}
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      {/* PASSO 1: MEDITAÇÃO COMPLETA + PENSAMENTO PRÁTICO + ORAÇÃO      */}
+      {/* ═══════════════════════════════════════════════════════════════ */}
       {currentStep === 1 && (
-        <div className="cafe-step-content animate-fade-in">
-          {/* Player Devocional Limpo */}
-          <section className="cafe-audio-card" aria-label="Player de Áudio Devocional">
-            <div className="cafe-audio-main-row" style={{ marginBottom: '8px' }}>
+        <section className="cafe-step-panel">
+          {/* Player Unificado Pré-Gravado + Cache Semanal + Piano Intro */}
+          <div className="cafe-audio-card-v2">
+            <div className="cafe-audio-top-row">
               <button
-                onClick={togglePlayAudio}
-                className={`cafe-audio-play-btn ${isAudioLoading ? 'is-loading' : ''}`}
-                aria-label={isAudioPlaying ? 'Pausar áudio' : 'Ouvir meditação'}
-                title={isAudioPlaying ? 'Pausar narração' : 'Ouvir meditação do dia'}
+                type="button"
+                className={`cafe-play-circle ${audioPhase === 'playing' || audioPhase === 'intro' ? 'is-playing' : ''}`}
+                onClick={handleTogglePlayMeditation}
+                aria-label={audioPhase === 'playing' ? 'Pausar meditação' : 'Ouvir meditação completa'}
               >
-                {isAudioLoading ? (
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'spin 1s linear infinite' }}>
-                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                  </svg>
-                ) : isAudioPlaying ? (
-                  <svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
-                    <path d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5zm5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5z" />
+                {audioPhase === 'loading' ? (
+                  <span className="cafe-spinner" />
+                ) : audioPhase === 'playing' || audioPhase === 'intro' ? (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="4" width="4" height="16" rx="1.2" />
+                    <rect x="14" y="4" width="4" height="16" rx="1.2" />
                   </svg>
                 ) : (
-                  <svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16" style={{ marginLeft: '2px' }}>
-                    <path d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z" />
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style={{ marginLeft: '2px' }}>
+                    <polygon points="6 3 20 12 6 21 6 3" />
                   </svg>
                 )}
               </button>
 
-              <div className="cafe-audio-info-col">
-                <div className="cafe-audio-track-name" style={{ whiteSpace: 'normal', lineHeight: 1.3 }}>
-                  {currentMeditation.title}
+              <div className="cafe-audio-meta">
+                <div className="cafe-audio-heading">
+                  {audioPhase === 'loading' && 'Preparando narração...'}
+                  {audioPhase === 'intro' && 'Piano suave • A narração já vai começar'}
+                  {audioPhase === 'playing' && 'Ouvindo Meditação & Oração'}
+                  {audioPhase === 'paused' && 'Meditação pausada'}
+                  {audioPhase === 'error' && 'Falha temporária no áudio'}
+                  {audioPhase === 'idle' && 'Ouvir Meditação Completa'}
                 </div>
+                <div className="cafe-audio-sub">
+                  <span>{selectedVoice.includes('Antonio') ? 'Voz: Antônio' : 'Voz: Francisca'}</span>
+                  <span>•</span>
+                  <span>{ambientPiano ? 'Piano de introdução ativo' : 'Somente voz'}</span>
+                </div>
+              </div>
 
-                <div className="cafe-progress-track">
-                  <div 
-                    className="cafe-progress-fill" 
-                    style={{ width: `${Math.min(100, Math.max(0, audioProgress))}%` }} 
-                  />
-                </div>
-
-                <div className="cafe-audio-times">
-                  <span>{formatAudioTime(audioCurrentTime)}</span>
-                  <span>{isAudioLoading ? 'Carregando...' : (audioDuration > 0 ? formatAudioTime(audioDuration) : 'Ouvir meditação')}</span>
-                </div>
+              <div className="cafe-audio-right-actions">
+                {(audioPhase === 'playing' || audioPhase === 'paused' || audioPhase === 'intro') && (
+                  <button type="button" className="cafe-audio-mini-btn" onClick={handleStopAudio} title="Parar">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                      <rect x="6" y="6" width="12" height="12" rx="2" />
+                    </svg>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`cafe-audio-mini-btn ${showAudioOptions ? 'active' : ''}`}
+                  onClick={() => setShowAudioOptions((v) => !v)}
+                  title="Voz e Piano"
+                  aria-label="Opções de voz e piano"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+                    <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+                    <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+                    <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
+                  </svg>
+                </button>
               </div>
             </div>
 
-            {/* Botão compacto com flechinha para abrir opções de Voz e Piano */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={() => setShowAudioOptions(prev => !prev)}
-                className="cafe-audio-toggle-btn"
-              >
-                <span>
-                  Voz: <strong>{selectedVoice === 'pt-BR-FranciscaNeural' ? 'Francisca' : 'Antônio'}</strong> • {ambientPiano ? 'Piano ligado' : 'Sem piano'}
+            {/* Barra de Progresso */}
+            <div className="cafe-audio-progress-wrap">
+              <div className="cafe-audio-bar-track" onClick={handleSeekBarClick} role="progressbar" aria-valuenow={Math.round(audioProgress)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="cafe-audio-bar-fill" style={{ width: `${audioProgress}%` }} />
+              </div>
+              <div className="cafe-audio-times">
+                <span>{formatAudioTime(audioCurrentTime)}</span>
+                <span className="cafe-week-cache-badge">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  {weekCacheInfo.syncing
+                    ? `Baixando semana (${weekCacheInfo.cachedCount}/${weekCacheInfo.totalDays})`
+                    : `Semana pronta offline (${weekCacheInfo.cachedCount}/${weekCacheInfo.totalDays})`}
                 </span>
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{ transform: showAudioOptions ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
-
-              {isAudioPlaying && !isAudioLoading && (
-                <div className="cafe-equalizer" title="Áudio em reprodução">
-                  <span className="cafe-eq-bar" />
-                  <span className="cafe-eq-bar" />
-                  <span className="cafe-eq-bar" />
-                  <span className="cafe-eq-bar" />
-                </div>
-              )}
+                <span>{formatAudioTime(audioDuration)}</span>
+              </div>
             </div>
 
-            {showAudioOptions && (
-              <div className="cafe-voice-bar animate-fade-in">
-                <div className="cafe-voice-pills-wrap">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectVoice('pt-BR-FranciscaNeural')}
-                    className={`cafe-voice-pill ${selectedVoice === 'pt-BR-FranciscaNeural' ? 'is-active' : ''}`}
-                  >
-                    <span className="cafe-voice-avatar-badge fem">F</span>
-                    <div className="cafe-voice-pill-text">
-                      <strong>Francisca</strong>
-                      <small>Serena & Acolhedora</small>
-                    </div>
-                    {selectedVoice === 'pt-BR-FranciscaNeural' && <span className="cafe-voice-pill-check">✓</span>}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSelectVoice('pt-BR-AntonioNeural')}
-                    className={`cafe-voice-pill ${selectedVoice === 'pt-BR-AntonioNeural' ? 'is-active' : ''}`}
-                  >
-                    <span className="cafe-voice-avatar-badge masc">A</span>
-                    <div className="cafe-voice-pill-text">
-                      <strong>Antônio</strong>
-                      <small>Pastoral & Firme</small>
-                    </div>
-                    {selectedVoice === 'pt-BR-AntonioNeural' && <span className="cafe-voice-pill-check">✓</span>}
-                  </button>
-                </div>
-
-                <div className="cafe-audio-options-bar" style={{ marginTop: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextAmbient = !ambientPiano;
-                      setAmbientPiano(nextAmbient);
-                      if (isAudioPlaying) {
-                        startAudioPlayback(selectedVoice, currentStep, nextAmbient);
-                      }
-                    }}
-                    className={`cafe-opt-chip ${ambientPiano ? 'active' : ''}`}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                    <span>{ambientPiano ? 'Piano Suave: Ligado' : 'Piano: Desligado'}</span>
-                  </button>
-                </div>
+            {audioErrorMsg && (
+              <div className="cafe-audio-error-box">
+                <span>{audioErrorMsg}</span>
+                <button type="button" onClick={handleTogglePlayMeditation}>Tentar de novo</button>
               </div>
             )}
-          </section>
 
-          {/* Card da Meditação */}
-          <article className="cafe-card">
-            <div className="cafe-card-top-row">
-              <div className="cafe-icon-badge">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
-                  <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
-                  <line x1="6" y1="1" x2="6" y2="4" />
-                  <line x1="10" y1="1" x2="10" y2="4" />
-                  <line x1="14" y1="1" x2="14" y2="4" />
-                </svg>
+            {showAudioOptions && (
+              <div className="cafe-audio-options-panel">
+                <div className="cafe-voice-pills">
+                  <button
+                    type="button"
+                    className={`cafe-voice-pill ${selectedVoice === 'pt-BR-FranciscaNeural' ? 'active' : ''}`}
+                    onClick={() => setSelectedVoice('pt-BR-FranciscaNeural')}
+                  >
+                    Francisca (Feminina)
+                  </button>
+                  <button
+                    type="button"
+                    className={`cafe-voice-pill ${selectedVoice === 'pt-BR-AntonioNeural' ? 'active' : ''}`}
+                    onClick={() => setSelectedVoice('pt-BR-AntonioNeural')}
+                  >
+                    Antônio (Masculina)
+                  </button>
+                </div>
+                <label className="cafe-piano-toggle">
+                  <input
+                    type="checkbox"
+                    checked={ambientPiano}
+                    onChange={(e) => setAmbientPiano(e.target.checked)}
+                  />
+                  <span>Começar com piano suave (3,5s) e manter trilha ao fundo</span>
+                </label>
               </div>
+            )}
+          </div>
 
-              <div className="cafe-date-pill">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-                <span>{currentDateInfo.formatted}</span>
-              </div>
-            </div>
+          {/* Card Principal de Leitura Contínua: Versículo -> Reflexão -> Aplicação -> Oração */}
+          <article className="cafe-reading-card-v2">
+            <div className="cafe-reading-date">{currentDateInfo.formatted}</div>
+            <h2 className="cafe-reading-title">{currentMeditation?.title}</h2>
 
-            <h2 className="cafe-card-title">{currentMeditation.title}</h2>
-
-            {/* Versículo Bíblico Chave */}
-            <div className="cafe-verse-box">
-              <svg className="cafe-quote-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" />
-                <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" />
-              </svg>
-              <blockquote className="cafe-verse-text">
-                {currentMeditation.verse}
+            {/* 1. Versículo */}
+            {currentMeditation?.verse && (
+              <blockquote className="cafe-verse-box-v2">
+                <span className="cafe-section-kicker">PALAVRA DO DIA</span>
+                <p>{currentMeditation.verse}</p>
               </blockquote>
+            )}
+
+            {/* 2. Reflexão */}
+            <div className="cafe-reflection-body-v2">
+              {String(currentMeditation?.reflection || '')
+                .split(/\n+/)
+                .filter(Boolean)
+                .map((p, idx) => (
+                  <p key={idx}>{p}</p>
+                ))}
             </div>
 
-            {/* Corpo da Meditação */}
-            <div className="cafe-body-content">
-              {currentMeditation.body.split('\n\n').map((paragraph, idx) => (
-                <p key={idx} className="cafe-paragraph">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
+            {/* 3. Bloco curto: Pensamento & Aplicação Prática */}
+            {(currentSintese?.aplicacao || currentSintese?.sintese) && (
+              <div className="cafe-practice-box-v2">
+                <div className="cafe-practice-head">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 18h6" /><path d="M10 22h4" />
+                    <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" />
+                  </svg>
+                  <span>PENSAMENTO & APLICAÇÃO PRÁTICA</span>
+                </div>
+                {currentSintese?.sintese && <p className="cafe-practice-summary">{currentSintese.sintese}</p>}
+                {currentSintese?.aplicacao && (
+                  <p className="cafe-practice-action">
+                    <strong>Para viver hoje:</strong> {currentSintese.aplicacao}
+                  </p>
+                )}
+              </div>
+            )}
 
-            {/* Botão de Transição para o Passo 2 */}
-            <div className="cafe-next-action-wrap">
-              <button 
-                onClick={() => goToStep(2)}
-                className="cafe-primary-action-btn"
+            {/* 4. Oração Final integrada */}
+            {currentMeditation?.prayer && (
+              <div className="cafe-prayer-box-v2">
+                <div className="cafe-prayer-head">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                  </svg>
+                  <span>ORAÇÃO DO DIA</span>
+                </div>
+                <p>{currentMeditation.prayer}</p>
+              </div>
+            )}
+
+            {/* Ações finais do Passo 1 */}
+            <div className="cafe-step1-actions">
+              <button
+                type="button"
+                className={`cafe-complete-btn ${isCompleted ? 'completed' : ''}`}
+                onClick={() => toggleDayCompletion(selectedDay)}
               >
-                <span>Avançar para Síntese & Ação (Passo 2)</span>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 12h14M12 5l7 7-7 7" />
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>{isCompleted ? 'Meditação Concluída' : 'Marcar Dia como Concluído'}</span>
+              </button>
+
+              <button
+                type="button"
+                className="cafe-next-step-btn"
+                onClick={() => setCurrentStep(2)}
+              >
+                <span>Ir para Passo 2: Enviar 1Convite</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
                 </svg>
               </button>
             </div>
           </article>
-        </div>
+
+          {/* Navegação Anterior / Próximo dia */}
+          <div className="cafe-day-nav-row">
+            <button
+              type="button"
+              className="cafe-day-nav-btn"
+              disabled={!prevDateInfo}
+              onClick={() => setSelectedDay((d) => Math.max(1, d - 1))}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+              <span>{prevDateInfo ? prevDateInfo.short : 'Início'}</span>
+            </button>
+            <button
+              type="button"
+              className="cafe-day-nav-btn"
+              disabled={!nextDateInfo}
+              onClick={() => setSelectedDay((d) => Math.min(365, d + 1))}
+            >
+              <span>{nextDateInfo ? nextDateInfo.short : 'Fim'}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+        </section>
       )}
 
-      {/* ════════════ PASSO 2: SÍNTESE DO DIA & PRÁTICA ════════════ */}
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      {/* PASSO 2: CRIAR & ENVIAR 1CONVITE (STUDIO UNIFICADO)            */}
+      {/* ═══════════════════════════════════════════════════════════════ */}
       {currentStep === 2 && (
-        <div className="cafe-step-content animate-fade-in">
-          {/* Card 1: Pensamento Principal para o Coração */}
-          <section className="cafe-sintese-card">
-            <div className="cafe-sintese-header">
-              <div className="cafe-sintese-icon-wrap" style={{ background: 'rgba(249, 115, 22, 0.15)', color: '#F97316' }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-              </div>
-              <div>
-                <span className="cafe-sintese-tag">PENSAMENTO DO DIA</span>
-                <h3 className="cafe-sintese-title">Grave isto no coração hoje</h3>
-              </div>
-            </div>
-
-            <div className="cafe-pensamento-box">
-              <p>"{currentSintese.pensamento_principal || currentMeditation.verse}"</p>
-            </div>
-          </section>
-
-          {/* Card 2: Síntese Prática para o Cotidiano */}
-          <section className="cafe-sintese-card">
-            <div className="cafe-sintese-header">
-              <div className="cafe-sintese-icon-wrap" style={{ background: 'rgba(59, 130, 246, 0.15)', color: '#3B82F6' }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-              </div>
-              <div>
-                <span className="cafe-sintese-tag" style={{ color: '#3B82F6', borderColor: 'rgba(59, 130, 246, 0.3)' }}>APLICAÇÃO NO HOJE</span>
-                <h3 className="cafe-sintese-title">O que isso significa na prática</h3>
-              </div>
-            </div>
-
-            <p className="cafe-sintese-text">
-              {currentSintese.sintese || currentMeditation.body.substring(0, 320)}
-            </p>
-          </section>
-
-          {/* Card 3: Cuidado do Templo (OpenGym & Vitalidade) */}
-          <section className="cafe-templo-box">
-            <div className="cafe-sintese-header">
-              <div className="cafe-sintese-icon-wrap" style={{ background: 'rgba(34, 197, 94, 0.2)', color: '#22C55E' }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                </svg>
-              </div>
-              <div>
-                <span className="cafe-templo-tag">CUIDADO DO TEMPLO • SAÚDE & VITALIDADE</span>
-                <h3 className="cafe-sintese-title">Ação Corporal & Mental de Hoje</h3>
-              </div>
-            </div>
-
-            <p className="cafe-templo-text">
-              {currentSintese.desafio_pratico || 'Faça 5 ciclos de respiração consciente, hidrate o seu corpo e reserve 15 minutos para movimentar o seu templo com gratidão.'}
-            </p>
-
-            {onNavigateTemplo && (
-              <button 
-                onClick={onNavigateTemplo}
-                className="cafe-templo-shortcut-btn"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 4v16M18 4v16M2 8h4M18 8h4M2 16h4M18 16h4M6 12h12" />
-                </svg>
-                <span>Abrir Treino do Templo (OpenGym)</span>
-              </button>
-            )}
-          </section>
-
-          {/* Navegação Entre Passos */}
-          <div className="cafe-step-nav-row">
-            <button 
-              onClick={() => goToStep(1)}
-              className="cafe-secondary-step-btn"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-              </svg>
-              <span>Passo 1: Meditação</span>
-            </button>
-
-            <button 
-              onClick={() => goToStep(3)}
-              className="cafe-primary-action-btn"
-            >
-              <span>Selar em Oração (Passo 3)</span>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ════════════ PASSO 3: ORAÇÃO GUIADA & SELAGEM DO DIA ════════════ */}
-      {currentStep === 3 && (
-        <div className="cafe-step-content animate-fade-in">
-          {/* Card da Oração Guiada */}
-          <section className="cafe-prayer-card">
-            <div className="cafe-prayer-header">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
-              <div>
-                <span className="cafe-sintese-tag" style={{ color: '#A855F7', borderColor: 'rgba(168, 85, 247, 0.3)' }}>PASSO 3 • ORAÇÃO GUIADA</span>
-                <h3 className="cafe-prayer-title">Consagração & Alinhamento com Deus</h3>
-              </div>
-            </div>
-
-            {/* Mini Player de Áudio para a Oração */}
-            <div className="cafe-mini-audio-row">
-              <button
-                onClick={togglePlayAudio}
-                className={`cafe-mini-play-btn ${isAudioLoading ? 'is-loading' : ''}`}
-                title="Ouvir oração narrada"
-              >
-                {isAudioLoading ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: 'spin 1s linear infinite' }}>
-                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                  </svg>
-                ) : isAudioPlaying ? (
-                  <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
-                    <path d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5zm5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5z" />
-                  </svg>
-                ) : (
-                  <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16" style={{ marginLeft: '2px' }}>
-                    <path d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z" />
-                  </svg>
-                )}
-              </button>
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '0.84rem', fontWeight: '800', color: '#F8FAFC' }}>
-                  {isAudioPlaying ? 'Ouvindo Oração Guiada...' : 'Ouvir Oração em Áudio'}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
-                  Voz de {selectedVoice === 'pt-BR-FranciscaNeural' ? 'Francisca' : 'Antônio'} com piano
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleSelectVoice(selectedVoice === 'pt-BR-FranciscaNeural' ? 'pt-BR-AntonioNeural' : 'pt-BR-FranciscaNeural')}
-                className="cafe-opt-chip"
-                style={{ fontSize: '0.68rem', padding: '4px 8px' }}
-                title="Trocar voz"
-              >
-                Trocar: {selectedVoice === 'pt-BR-FranciscaNeural' ? 'Antônio' : 'Francisca'}
-              </button>
-            </div>
-
-            <p className="cafe-prayer-text">
-              {currentMeditation.prayer || currentSintese.oracao_sintese}
-            </p>
-          </section>
-
-          {/* Card de Conclusão do Dia (Meta Pessoal Concluída) */}
-          <div className="cafe-completion-card">
-            <div className="cafe-completion-top-row">
-              <div className="cafe-completion-icon-badge">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22C55E" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-              </div>
-              <div className="cafe-completion-info">
-                <h4>Objetivo Espiritual Concluído!</h4>
-                <p>Você alimentou a alma, entendeu a prática para hoje e orou na presença de Deus.</p>
-              </div>
-            </div>
-
-            <button 
-              onClick={toggleComplete}
-              className={`cafe-complete-btn ${isCompleted ? 'is-done' : ''}`}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              <span>{isCompleted ? 'Jornada Concluída ✓' : 'Marcar como Concluída'}</span>
-            </button>
-          </div>
-
-          {/* Convite Opcional para o Passo 4 (Criar Card) */}
-          <div className="cafe-invite-cta-card">
-            <div className="cafe-invite-cta-badge">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/>
-              </svg>
-              <span>PASSO 4 OPCIONAL • O SEU 1CONVITE</span>
-            </div>
-            <h3 className="cafe-invite-cta-title">Abençoe o dia de alguém hoje</h3>
-            <p className="cafe-invite-cta-text">
-              Crie um card visual em alta definição e convide alguém próximo para um café, para treinar o templo ou para a palavra de Deus.
-            </p>
-
-            <button 
-              onClick={() => goToStep(4)}
-              className="cafe-primary-action-btn"
-            >
-              <span>Criar Card do 1Convite (Passo 4)</span>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </button>
-
-            <button 
-              onClick={() => goToStep(2)}
-              className="cafe-secondary-step-btn"
-              style={{ marginTop: '12px' }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-              </svg>
-              <span>Voltar para Passo 2 (Síntese)</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ════════════ PASSO 4: ESTÚDIO 1CONVITE (CRIAR CARD VISUAL) ════════════ */}
-      {currentStep === 4 && (
-        <div className="cafe-step-content animate-fade-in">
-          {/* Header do Estúdio de Cards */}
-          <div className="cafe-studio-intro">
-            <span className="cafe-sintese-tag" style={{ color: '#F97316' }}>ESTÚDIO 1CONVITE</span>
-            <h2 className="cafe-studio-title">Crie o seu Card Visual do Dia</h2>
-            <p className="cafe-studio-sub">
-              Escolha a mensagem, selecione o fundo e compartilhe um convite elegante no WhatsApp ou Instagram.
-            </p>
-          </div>
-
-          {/* Formato: Post Quadrado ou Story Vertical */}
-          <div className="cafe-format-bar">
-            <button
-              onClick={() => setCardFormat('square')}
-              className={`cafe-format-btn ${cardFormat === 'square' ? 'active' : ''}`}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-              </svg>
-              <span>Post Quadrado (1:1)</span>
-            </button>
-
-            <button
-              onClick={() => setCardFormat('story')}
-              className={`cafe-format-btn ${cardFormat === 'story' ? 'active' : ''}`}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="5" y="2" width="14" height="20" rx="3" />
-              </svg>
-              <span>Story / Status (9:16)</span>
-            </button>
-          </div>
-
-          {/* ── CARD VISUAL PREVIEW (GLASSMORPHISM & ALTA DEFINIÇÃO) ── */}
-          <div className="cafe-card-preview-container">
-            <div 
-              ref={cardPreviewRef}
-              className={`cafe-card-preview-art ${cardFormat === 'story' ? 'is-story' : 'is-square'}`}
-              style={activeBg.type === 'gradient' ? { background: activeBg.css } : { backgroundColor: '#0F1422' }}
-            >
-              {/* Imagem de Fundo Real */}
-              {activeBg.type === 'image' && (
-                <img 
-                  src={activeBg.url} 
-                  alt={activeBg.label} 
-                  className="cafe-card-bg-cover" 
-                />
-              )}
-
-              {/* Overlay Escuro com Degradê Suave para Contraste Perfeito */}
-              <div className="cafe-card-overlay-gradient" />
-
-              {/* Moldura de Vidro Translúcida (Glassmorphism) */}
-              <div className="cafe-card-glass-frame">
-                <span className="cafe-card-badge-tag">
-                  {cardContent.title}
-                </span>
-
-                <blockquote className="cafe-card-quote-text">
-                  “{(cardContent.text || '').replace(/^["“”]+|["“”]+$/g, '').trim()}”
-                </blockquote>
-
-                <span className="cafe-card-ref-text">
-                  {cardContent.ref}
-                </span>
-
-                {/* Marca d'água oficial 1Convite com link oficial */}
-                <div className="cafe-card-watermark">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="#F97316">
-                    <path d="M12 2C8 7 5 11 5 15C5 18.87 8.13 22 12 22C15.87 22 19 18.87 19 15C19 11 16 7 12 2ZM12 20C9.79 20 8 18.21 8 16C8 13.5 10.5 10 12 8.5C13.5 10 16 13.5 16 16C16 18.21 14.21 20 12 20Z" />
-                  </svg>
-                  <span>1CONVITE.COM.BR</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ── CONTROLE 1: ESCOLHA DA INTENÇÃO / MENSAGEM ── */}
-          <section className="cafe-studio-section">
-            <label className="cafe-studio-label">1. Escolha a Mensagem do Card:</label>
-            <div className="cafe-intent-grid">
-              <button
-                onClick={() => handleSelectIntent('palavra')}
-                className={`cafe-intent-pill ${cardSelectedIntent === 'palavra' ? 'active' : ''}`}
-                title="Versículo e tema de hoje"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-                </svg>
-                <span>Palavra de Hoje</span>
-              </button>
-
-              <button
-                onClick={() => handleSelectIntent('cafe')}
-                className={`cafe-intent-pill ${cardSelectedIntent === 'cafe' ? 'active' : ''}`}
-                title="Convite para um café"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M18 8h1a4 4 0 0 1 0 8h-1"/>
-                  <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/>
-                  <line x1="6" y1="1" x2="6" y2="4"/>
-                  <line x1="10" y1="1" x2="10" y2="4"/>
-                </svg>
-                <span>Café & Conversa</span>
-              </button>
-
-              <button
-                onClick={() => handleSelectIntent('treino')}
-                className={`cafe-intent-pill ${cardSelectedIntent === 'treino' ? 'active' : ''}`}
-                title="Cuidar do templo"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M6 4v16M18 4v16M2 8h4M18 8h4M2 16h4M18 16h4M6 12h12" />
-                </svg>
-                <span>Cuidar do Templo</span>
-              </button>
-
-              <button
-                onClick={() => handleSelectIntent('igreja')}
-                className={`cafe-intent-pill ${cardSelectedIntent === 'igreja' ? 'active' : ''}`}
-                title="Convite para a igreja"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                </svg>
-                <span>Igreja & Fé</span>
-              </button>
-
-              <button
-                onClick={() => handleSelectIntent('custom')}
-                className={`cafe-intent-pill is-full-width ${cardSelectedIntent === 'custom' ? 'active' : ''}`}
-                title="Escrever mensagem própria"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 20h9"/>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-                </svg>
-                <span>Escrever Mensagem Própria</span>
-              </button>
-            </div>
-
-            {/* Campo para texto próprio se selecionado */}
-            {cardSelectedIntent === 'custom' && (
-              <div className="cafe-custom-text-wrap animate-fade-in">
-                <textarea
-                  value={cardCustomText}
-                  onChange={(e) => setCardCustomText(e.target.value)}
-                  placeholder="Digite a sua mensagem personalizada para o card..."
-                  rows={3}
-                  className="cafe-custom-textarea"
-                  maxLength={180}
-                />
-              </div>
-            )}
-          </section>
-
-          {/* ── CONTROLE 2: ESCOLHA DO FUNDO VISUAL (2 IMAGENS POR CATEGORIA + GRADIENTES) ── */}
-          <section className="cafe-studio-section">
-            <label className="cafe-studio-label">2. Escolha o Fundo da Imagem (Pelo menos 2 por categoria):</label>
-            <div className="cafe-bg-selector-grid">
-              {categoryBgs.map((bg) => {
-                const isSelected = activeBg.id === bg.id;
-                const originalIndex = CARD_BACKGROUNDS.findIndex(b => b.id === bg.id);
+        <section className="cafe-step-panel">
+          {/* 3 Modelos Prontos do Dia (trocam fundo automaticamente todos os dias) */}
+          <div className="cafe-studio-header-box">
+            <div className="cafe-section-kicker">3 MODELOS PRONTOS PARA HOJE</div>
+            <h2 className="cafe-studio-heading">Escolha um modelo e envie em poucos cliques</h2>
+            <div className="cafe-daily-models-grid">
+              {dailyTemplates.map((tpl) => {
+                const isSelected = selectedTemplateId === tpl.id;
                 return (
                   <button
-                    key={bg.id}
-                    onClick={() => setCardSelectedBg(originalIndex)}
-                    className={`cafe-bg-thumb-btn ${isSelected ? 'selected' : ''}`}
-                    title={bg.label}
+                    key={tpl.id}
+                    type="button"
+                    className={`cafe-model-pill ${isSelected ? 'active' : ''}`}
+                    onClick={() => applyDailyTemplate(tpl)}
+                    style={{
+                      backgroundImage: tpl.bg?.url
+                        ? `linear-gradient(180deg, rgba(10,12,18,0.35), rgba(10,12,18,0.88)), url(${tpl.bg.url})`
+                        : tpl.bg?.css,
+                    }}
                   >
-                    <div className="cafe-bg-thumb-preview">
-                      {bg.type === 'image' ? (
-                        <img 
-                          src={bg.url} 
-                          alt={bg.label} 
-                          className="cafe-thumb-img" 
-                        />
-                      ) : (
-                        <div 
-                          className="cafe-thumb-grad" 
-                          style={{ background: bg.css }} 
-                        />
-                      )}
-                      {isSelected && (
-                        <span className="cafe-bg-thumb-check">✓</span>
-                      )}
-                    </div>
-                    <span className="cafe-bg-thumb-label">{bg.label}</span>
+                    <span className="cafe-model-badge">{tpl.badge}</span>
+                    <strong className="cafe-model-title">{tpl.title}</strong>
                   </button>
                 );
               })}
             </div>
-          </section>
+          </div>
 
-          {/* ── AÇÕES DE COMPARTILHAMENTO E DOWNLOAD ── */}
-          <div className="cafe-studio-actions-row">
-            <button
-              onClick={() => handleExportCard('share')}
-              disabled={isGeneratingCard}
-              className="cafe-whatsapp-submit-btn"
+          {/* Preview ao Vivo do Card */}
+          <div className="cafe-preview-stage">
+            <div className="cafe-format-switch">
+              <button
+                type="button"
+                className={cardFormat === 'square' ? 'active' : ''}
+                onClick={() => setCardFormat('square')}
+              >
+                Post (1:1)
+              </button>
+              <button
+                type="button"
+                className={cardFormat === 'story' ? 'active' : ''}
+                onClick={() => setCardFormat('story')}
+              >
+                Story / Status (9:16)
+              </button>
+            </div>
+
+            <div
+              className={`cafe-live-card format-${cardFormat} style-${cardStyleId}`}
+              style={{
+                backgroundImage:
+                  activeBg.type === 'image'
+                    ? `url(${activeBg.url})`
+                    : activeBg.css,
+              }}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+              <div
+                className="cafe-live-overlay"
+                style={{
+                  background: `linear-gradient(180deg, rgba(0,0,0,${Math.max(0.14, cardOverlayOpacity * 0.6)}) 0%, rgba(0,0,0,${cardOverlayOpacity}) 50%, rgba(0,0,0,${Math.min(0.92, cardOverlayOpacity + 0.25)}) 100%)`,
+                }}
+              />
+              <div className={`cafe-live-inner style-${cardStyleId}`}>
+                <div className="cafe-live-top">
+                  <span className="cafe-live-tag">{cardTag || '1CONVITE'}</span>
+                  <span className="cafe-live-date">{currentDateInfo.headerTag}</span>
+                </div>
+                <p
+                  className="cafe-live-quote"
+                  style={{
+                    fontFamily: activeFont.cssFont,
+                    fontStyle: activeFont.italic ? 'italic' : 'normal',
+                    color: activeColor.color,
+                    fontSize: `${(cardFormat === 'story' ? 1.05 : 0.98) * cardFontScale}rem`,
+                  }}
+                >
+                  “{cardText}”
+                </p>
+                {cardRef && (
+                  <div className="cafe-live-ref" style={{ color: activeColor.accent }}>
+                    {cardRef}
+                  </div>
+                )}
+              </div>
+              <div className="cafe-live-footer">
+                <span>1CONVITE.COM.BR</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Acervo Rico de Fundos (Fotos, Ilustrações e Estúdio) */}
+          <div className="cafe-studio-box">
+            <div className="cafe-studio-box-head">
+              <strong>Acervo de Fundos ({CARD_BACKGROUNDS_LIBRARY.length})</strong>
+              <span>Fotos, desenhos e ilustrações próprias</span>
+            </div>
+
+            <div className="cafe-bg-cats-row">
+              {CARD_BG_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className={`cafe-bg-cat-pill ${bgCategoryFilter === cat.id ? 'active' : ''}`}
+                  onClick={() => setBgCategoryFilter(cat.id)}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="cafe-bg-thumbs-grid">
+              {filteredBgs.map((bg) => (
+                <button
+                  key={bg.id}
+                  type="button"
+                  className={`cafe-bg-thumb ${cardBgId === bg.id ? 'active' : ''}`}
+                  onClick={() => setCardBgId(bg.id)}
+                  title={bg.label}
+                  style={{
+                    backgroundImage: bg.type === 'image' ? `url(${bg.url})` : bg.css,
+                  }}
+                >
+                  <span>{bg.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Personalização Rápida (Sanfona limpa para manter poucos cliques) */}
+          <div className="cafe-studio-box">
+            <button
+              type="button"
+              className="cafe-customize-toggle"
+              onClick={() => setShowCustomizePanel((v) => !v)}
+            >
+              <span>Personalizar Texto, Fonte, Cor & Moldura</span>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                style={{ transform: showCustomizePanel ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}
+              >
+                <polyline points="6 9 12 15 18 9" />
               </svg>
-              <span>{isGeneratingCard ? 'Gerando Imagem...' : 'Compartilhar no WhatsApp'}</span>
             </button>
 
-            <button
-              onClick={() => handleExportCard('download')}
-              disabled={isGeneratingCard}
-              className="cafe-download-card-btn"
-              title="Baixar imagem em resolução 1080p para postar no Instagram"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Baixar Card HD (Instagram)</span>
-            </button>
+            {showCustomizePanel && (
+              <div className="cafe-customize-body">
+                <label className="cafe-field-label">
+                  <span>Mensagem do Card</span>
+                  <textarea
+                    rows={3}
+                    value={cardText}
+                    onChange={(e) => setCardText(e.target.value)}
+                    placeholder="Escreva ou edite a mensagem do convite..."
+                  />
+                </label>
 
-            <button 
-              onClick={() => goToStep(3)}
-              className="cafe-secondary-step-btn"
-              style={{ width: '100%', justifyContent: 'center' }}
+                <div className="cafe-two-cols">
+                  <label className="cafe-field-label">
+                    <span>Selo / Etiqueta</span>
+                    <input type="text" value={cardTag} onChange={(e) => setCardTag(e.target.value)} maxLength={40} />
+                  </label>
+                  <label className="cafe-field-label">
+                    <span>Referência / Assinatura</span>
+                    <input type="text" value={cardRef} onChange={(e) => setCardRef(e.target.value)} maxLength={80} />
+                  </label>
+                </div>
+
+                <div className="cafe-control-group">
+                  <span className="cafe-control-label">Estilo da Moldura</span>
+                  <div className="cafe-chip-row">
+                    {CARD_STYLE_PRESETS.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        className={`cafe-chip-btn ${cardStyleId === st.id ? 'active' : ''}`}
+                        onClick={() => setCardStyleId(st.id)}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="cafe-control-group">
+                  <span className="cafe-control-label">Tipografia</span>
+                  <div className="cafe-chip-row">
+                    {CARD_FONT_PRESETS.map((ft) => (
+                      <button
+                        key={ft.id}
+                        type="button"
+                        className={`cafe-chip-btn ${cardFontId === ft.id ? 'active' : ''}`}
+                        onClick={() => setCardFontId(ft.id)}
+                      >
+                        {ft.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="cafe-control-group">
+                  <span className="cafe-control-label">Cor do Texto</span>
+                  <div className="cafe-color-row">
+                    {CARD_TEXT_COLORS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={`cafe-color-dot ${cardColorId === c.id ? 'active' : ''}`}
+                        onClick={() => setCardColorId(c.id)}
+                        title={c.label}
+                        style={{ backgroundColor: c.color, borderColor: c.accent }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="cafe-two-cols">
+                  <label className="cafe-field-label">
+                    <span>Tamanho da Letra ({Math.round(cardFontScale * 100)}%)</span>
+                    <input
+                      type="range"
+                      min="0.82"
+                      max="1.2"
+                      step="0.04"
+                      value={cardFontScale}
+                      onChange={(e) => setCardFontScale(parseFloat(e.target.value))}
+                    />
+                  </label>
+                  <label className="cafe-field-label">
+                    <span>Contraste do Fundo ({Math.round(cardOverlayOpacity * 100)}%)</span>
+                    <input
+                      type="range"
+                      min="0.25"
+                      max="0.82"
+                      step="0.04"
+                      value={cardOverlayOpacity}
+                      onChange={(e) => setCardOverlayOpacity(parseFloat(e.target.value))}
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Envio Rastreável para o Próximo */}
+          <div className="cafe-studio-box cafe-send-box">
+            <label className="cafe-field-label">
+              <span>Para quem você está enviando este convite? (opcional)</span>
+              <input
+                type="text"
+                value={recipientName}
+                onChange={(e) => setRecipientName(e.target.value)}
+                placeholder="Ex.: Minha mãe, João do trabalho, prima Ana..."
+                maxLength={60}
+              />
+            </label>
+
+            {lastShareFeedback && <div className="cafe-share-toast">{lastShareFeedback}</div>}
+
+            <div className="cafe-send-actions-grid">
+              <button
+                type="button"
+                className="cafe-btn-wa"
+                disabled={isGeneratingCard}
+                onClick={() => handleSendTrackedInvite('whatsapp')}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                </svg>
+                <span>{isGeneratingCard ? 'Preparando...' : 'Enviar no WhatsApp (com rastreio)'}</span>
+              </button>
+
+              <div className="cafe-send-secondary-row">
+                <button
+                  type="button"
+                  className="cafe-btn-sec"
+                  disabled={isGeneratingCard}
+                  onClick={handleDownloadCard}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Baixar HD</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="cafe-btn-sec"
+                  disabled={isGeneratingCard}
+                  onClick={() => handleSendTrackedInvite('native')}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  </svg>
+                  <span>Compartilhar</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="cafe-btn-sec"
+                  disabled={isGeneratingCard}
+                  onClick={() => handleSendTrackedInvite('copy')}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                  <span>Copiar Link</span>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="cafe-link-step3"
+              onClick={() => setCurrentStep(3)}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-              </svg>
-              <span>Voltar para Passo 3 (Oração)</span>
+              Ver minha Meta & quem abriu meus convites (Passo 3) →
             </button>
           </div>
-        </div>
+        </section>
       )}
 
-      {copied && (
-        <div className="cafe-toast animate-fade-in">
-          Imagem salva com sucesso!
-        </div>
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      {/* PASSO 3: MINHA META & PAINEL DO PRÓXIMO                        */}
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      {currentStep === 3 && (
+        <section className="cafe-step-panel">
+          <div className="cafe-goal-hero-card">
+            <div className="cafe-section-kicker">MISSÃO INTENCIONAL • O PRÓXIMO REAL</div>
+            <h2 className="cafe-goal-title">Quem está perto de você hoje?</h2>
+            <p className="cafe-goal-desc">
+              Não se trata de disparar para dezenas de desconhecidos, mas de amar e lembrar de poucas pessoas próximas — um parente, um amigo ou alguém com quem você fala no dia a dia.
+            </p>
+
+            {/* Progresso da Meta Atual */}
+            <div className="cafe-goal-progress-box">
+              <div className="cafe-goal-progress-top">
+                <span>
+                  Meta {goalPeriod === 'mensal' ? 'do Mês' : 'da Semana'}:{' '}
+                  <strong>{periodStats.sent} de {goalTarget} pessoas</strong>
+                </span>
+                <span className="cafe-goal-pct">{goalProgressPct}%</span>
+              </div>
+              <div className="cafe-goal-bar-track">
+                <div className="cafe-goal-bar-fill" style={{ width: `${goalProgressPct}%` }} />
+              </div>
+            </div>
+
+            {/* Configuração rápida da Meta (Padrão 5 pessoas) */}
+            <div className="cafe-goal-config">
+              <div className="cafe-goal-row">
+                <span className="cafe-control-label">Período</span>
+                <div className="cafe-chip-row">
+                  <button
+                    type="button"
+                    className={`cafe-chip-btn ${goalPeriod === 'semanal' ? 'active' : ''}`}
+                    onClick={() => handleSaveGoal('semanal', goalTarget, goalFocusNote)}
+                  >
+                    Por Semana
+                  </button>
+                  <button
+                    type="button"
+                    className={`cafe-chip-btn ${goalPeriod === 'mensal' ? 'active' : ''}`}
+                    onClick={() => handleSaveGoal('mensal', goalTarget, goalFocusNote)}
+                  >
+                    Por Mês
+                  </button>
+                </div>
+              </div>
+
+              <div className="cafe-goal-row">
+                <span className="cafe-control-label">Quantas pessoas próximas?</span>
+                <div className="cafe-chip-row">
+                  {GOAL_PRESETS.map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      className={`cafe-chip-btn ${goalTarget === num ? 'active' : ''}`}
+                      onClick={() => handleSaveGoal(goalPeriod, num, goalFocusNote)}
+                    >
+                      {num} {num === 5 ? '(Ideal)' : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {goalSavedToast && <div className="cafe-goal-saved">Meta atualizada!</div>}
+            </div>
+          </div>
+
+          {/* 4 Métricas Reais de Impacto */}
+          <div className="cafe-metrics-grid">
+            <div className="cafe-metric-card">
+              <span className="cafe-metric-val">{periodStats.sent}</span>
+              <span className="cafe-metric-lbl">Convidados</span>
+            </div>
+            <div className="cafe-metric-card">
+              <span className="cafe-metric-val">{periodStats.clicked}</span>
+              <span className="cafe-metric-lbl">Acessaram</span>
+            </div>
+            <div className="cafe-metric-card">
+              <span className="cafe-metric-val">{Math.max(periodStats.viewed, periodStats.listened)}</span>
+              <span className="cafe-metric-lbl">Viram / Ouviram</span>
+            </div>
+            <div className="cafe-metric-card highlight">
+              <span className="cafe-metric-val">{periodStats.responded}</span>
+              <span className="cafe-metric-lbl">Responderam</span>
+            </div>
+          </div>
+
+          {/* Lista de Convites Enviados com Status Individual */}
+          <div className="cafe-studio-box">
+            <div className="cafe-studio-box-head">
+              <strong>Pessoas que Você Convidou</strong>
+              <button type="button" className="cafe-refresh-btn" onClick={loadMissionDashboard}>
+                {dashboardLoading ? 'Atualizando...' : 'Atualizar'}
+              </button>
+            </div>
+
+            {recentInvites.length === 0 ? (
+              <div className="cafe-empty-invites">
+                <p>Você ainda não enviou nenhum convite rastreável nesta conta.</p>
+                <button type="button" className="cafe-next-step-btn" onClick={() => setCurrentStep(2)}>
+                  Criar meu primeiro 1Convite agora
+                </button>
+              </div>
+            ) : (
+              <div className="cafe-invites-list">
+                {recentInvites.map((inv) => {
+                  const hasClicked = Number(inv.clicks_count || 0) > 0;
+                  const hasViewed = Number(inv.views_count || 0) > 0 || Number(inv.listened_count || 0) > 0;
+                  const hasResponded = Number(inv.responded_count || 0) > 0;
+                  return (
+                    <div key={inv.code} className="cafe-invite-row">
+                      <div className="cafe-invite-row-top">
+                        <strong>{inv.recipient_name || `Convite do Dia ${inv.day_number}`}</strong>
+                        <span className="cafe-invite-date">{formatShortDate(inv.created_at)}</span>
+                      </div>
+                      <p className="cafe-invite-snippet">“{String(inv.quote_text || '').slice(0, 95)}{String(inv.quote_text || '').length > 95 ? '...' : ''}”</p>
+
+                      <div className="cafe-invite-badges">
+                        <span className="cafe-st-pill sent">Enviado</span>
+                        <span className={`cafe-st-pill ${hasClicked ? 'active' : ''}`}>
+                          {hasClicked ? `Abriu (${inv.clicks_count}x)` : 'Aguardando clique'}
+                        </span>
+                        {hasViewed && <span className="cafe-st-pill active">Viu / Ouviu</span>}
+                        {hasResponded && <span className="cafe-st-pill responded">Respondeu</span>}
+                      </div>
+
+                      {inv.last_response_message && (
+                        <div className="cafe-invite-reply">
+                          <strong>Resposta:</strong> “{inv.last_response_message}”
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {allTimeStats.sent > 0 && (
+              <div className="cafe-alltime-footer">
+                Histórico total: <strong>{allTimeStats.sent}</strong> enviados • <strong>{allTimeStats.clicked}</strong> acessados • <strong>{allTimeStats.responded}</strong> respondidos
+              </div>
+            )}
+          </div>
+        </section>
       )}
     </div>
   );

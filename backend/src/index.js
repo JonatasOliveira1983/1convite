@@ -2,7 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import { fileURLToPath } from 'url';
 import { dirname, join, basename } from 'path';
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'fs';
+import crypto from 'crypto';
 import https from 'https';
 import dotenv from 'dotenv';
 import pool from './database/pool.js';
@@ -388,6 +389,55 @@ async function ensureTables() {
           trilha_ativa TEXT NOT NULL,
           dia_progresso INTEGER DEFAULT 1,
           updated_at TEXT NOT NULL
+        )
+      `);
+
+      // Tabelas de Convites Diários Rastreáveis & Metas do Próximo (Reflexão Diária 3 Passos)
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_convites_diarios (
+          code TEXT PRIMARY KEY,
+          user_contact TEXT NOT NULL,
+          sender_name TEXT NOT NULL,
+          recipient_name TEXT DEFAULT '',
+          day_number INTEGER NOT NULL,
+          template_id TEXT DEFAULT 'palavra',
+          tag TEXT DEFAULT '1CONVITE',
+          title TEXT DEFAULT '',
+          quote_text TEXT NOT NULL,
+          verse_ref TEXT DEFAULT '',
+          bg_id TEXT DEFAULT '',
+          bg_url TEXT DEFAULT '',
+          channel TEXT DEFAULT 'whatsapp',
+          clicks_count INTEGER DEFAULT 0,
+          views_count INTEGER DEFAULT 0,
+          listened_count INTEGER DEFAULT 0,
+          responded_count INTEGER DEFAULT 0,
+          last_response_type TEXT DEFAULT '',
+          last_response_message TEXT DEFAULT '',
+          last_activity_at TEXT,
+          created_at TEXT NOT NULL
+        )
+      `);
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_convites_metas (
+          user_contact TEXT PRIMARY KEY,
+          period TEXT NOT NULL DEFAULT 'semanal',
+          target_count INTEGER NOT NULL DEFAULT 5,
+          focus_note TEXT DEFAULT '',
+          updated_at TEXT NOT NULL
+        )
+      `);
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_convites_eventos (
+          id TEXT PRIMARY KEY,
+          convite_code TEXT NOT NULL,
+          event_type TEXT NOT NULL,
+          responder_name TEXT DEFAULT '',
+          response_type TEXT DEFAULT '',
+          response_message TEXT DEFAULT '',
+          created_at TEXT NOT NULL
         )
       `);
 
@@ -1201,6 +1251,454 @@ app.post('/api/v1/tts/synthesize', handleTtsRequest);
 app.get('/api/v1/tts/synthesize', handleTtsRequest);
 app.post('/api/tts', handleTtsRequest);
 app.get('/api/tts', handleTtsRequest);
+
+// ---------------- ÁUDIO PRÉ-GERADO DE MEDITAÇÕES & CACHE SEMANAL ----------------
+const VOICE_MAP_MEDITATION = {
+  francisca: 'pt-BR-FranciscaNeural',
+  antonio: 'pt-BR-AntonioNeural',
+  'pt-br-franciscaneural': 'pt-BR-FranciscaNeural',
+  'pt-br-antonioneural': 'pt-BR-AntonioNeural',
+};
+
+const normalizeMeditationVoice = (rawVoice) => {
+  const key = String(rawVoice || 'francisca').trim().toLowerCase();
+  const full = VOICE_MAP_MEDITATION[key] || 'pt-BR-FranciscaNeural';
+  const slug = full === 'pt-BR-AntonioNeural' ? 'antonio' : 'francisca';
+  return { slug, full };
+};
+
+let cachedCafeMeditations = null;
+let cachedCafeSinteses = null;
+const loadMeditationData = () => {
+  if (!cachedCafeMeditations) {
+    try {
+      const medPath = join(__dirname, '../../frontend/src/data/cafe_com_deus_365.json');
+      if (existsSync(medPath)) {
+        cachedCafeMeditations = JSON.parse(readFileSync(medPath, 'utf-8'));
+      }
+    } catch (_) {
+      cachedCafeMeditations = [];
+    }
+  }
+  if (!cachedCafeSinteses) {
+    try {
+      const sinPath = join(__dirname, '../../frontend/src/data/cafeComDeusSintese365.json');
+      if (existsSync(sinPath)) {
+        cachedCafeSinteses = JSON.parse(readFileSync(sinPath, 'utf-8'));
+      }
+    } catch (_) {
+      cachedCafeSinteses = [];
+    }
+  }
+  return {
+    meditations: cachedCafeMeditations || [],
+    sinteses: cachedCafeSinteses || [],
+  };
+};
+
+const buildMeditationNarrationScript = (dayNum) => {
+  const { meditations, sinteses } = loadMeditationData();
+  const med = meditations.find((m) => Number(m.day) === dayNum) || meditations[0];
+  const sin = sinteses.find((s) => Number(s.day) === dayNum) || sinteses[0];
+  if (!med) return '';
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const parts = [];
+  if (med.title) parts.push(`${clean(med.title)}.`);
+  if (med.verse) parts.push(`Palavra do dia: ${clean(med.verse)}.`);
+  if (med.reflection) parts.push(clean(med.reflection));
+  if (sin?.aplicacao) {
+    parts.push(`Para viver hoje: ${clean(sin.aplicacao)}.`);
+  } else if (sin?.sintese) {
+    parts.push(`Para guardar no coração: ${clean(sin.sintese)}.`);
+  }
+  if (med.prayer) {
+    parts.push(`Vamos orar juntos. ${clean(med.prayer)}`);
+  }
+  return parts.join(' ');
+};
+
+const resolvePreGeneratedAudioPath = (dayNum, voiceSlug) => {
+  const padded = String(dayNum).padStart(3, '0');
+  const fileName = `day-${padded}.mp3`;
+  const publicPath = join(__dirname, `../../frontend/public/audio/meditations/${voiceSlug}/${fileName}`);
+  if (existsSync(publicPath)) return { path: publicPath, isStaticPublic: true, publicUrl: `/audio/meditations/${voiceSlug}/${fileName}` };
+  const backendDir = join(__dirname, `../audio_meditations/${voiceSlug}`);
+  const backendPath = join(backendDir, fileName);
+  return { path: backendPath, dir: backendDir, isStaticPublic: false, publicUrl: null };
+};
+
+const getWeekWindowForDay = (dayNum) => {
+  const safeDay = Math.max(1, Math.min(365, Number(dayNum) || 1));
+  const weekIndex = Math.floor((safeDay - 1) / 7) + 1; // 1..53
+  const startDay = (weekIndex - 1) * 7 + 1;
+  const endDay = Math.min(365, startDay + 6);
+  const days = [];
+  for (let d = startDay; d <= endDay; d++) days.push(d);
+  const year = new Date().getFullYear();
+  return {
+    weekKey: `${year}-W${String(weekIndex).padStart(2, '0')}`,
+    weekIndex,
+    startDay,
+    endDay,
+    days,
+  };
+};
+
+app.get('/api/v1/audio/week-manifest', (req, res) => {
+  const rawDay = parseInt(req.query.day, 10) || 1;
+  const { slug, full } = normalizeMeditationVoice(req.query.voice);
+  const windowInfo = getWeekWindowForDay(rawDay);
+
+  const items = windowInfo.days.map((d) => {
+    const resolved = resolvePreGeneratedAudioPath(d, slug);
+    const availableStatic = resolved.isStaticPublic;
+    const availableBackend = !availableStatic && existsSync(resolved.path);
+    return {
+      day: d,
+      voice: slug,
+      staticUrl: availableStatic ? resolved.publicUrl : null,
+      apiUrl: `/api/v1/audio/meditation/${d}?voice=${slug}`,
+      preGenerated: availableStatic || availableBackend,
+    };
+  });
+
+  res.json({
+    success: true,
+    voice: slug,
+    voiceName: full,
+    ...windowInfo,
+    items,
+  });
+});
+
+app.get('/api/v1/audio/meditation/:day', async (req, res) => {
+  try {
+    const dayNum = parseInt(req.params.day, 10);
+    if (!Number.isFinite(dayNum) || dayNum < 1 || dayNum > 365) {
+      return res.status(400).json({ error: 'Dia inválido. Use um valor entre 1 e 365.' });
+    }
+    const { slug, full } = normalizeMeditationVoice(req.query.voice);
+    const resolved = resolvePreGeneratedAudioPath(dayNum, slug);
+
+    if (existsSync(resolved.path)) {
+      const buffer = readFileSync(resolved.path);
+      if (buffer && buffer.length > 256) {
+        res.set({
+          'Content-Type': 'audio/mpeg',
+          'Content-Length': buffer.length,
+          'Cache-Control': 'public, max-age=604800, immutable',
+          'Accept-Ranges': 'bytes',
+          'X-Audio-Source': resolved.isStaticPublic ? 'pre-generated-static' : 'pre-generated-backend',
+        });
+        return res.end(buffer);
+      }
+    }
+
+    // Caso ainda não pré-gerado para esse dia, sintetiza uma vez e salva em disco
+    const script = buildMeditationNarrationScript(dayNum);
+    if (!script) {
+      return res.status(404).json({ error: 'Meditação não encontrada para o dia informado.' });
+    }
+
+    const audioBuffer = await synthesizeNeuralTTS({
+      text: script,
+      voice: full,
+      rate: '-4%',
+      pitch: '0%',
+    });
+
+    try {
+      if (resolved.dir && !existsSync(resolved.dir)) {
+        mkdirSync(resolved.dir, { recursive: true });
+      }
+      writeFileSync(resolved.path, audioBuffer);
+    } catch (_) {}
+
+    res.set({
+      'Content-Type': 'audio/mpeg',
+      'Content-Length': audioBuffer.length,
+      'Cache-Control': 'public, max-age=604800, immutable',
+      'Accept-Ranges': 'bytes',
+      'X-Audio-Source': 'synthesized-cached',
+    });
+    return res.end(audioBuffer);
+  } catch (err) {
+    console.error('[Meditation Audio Error]:', err.message);
+    return res.status(500).json({ error: 'Falha ao carregar áudio da meditação.', details: err.message });
+  }
+});
+
+// ---------------- CONVITES DIÁRIOS RASTREÁVEIS & METAS DO PRÓXIMO ----------------
+const generateDailyInviteCode = () => {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.randomBytes(6);
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+};
+
+const normalizeUserContact = (val) => String(val || '').trim().toLowerCase();
+
+app.post('/api/v1/convites-diarios', async (req, res) => {
+  try {
+    const userContact = normalizeUserContact(req.body?.user_contact || req.body?.userEmail);
+    const senderName = String(req.body?.sender_name || req.body?.senderName || 'Um amigo no 1Convite').trim().slice(0, 80);
+    const recipientName = String(req.body?.recipient_name || req.body?.recipientName || '').trim().slice(0, 80);
+    const dayNumber = Math.max(1, Math.min(365, parseInt(req.body?.day_number || req.body?.dayNumber, 10) || 1));
+    const templateId = String(req.body?.template_id || req.body?.templateId || 'palavra').trim().slice(0, 40);
+    const tag = String(req.body?.tag || '1CONVITE').trim().slice(0, 60);
+    const title = String(req.body?.title || '').trim().slice(0, 140);
+    const quoteText = String(req.body?.quote_text || req.body?.quoteText || '').trim().slice(0, 900);
+    const verseRef = String(req.body?.verse_ref || req.body?.verseRef || '').trim().slice(0, 140);
+    const bgId = String(req.body?.bg_id || req.body?.bgId || '').trim().slice(0, 80);
+    const bgUrl = String(req.body?.bg_url || req.body?.bgUrl || '').trim().slice(0, 300);
+    const channel = String(req.body?.channel || 'whatsapp').trim().slice(0, 40);
+
+    if (!userContact || !quoteText) {
+      return res.status(400).json({ success: false, error: 'user_contact e quote_text são obrigatórios.' });
+    }
+
+    let code = generateDailyInviteCode();
+    const existing = await dbGet('SELECT code FROM tb_convites_diarios WHERE code = $1', [code]);
+    if (existing) code = generateDailyInviteCode();
+
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `INSERT INTO tb_convites_diarios (
+        code, user_contact, sender_name, recipient_name, day_number, template_id,
+        tag, title, quote_text, verse_ref, bg_id, bg_url, channel, last_activity_at, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      [code, userContact, senderName, recipientName, dayNumber, templateId, tag, title, quoteText, verseRef, bgId, bgUrl, channel, nowIso, nowIso]
+    );
+
+    const shareUrl = `https://1convite.com.br/?c=${code}`;
+    res.json({
+      success: true,
+      code,
+      shareUrl,
+      invite: {
+        code,
+        user_contact: userContact,
+        sender_name: senderName,
+        recipient_name: recipientName,
+        day_number: dayNumber,
+        template_id: templateId,
+        tag,
+        title,
+        quote_text: quoteText,
+        verse_ref: verseRef,
+        bg_id: bgId,
+        bg_url: bgUrl,
+        channel,
+        clicks_count: 0,
+        views_count: 0,
+        listened_count: 0,
+        responded_count: 0,
+        created_at: nowIso,
+      },
+    });
+  } catch (err) {
+    console.error('[Convites Diarios Create Error]:', err.message);
+    res.status(500).json({ success: false, error: 'Erro ao registrar convite.' });
+  }
+});
+
+app.get('/api/v1/convites-diarios/dashboard', async (req, res) => {
+  try {
+    const userContact = normalizeUserContact(req.query.user_contact || req.query.userEmail);
+    if (!userContact) {
+      return res.status(400).json({ success: false, error: 'user_contact é obrigatório.' });
+    }
+
+    const metaRow = await dbGet('SELECT * FROM tb_convites_metas WHERE user_contact = $1', [userContact]);
+    const meta = metaRow
+      ? {
+          period: metaRow.period || 'semanal',
+          target_count: Number(metaRow.target_count) || 5,
+          focus_note: metaRow.focus_note || '',
+          updated_at: metaRow.updated_at,
+        }
+      : {
+          period: 'semanal',
+          target_count: 5,
+          focus_note: '',
+          updated_at: null,
+        };
+
+    const invites = await dbAll(
+      `SELECT * FROM tb_convites_diarios WHERE user_contact = $1 ORDER BY created_at DESC LIMIT 60`,
+      [userContact]
+    );
+
+    const now = Date.now();
+    const periodMs = meta.period === 'mensal' ? 30 * 86400000 : 7 * 86400000;
+    const cutoff = now - periodMs;
+
+    const periodInvites = invites.filter((inv) => {
+      const ts = Date.parse(inv.created_at || '');
+      return !isNaN(ts) && ts >= cutoff;
+    });
+
+    const summarize = (list) => {
+      let sent = list.length;
+      let clicked = 0;
+      let viewed = 0;
+      let listened = 0;
+      let responded = 0;
+      for (const item of list) {
+        if (Number(item.clicks_count || 0) > 0) clicked++;
+        if (Number(item.views_count || 0) > 0) viewed++;
+        if (Number(item.listened_count || 0) > 0) listened++;
+        if (Number(item.responded_count || 0) > 0) responded++;
+      }
+      return { sent, clicked, viewed, listened, responded };
+    };
+
+    res.json({
+      success: true,
+      meta,
+      periodStats: summarize(periodInvites),
+      allTimeStats: summarize(invites),
+      recentInvites: invites.slice(0, 20),
+    });
+  } catch (err) {
+    console.error('[Convites Diarios Dashboard Error]:', err.message);
+    res.status(500).json({ success: false, error: 'Erro ao carregar painel de convites.' });
+  }
+});
+
+app.post('/api/v1/convites-diarios/meta', async (req, res) => {
+  try {
+    const userContact = normalizeUserContact(req.body?.user_contact || req.body?.userEmail);
+    const periodRaw = String(req.body?.period || 'semanal').toLowerCase();
+    const period = periodRaw === 'mensal' ? 'mensal' : 'semanal';
+    const targetCount = Math.max(1, Math.min(30, parseInt(req.body?.target_count ?? req.body?.targetCount, 10) || 5));
+    const focusNote = String(req.body?.focus_note ?? req.body?.focusNote ?? '').trim().slice(0, 220);
+
+    if (!userContact) {
+      return res.status(400).json({ success: false, error: 'user_contact é obrigatório.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `INSERT INTO tb_convites_metas (user_contact, period, target_count, focus_note, updated_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (user_contact) DO UPDATE SET
+         period = excluded.period,
+         target_count = excluded.target_count,
+         focus_note = excluded.focus_note,
+         updated_at = excluded.updated_at`,
+      [userContact, period, targetCount, focusNote, nowIso]
+    );
+
+    res.json({
+      success: true,
+      meta: { period, target_count: targetCount, focus_note: focusNote, updated_at: nowIso },
+    });
+  } catch (err) {
+    console.error('[Convites Diarios Meta Error]:', err.message);
+    res.status(500).json({ success: false, error: 'Erro ao salvar meta.' });
+  }
+});
+
+app.get('/api/v1/convites-diarios/public/:code', async (req, res) => {
+  try {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    if (!code || code.length > 16) {
+      return res.status(400).json({ success: false, error: 'Código inválido.' });
+    }
+    const invite = await dbGet('SELECT * FROM tb_convites_diarios WHERE code = $1', [code]);
+    if (!invite) {
+      return res.status(404).json({ success: false, error: 'Convite não encontrado.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `UPDATE tb_convites_diarios SET clicks_count = COALESCE(clicks_count, 0) + 1, last_activity_at = $1 WHERE code = $2`,
+      [nowIso, code]
+    );
+    await dbRun(
+      `INSERT INTO tb_convites_eventos (id, convite_code, event_type, created_at) VALUES ($1, $2, 'clicked', $3)`,
+      [`evt_${crypto.randomUUID()}`, code, nowIso]
+    );
+
+    res.json({
+      success: true,
+      invite: {
+        code: invite.code,
+        sender_name: invite.sender_name,
+        recipient_name: invite.recipient_name,
+        day_number: invite.day_number,
+        template_id: invite.template_id,
+        tag: invite.tag,
+        title: invite.title,
+        quote_text: invite.quote_text,
+        verse_ref: invite.verse_ref,
+        bg_id: invite.bg_id,
+        bg_url: invite.bg_url,
+        created_at: invite.created_at,
+      },
+    });
+  } catch (err) {
+    console.error('[Convite Public Get Error]:', err.message);
+    res.status(500).json({ success: false, error: 'Erro ao abrir convite.' });
+  }
+});
+
+app.post('/api/v1/convites-diarios/public/:code/event', async (req, res) => {
+  try {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const eventType = String(req.body?.event_type || req.body?.eventType || '').trim().toLowerCase();
+    const responderName = String(req.body?.responder_name || req.body?.responderName || '').trim().slice(0, 80);
+    const responseType = String(req.body?.response_type || req.body?.responseType || '').trim().slice(0, 80);
+    const responseMessage = String(req.body?.response_message || req.body?.responseMessage || '').trim().slice(0, 400);
+
+    if (!['viewed', 'listened', 'responded'].includes(eventType)) {
+      return res.status(400).json({ success: false, error: 'event_type inválido.' });
+    }
+
+    const invite = await dbGet('SELECT code FROM tb_convites_diarios WHERE code = $1', [code]);
+    if (!invite) {
+      return res.status(404).json({ success: false, error: 'Convite não encontrado.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `INSERT INTO tb_convites_eventos (id, convite_code, event_type, responder_name, response_type, response_message, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [`evt_${crypto.randomUUID()}`, code, eventType, responderName, responseType, responseMessage, nowIso]
+    );
+
+    if (eventType === 'viewed') {
+      await dbRun(
+        `UPDATE tb_convites_diarios SET views_count = COALESCE(views_count, 0) + 1, last_activity_at = $1 WHERE code = $2`,
+        [nowIso, code]
+      );
+    } else if (eventType === 'listened') {
+      await dbRun(
+        `UPDATE tb_convites_diarios SET listened_count = COALESCE(listened_count, 0) + 1, views_count = COALESCE(views_count, 0) + 1, last_activity_at = $1 WHERE code = $2`,
+        [nowIso, code]
+      );
+    } else if (eventType === 'responded') {
+      await dbRun(
+        `UPDATE tb_convites_diarios
+         SET responded_count = COALESCE(responded_count, 0) + 1,
+             last_response_type = $1,
+             last_response_message = $2,
+             last_activity_at = $3
+         WHERE code = $4`,
+        [responseType || 'Respondeu', responseMessage || responderName || '', nowIso, code]
+      );
+    }
+
+    res.json({ success: true, eventType });
+  } catch (err) {
+    console.error('[Convite Public Event Error]:', err.message);
+    res.status(500).json({ success: false, error: 'Erro ao registrar interação.' });
+  }
+});
 
 // ---------------- ROTAS DO CORE ----------------
 

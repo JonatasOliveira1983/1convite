@@ -58,6 +58,7 @@ const IdeEstudosView = lazy(() => import('./components/Ide/IdeEstudosView'));
 import './components/Ide/IdeEstudosView.css';
 import 'leaflet/dist/leaflet.css';
 import ConvitePortalLuz from './components/Convite/ConvitePortalLuz';
+const DailyInviteLanding = lazy(() => import('./components/Convite/DailyInviteLanding'));
 import adminAuthService from './services/adminAuthService';
 import { syncAppBadge } from './utils/dailyBadgeTracker';
 const LegalModalPage = lazy(() => import('./components/Legal/LegalModalPage'));
@@ -295,6 +296,16 @@ function App() {
     };
   }, []);
   
+  // Detecção de Link de Convite Diário Rastreável (?c=CODIGO ou /c/CODIGO)
+  const [dailyInviteCode, setDailyInviteCode] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = (params.get('c') || '').trim().toUpperCase();
+    if (fromQuery && fromQuery.length >= 4 && fromQuery.length <= 16) return fromQuery;
+    const matchPath = (window.location.pathname || '').match(/^\/c\/([A-Za-z0-9]{4,16})\/?$/i);
+    return matchPath ? matchPath[1].toUpperCase() : '';
+  });
+
   // Detecção de Link de Convite Recebido (Experiência Portal de Luz)
   const [portalConviteData, setPortalConviteData] = useState(() => {
     if (typeof window === 'undefined') return null;
@@ -2693,6 +2704,25 @@ Em nome de Jesus, Amém.`;
   }
 
 
+  // ── Renderização da Experiência Pública do Convite Diário Rastreável (?c=CODIGO) ──
+  if (dailyInviteCode) {
+    return (
+      <Suspense fallback={<AppBootFallback />}>
+        <DailyInviteLanding
+          code={dailyInviteCode}
+          onEnterApp={() => {
+            setDailyInviteCode('');
+            try {
+              window.history.replaceState({}, '', '/app');
+            } catch (_) {}
+            setCurrentPath('/app');
+            navigateAppRoute(true);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   // ── Renderização da Experiência Visual do 1Convite (Portal de Luz / Vale-Presente) ──
   if (portalConviteData) {
     return (
@@ -4038,20 +4068,6 @@ Em nome de Jesus, Amém.`;
                     )
                   },
                   { 
-                    id: 'criar-card', 
-                    label: 'Criar Card', 
-                    sub: 'Compartilhe Versículos',
-                    bgImage: '/landing-cards/studio-cards.jpg',
-                    accent: '#A855F7',
-                    icon: (
-                      <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <rect x="3" y="3" width="18" height="18" rx="3" ry="3" strokeLinecap="round" strokeLinejoin="round" />
-                        <circle cx="8.5" cy="8.5" r="1.5" />
-                        <polyline points="21 15 16 10 5 21" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    )
-                  },
-                  { 
                     id: 'lojinha', 
                     label: 'Lojinha do Reino', 
                     sub: 'Itens & Recompensas',
@@ -4073,10 +4089,6 @@ Em nome de Jesus, Amém.`;
                       if (card.id === 'biblia') {
                         setBibleViewMode('reading');
                         setBibleSelectedVerse(null);
-                      }
-                      if (card.id === 'criar-card') {
-                        setCardSelectedText('');
-                        setCardCategory('bomdia');
                       }
                     }}
                     style={{
@@ -8268,8 +8280,8 @@ Em nome de Jesus, Amém.`;
           </div>
         )}
 
-        {/* ════════════ ABA STUDIO DE CARDS ════════════ */}
-        {activeTab === 'criar-card' && (() => {
+        {/* ════════════ ABA STUDIO DE CARDS (UNIFICADA NO PASSO 2 DA REFLEXÃO DIÁRIA) ════════════ */}
+        {false && activeTab === 'criar-card' && (() => {
           const phrases = CARD_PHRASES[cardCategory] || [];
           const activeBgCat = CARD_BG_CATEGORIES.find(c => c.id === cardBgCategory);
           const activeBgItems = activeBgCat?.items || [];
@@ -8668,15 +8680,16 @@ Em nome de Jesus, Amém.`;
         )}
 
         {/* ════════════ ABA MINI-APP: CAFÉ COM DEUS (365 DIAS) ════════════ */}
-        {activeTab === 'cafe-com-deus' && (
+        {(activeTab === 'cafe-com-deus' || activeTab === 'criar-card') && (
           <CafeComDeusView 
             onBack={() => setActiveTab('dashboard')} 
             isPremium={isVip}
             onOpenUpgrade={() => setShowUpgradeModal(true)}
             isDarkMode={darkMode}
-            initialStep={cafeInitialStep || 1}
+            initialStep={activeTab === 'criar-card' ? 2 : (cafeInitialStep || 1)}
             onNavigateTemplo={() => setActiveTab('treino-templo')}
             userEmail={profileEmail}
+            userName={profileName}
           />
         )}
 
