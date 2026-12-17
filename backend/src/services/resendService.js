@@ -87,6 +87,7 @@ export async function sendWelcomeAndVouchersEmail({
   name,
   planName,
   vouchers = [],
+  voucherDays = 90,
   expiryDateStr = '',
   tempPassword = '',
   siteUrl = 'https://1convite.com.br',
@@ -96,6 +97,8 @@ export async function sendWelcomeAndVouchersEmail({
   const safeSite = escapeHtml(siteUrl.replace(/\/$/, ''));
   const appUrl = `${safeSite}/app`;
   const logoUrl = `${safeSite}/LOGOMARCA_DARK.png`;
+  const safeVoucherDays = Math.max(1, Number(voucherDays || 90));
+  const monthsLabel = safeVoucherDays === 90 ? '3 meses' : safeVoucherDays === 180 ? '6 meses' : `${safeVoucherDays} dias`;
 
   const inviteCount = Array.isArray(vouchers) ? vouchers.length : 0;
   const vouchersHtml = inviteCount > 0
@@ -115,7 +118,7 @@ export async function sendWelcomeAndVouchersEmail({
           Seus Convites VIP estão prontos!
         </div>
         <p style="margin:0 0 14px;color:#d4d4d8;font-size:13.5px;line-height:1.6;">
-          Você tem <strong style="color:#facc15;">${inviteCount} Vale${inviteCount > 1 ? 's' : ''}-Presente VIP (180 dias grátis cada)</strong> disponíveis na aba <strong style="color:#ffffff;">Convites VIP</strong> dentro do seu aplicativo 1Convite. Por lá você pode visualizar o Cartão-Convite Prêmio, baixar em PDF ou enviar direto pelo WhatsApp para quem você ama!
+          Você tem <strong style="color:#facc15;">${inviteCount} Vale${inviteCount > 1 ? 's' : ''}-Presente VIP (${safeVoucherDays} dias grátis cada)</strong> disponíveis na aba <strong style="color:#ffffff;">Convites VIP</strong> dentro do seu aplicativo 1Convite. Por lá você pode visualizar o Cartão-Convite Prêmio, baixar em PDF ou enviar direto pelo WhatsApp para quem você ama!
         </p>
         <a href="${appUrl}" style="display:inline-block;background:#f59e0b;color:#1c1917;font-weight:800;font-size:13px;padding:11px 22px;border-radius:999px;text-decoration:none;">
           Acessar Meus Convites VIP →
@@ -161,9 +164,9 @@ export async function sendWelcomeAndVouchersEmail({
         vouchers.length > 0
           ? `
       <div style="background:#121215;border:1px solid #27272a;border-radius:12px;padding:20px;margin-bottom:20px;">
-        <h2 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:18px;color:#fde68a;">Seus Vales-Presente VIP (180 dias grátis cada)</h2>
+        <h2 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:18px;color:#fde68a;">Seus Vales-Presente VIP (${safeVoucherDays} dias grátis cada)</h2>
         <p style="margin:0 0 12px;color:#a1a1aa;font-size:14px;line-height:1.5;">
-          Compartilhe cada cartão abaixo com uma pessoa especial para abençoar a vida dela com 6 meses gratuitos:
+          Compartilhe cada cartão abaixo com uma pessoa especial para abençoar a vida dela com ${monthsLabel} gratuitos:
         </p>
         ${vouchersHtml}
       </div>`
@@ -570,6 +573,7 @@ export function buildConvitesPackEmailHtml({
   name,
   packageName = 'Convites 1Convite',
   invitesCount = 1,
+  voucherDays = 90,
   valueReais = 7,
   siteUrl = 'https://1convite.com.br',
 }) {
@@ -583,6 +587,7 @@ export function buildConvitesPackEmailHtml({
   const safeSite = escapeHtml(siteUrl.replace(/\/$/, ''));
   const logoUrl = `${safeSite}/LOGOMARCA_DARK.png`;
   const count = Math.max(1, Number(invitesCount || 1));
+  const safeVoucherDays = Math.max(1, Number(voucherDays || 90));
   const valorFormatado = Number(valueReais || 0).toFixed(2).replace('.', ',');
 
   return `
@@ -599,7 +604,7 @@ export function buildConvitesPackEmailHtml({
       <div style="background:#111114;border:1px solid #27272a;border-radius:10px;padding:16px;margin:18px 0;">
         <div style="font-size:13px;font-weight:700;color:#ffffff;margin-bottom:10px;">Resumo do registro</div>
         <div style="font-size:13.5px;color:#e4e4e7;margin-bottom:6px;"><strong>Item:</strong> ${safePack}</div>
-        <div style="font-size:13.5px;color:#e4e4e7;margin-bottom:6px;"><strong>Quantidade adicionada:</strong> ${count} convite${count > 1 ? 's' : ''} (validade de 180 dias cada)</div>
+        <div style="font-size:13.5px;color:#e4e4e7;margin-bottom:6px;"><strong>Quantidade adicionada:</strong> ${count} convite${count > 1 ? 's' : ''} (validade de ${safeVoucherDays} dias cada)</div>
         <div style="font-size:13.5px;color:#e4e4e7;"><strong>Valor confirmado:</strong> R$ ${valorFormatado}</div>
       </div>
 
@@ -619,6 +624,7 @@ export async function sendConvitesPackPurchaseEmail({
   name,
   packageName,
   invitesCount = 1,
+  voucherDays = 90,
   valueReais = 7,
   siteUrl = 'https://1convite.com.br',
 }) {
@@ -626,13 +632,14 @@ export async function sendConvitesPackPurchaseEmail({
     return { ok: false, skipped: true, reason: 'Contato não é e-mail' };
   }
   const count = Math.max(1, Number(invitesCount || 1));
+  const safeVoucherDays = Math.max(1, Number(voucherDays || 90));
   const valorFormatado = Number(valueReais || 0).toFixed(2).replace('.', ',');
   const cleanSite = siteUrl.replace(/\/$/, '');
-  const html = buildConvitesPackEmailHtml({ name, packageName, invitesCount, valueReais, siteUrl });
+  const html = buildConvitesPackEmailHtml({ name, packageName, invitesCount, voucherDays: safeVoucherDays, valueReais, siteUrl });
   const text = [
     `Olá, ${name || 'Irmão(ã)'}.`,
     '',
-    `Confirmamos o registro do seu pedido no 1Convite: ${count} convite${count > 1 ? 's' : ''} (validade de 180 dias cada) adicionados à sua conta.`,
+    `Confirmamos o registro do seu pedido no 1Convite: ${count} convite${count > 1 ? 's' : ''} (validade de ${safeVoucherDays} dias cada) adicionados à sua conta.`,
     `Valor confirmado: R$ ${valorFormatado}`,
     '',
     `Acesse sua conta em ${cleanSite}/app e abra a aba Convites VIP para enviar pelo WhatsApp ou baixar em PDF.`,
@@ -739,6 +746,102 @@ export async function sendFunnelAddonWelcomeEmail({
     subject: `1Convite: ${cleanTitle} ativo na sua conta`,
     html,
     text,
+  });
+}
+
+export async function sendDevotionalBonusEmail({
+  to,
+  name,
+  expiryDateStr = '',
+  tempPassword = '',
+  siteUrl = 'https://1convite.com.br',
+}) {
+  if (!to || !String(to).includes('@')) {
+    return { ok: false, skipped: true, reason: 'Contato não é e-mail' };
+  }
+  const safeName = escapeHtml(name || 'Irmão(ã)');
+  const safeSite = escapeHtml(siteUrl.replace(/\/$/, ''));
+  const appUrl = `${safeSite}/app`;
+  const logoUrl = `${safeSite}/LOGOMARCA_DARK.png`;
+
+  const credentialsHtml = tempPassword
+    ? `
+      <div style="background:#09090b;border:1px solid #27272a;border-radius:10px;padding:14px 16px;margin:14px 0;">
+        <div style="font-size:13px;color:#a1a1aa;margin-bottom:6px;">Suas credenciais de acesso ao App 1Convite:</div>
+        <div style="font-size:14px;color:#e4e4e7;margin-bottom:4px;"><strong>E-mail:</strong> <span style="font-family:monospace;color:#34d399;">${escapeHtml(to)}</span></div>
+        <div style="font-size:14px;color:#e4e4e7;"><strong>Senha Temporária:</strong> <span style="font-family:monospace;color:#fb923c;font-weight:800;">${escapeHtml(tempPassword)}</span></div>
+      </div>`
+    : `
+      <p style="margin:0 0 14px;color:#d4d4d8;font-size:14px;line-height:1.6;">
+        O bônus de 3 meses já foi ativado na sua conta existente (<strong>${escapeHtml(to)}</strong>).
+      </p>`;
+
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;background:#09090b;color:#fafafa;padding:30px 24px;border-radius:16px;border:1px solid #27272a;">
+      <div style="text-align:center;margin-bottom:20px;">
+        <img src="${logoUrl}" alt="1Convite" height="34" style="display:inline-block;height:34px;width:auto;margin-bottom:12px;" />
+        <div>
+          <span style="display:inline-block;background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3);padding:6px 14px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.06em;">BÔNUS DE 3 MESES LIBERADO</span>
+        </div>
+        <h1 style="margin:14px 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:24px;color:#ffffff;">Seu bônus do Devocional 21 Dias está ativo, ${safeName}!</h1>
+        <p style="margin:0;color:#a1a1aa;font-size:14px;">Além do PDF na área de membros da Kiwify, você recebeu <strong>3 meses completos (90 dias)</strong> de acesso VIP ao aplicativo 1Convite${expiryDateStr ? ` (válido até <strong>${escapeHtml(expiryDateStr)}</strong>)` : ''}.</p>
+      </div>
+      <div style="background:#121215;border:1px solid #27272a;border-radius:12px;padding:20px;margin-bottom:20px;">
+        ${credentialsHtml}
+        <div style="text-align:center;margin-top:16px;">
+          <a href="${appUrl}" style="display:inline-block;background:#10b981;color:#052e16;font-weight:800;font-size:14px;padding:12px 24px;border-radius:999px;text-decoration:none;">Acessar o 1Convite Agora</a>
+        </div>
+      </div>
+      <p style="text-align:center;color:#71717a;font-size:12px;margin:18px 0 0;">
+        1Convite — A Palavra Viva no seu bolso.
+      </p>
+    </div>
+  `;
+
+  return sendEmail({
+    to,
+    subject: 'Bônus liberado! Seus 3 meses de 1Convite (Devocional 21 Dias)',
+    html,
+  });
+}
+
+export async function sendSubscriptionLateEmail({
+  to,
+  name,
+  planName = 'Assinatura 1Convite',
+  siteUrl = 'https://1convite.com.br',
+}) {
+  if (!to || !String(to).includes('@')) {
+    return { ok: false, skipped: true, reason: 'Contato não é e-mail' };
+  }
+  const safeName = escapeHtml(name || 'Irmão(ã)');
+  const safePlan = escapeHtml(planName);
+  const safeSite = escapeHtml(siteUrl.replace(/\/$/, ''));
+  const logoUrl = `${safeSite}/LOGOMARCA_DARK.png`;
+
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:540px;margin:0 auto;background:#09090b;color:#fafafa;padding:28px 22px;border-radius:14px;border:1px solid #27272a;">
+      <div style="text-align:center;margin-bottom:16px;">
+        <img src="${logoUrl}" alt="1Convite" height="32" style="display:inline-block;height:32px;width:auto;" />
+      </div>
+      <span style="display:inline-block;background:rgba(249,115,22,0.16);color:#fb923c;border:1px solid rgba(249,115,22,0.35);padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;">RENOVAÇÃO PENDENTE</span>
+      <h2 style="margin:14px 0 10px;font-family:Georgia,'Times New Roman',serif;color:#ffffff;">Não conseguimos renovar sua assinatura, ${safeName}</h2>
+      <p style="color:#d4d4d8;font-size:14px;line-height:1.6;">
+        A tentativa de cobrança da sua <strong>${safePlan}</strong> foi recusada pela operadora. Se você ainda está dentro do período já pago, seu acesso continua funcionando normalmente enquanto regulariza o pagamento na Kiwify.
+      </p>
+      <p style="color:#a1a1aa;font-size:13px;line-height:1.6;">
+        Caso precise atualizar seu cartão ou concluir a renovação, verifique o e-mail enviado pela Kiwify ou responda a esta mensagem para ajudarmos você.
+      </p>
+      <p style="text-align:center;color:#71717a;font-size:12px;margin:20px 0 0;">
+        1Convite — A Palavra Viva no seu bolso.
+      </p>
+    </div>
+  `;
+
+  return sendEmail({
+    to,
+    subject: `Aviso: renovação pendente da sua ${planName} (1Convite)`,
+    html,
   });
 }
 

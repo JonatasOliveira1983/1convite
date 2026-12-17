@@ -116,7 +116,7 @@ describe('asaasService - utilities', () => {
       expect(PLANOS_1CONVITE.mensal.conviteDias).toBe(90)
       expect(PLANOS_1CONVITE.anual.valorCentavos).toBe(9700)
       expect(PLANOS_1CONVITE.anual.convites).toBe(3)
-      expect(PLANOS_1CONVITE.anual.conviteDias).toBe(180)
+      expect(PLANOS_1CONVITE.anual.conviteDias).toBe(90)
       expect(FUNNEL_OFFERS.order_bump_ebooks.valorCentavos).toBe(990)
       expect(FUNNEL_OFFERS.upsell_combo.valorCentavos).toBe(2990)
       expect(FUNNEL_OFFERS.downsell_mulher.valorCentavos).toBe(1790)

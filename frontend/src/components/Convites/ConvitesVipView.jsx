@@ -395,7 +395,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
                 Não guarde a Palavra só para você. Entregue um Convite VIP hoje!
               </h1>
               <p className="cv-subtitle">
-                Cada <strong>Vale-Presente 1Convite</strong> libera <strong>acesso VIP gratuito</strong> (Bíblia Narrada, Café com Deus 365, TemploFit e Mentores Bíblicos) sem o seu convidado pagar nada — <strong>6 meses</strong> nos convites do Plano Anual e <strong>3 meses (90 dias)</strong> nos convites extras de R$ 7. Personalize a dedicatória abaixo, baixe o Cartão-Joia em PDF ou envie no WhatsApp.
+                Cada <strong>Vale-Presente 1Convite</strong> libera <strong>3 meses completos (90 dias) de acesso VIP gratuito</strong> (Bíblia Narrada, Café com Deus 365, TemploFit e Mentores Bíblicos) sem o seu convidado pagar nada. Personalize a dedicatória abaixo, baixe o Cartão-Joia em PDF ou envie no WhatsApp.
               </p>
             </>
           )}
@@ -497,7 +497,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
               <div className="cv-gv-header">
                 <img src={appLogoDark} alt="1Convite" className="cv-gv-logo" />
                 <div className="cv-gv-seal">
-                  <span className="cv-gv-seal-big">{activeVoucher?.daysValid || 180}</span>
+                  <span className="cv-gv-seal-big">{activeVoucher?.daysValid || 90}</span>
                   <span className="cv-gv-seal-small">DIAS</span>
                   <span className="cv-gv-seal-small">GRÁTIS</span>
                 </div>

@@ -34,9 +34,22 @@ import {
   sendInviteRedeemedEmail,
   sendFunnelAddonWelcomeEmail,
   sendConvitesPackPurchaseEmail,
+  sendDevotionalBonusEmail,
+  sendSubscriptionLateEmail,
   getEmailPipelineStages,
   sendPipelineTestEmail,
 } from './services/resendService.js';
+import {
+  STANDARD_INVITE_DAYS,
+  ALL_APP_ENTITLEMENTS,
+  getKiwifyWebhookToken,
+  isKiwifyConfigured,
+  verifyKiwifySignature,
+  resolveKiwifyProduct,
+  parseKiwifyWebhookPayload,
+  getSubscriptionInvitesToCredit,
+  getKiwifyConfigStatus,
+} from './services/kiwifyService.js';
 
 dotenv.config();
 
@@ -140,7 +153,12 @@ if (existsSync(__blogHandlerPath)) {
   blogError = `Not found: ${__blogHandlerPath}`;
 }
 
-app.use(express.json({ limit: '50mb' }));
+app.use(express.json({
+  limit: '50mb',
+  verify: (req, _res, buf) => {
+    req.rawBody = buf;
+  },
+}));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // Helper wrappers around pool.query (resilientes no dev local)
@@ -296,6 +314,54 @@ async function ensureTables() {
       try {
         await client.query(`ALTER TABLE tb_pagamentos_asaas ADD COLUMN quantity INTEGER DEFAULT 1`);
       } catch {}
+      try {
+        await client.query(`ALTER TABLE tb_acessos_usuarios ADD COLUMN kiwify_subscription_id TEXT`);
+      } catch {}
+      try {
+        await client.query(`ALTER TABLE tb_acessos_usuarios ADD COLUMN subscription_status TEXT`);
+      } catch {}
+      try {
+        await client.query(`ALTER TABLE tb_vouchers ADD COLUMN source_order_id TEXT`);
+      } catch {}
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_kiwify_webhooks (
+          id TEXT PRIMARY KEY,
+          event_key TEXT UNIQUE,
+          order_id TEXT,
+          webhook_event_type TEXT NOT NULL,
+          order_status TEXT,
+          subscription_id TEXT,
+          product_id TEXT,
+          product_name TEXT,
+          customer_email TEXT,
+          result TEXT NOT NULL,
+          details TEXT,
+          payload_json TEXT,
+          created_at TEXT NOT NULL
+        )
+      `);
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_kiwify_orders (
+          order_id TEXT PRIMARY KEY,
+          subscription_id TEXT,
+          product_key TEXT,
+          product_id TEXT,
+          customer_email TEXT NOT NULL,
+          customer_name TEXT,
+          status TEXT NOT NULL,
+          is_renewal INTEGER DEFAULT 0,
+          fulfilled INTEGER DEFAULT 0,
+          revoked INTEGER DEFAULT 0,
+          vouchers_json TEXT,
+          access_until TEXT,
+          email_sent INTEGER DEFAULT 0,
+          email_error TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `);
 
       // Tabelas do módulo TemploFit (evolução, histórico de sessões, cargas, peso e rotinas)
       await client.query(`
@@ -3193,6 +3259,674 @@ app.post('/api/v1/pagamentos/webhook', async (req, res) => {
   }
 });
 
+// ── PAGAMENTOS KIWIFY (WEBHOOK HMAC-SHA1, IDEMPOTÊNCIA & LIBERAÇÃO) ──────
+
+const kiwifyOrderLocks = new Map();
+
+function generateKiwifyInviteCode(prefix = 'REINO') {
+  const cleanPrefix = String(prefix || 'REINO').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'REINO';
+  const rand = crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+  return `${cleanPrefix}-${rand}`;
+}
+
+async function logKiwifyWebhookEvent({
+  eventKey,
+  parsed,
+  result,
+  details = '',
+  rawPayload = {},
+}) {
+  const logId = `kw_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const nowIso = new Date().toISOString();
+  const payloadPreview = JSON.stringify(rawPayload).slice(0, 12000);
+  await dbRun(
+    `INSERT INTO tb_kiwify_webhooks
+     (id, event_key, order_id, webhook_event_type, order_status, subscription_id, product_id, product_name, customer_email, result, details, payload_json, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    [
+      logId,
+      eventKey || null,
+      parsed.orderId || null,
+      parsed.webhookEventType || 'unknown',
+      parsed.orderStatus || null,
+      parsed.subscriptionId || null,
+      parsed.productId || null,
+      parsed.productName || null,
+      parsed.customerEmail || null,
+      result,
+      String(details || '').slice(0, 500),
+      payloadPreview,
+      nowIso,
+    ],
+  );
+  return logId;
+}
+
+async function upsertKiwifyUserAccount({
+  email,
+  name,
+  planName,
+  expiryMs,
+  entitlements = [],
+  subscriptionId = '',
+  subscriptionStatus = '',
+  grantVipAccess = false,
+}) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanName = String(name || 'Membro 1Convite').trim();
+  const nowIso = new Date().toISOString();
+  const existingUser = await dbGet('SELECT * FROM tb_acessos_usuarios WHERE LOWER(contact) = $1', [cleanEmail]);
+  const mergedEnts = mergeEntitlements(existingUser?.entitlements_json, entitlements);
+  const mergedEntsJson = JSON.stringify(mergedEnts);
+  let tempPassword = '';
+
+  if (existingUser) {
+    const currentExpiryMs = Number(existingUser.expiry_timestamp || 0);
+    const nextExpiryMs = grantVipAccess
+      ? Math.max(expiryMs || 0, currentExpiryMs)
+      : currentExpiryMs;
+    const nextType = grantVipAccess ? 'vip' : (existingUser.type || 'gratis');
+    const nextPlan = grantVipAccess ? (planName || existingUser.plan || 'Plano VIP') : (existingUser.plan || 'Gratuito');
+    const nextSubId = subscriptionId || existingUser.kiwify_subscription_id || null;
+    const nextSubStatus = subscriptionStatus || existingUser.subscription_status || null;
+
+    if (!existingUser.password) {
+      tempPassword = '1C' + crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+      await dbRun(
+        `UPDATE tb_acessos_usuarios
+         SET name = $1, password = $2, type = $3, plan = $4, expiry_timestamp = $5, entitlements_json = $6,
+             kiwify_subscription_id = $7, subscription_status = $8, last_login = $9
+         WHERE id = $10`,
+        [
+          cleanName || existingUser.name,
+          tempPassword,
+          nextType,
+          nextPlan,
+          nextExpiryMs ? String(nextExpiryMs) : existingUser.expiry_timestamp,
+          mergedEntsJson,
+          nextSubId,
+          nextSubStatus,
+          nowIso,
+          existingUser.id,
+        ],
+      );
+    } else {
+      await dbRun(
+        `UPDATE tb_acessos_usuarios
+         SET name = $1, type = $2, plan = $3, expiry_timestamp = $4, entitlements_json = $5,
+             kiwify_subscription_id = $6, subscription_status = $7, last_login = $8
+         WHERE id = $9`,
+        [
+          cleanName || existingUser.name,
+          nextType,
+          nextPlan,
+          nextExpiryMs ? String(nextExpiryMs) : existingUser.expiry_timestamp,
+          mergedEntsJson,
+          nextSubId,
+          nextSubStatus,
+          nowIso,
+          existingUser.id,
+        ],
+      );
+    }
+    return { userId: existingUser.id, created: false, tempPassword };
+  }
+
+  // Comprador sem conta no 1Convite: cria conta automaticamente com senha temporária
+  tempPassword = '1C' + crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+  const newUserId = `usr_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+  const nextType = grantVipAccess ? 'vip' : 'gratis';
+  const nextExpiry = grantVipAccess && expiryMs ? String(expiryMs) : null;
+  await dbRun(
+    `INSERT INTO tb_acessos_usuarios
+     (id, name, contact, password, type, plan, vip_code, expiry_timestamp, entitlements_json, kiwify_subscription_id, subscription_status, created_at, last_login, access_count)
+     VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9, $10, $11, $12, 1)`,
+    [
+      newUserId,
+      cleanName,
+      cleanEmail,
+      tempPassword,
+      nextType,
+      planName || (grantVipAccess ? 'Plano VIP' : 'Gratuito'),
+      nextExpiry,
+      mergedEntsJson,
+      subscriptionId || null,
+      subscriptionStatus || null,
+      nowIso,
+      nowIso,
+    ],
+  );
+  return { userId: newUserId, created: true, tempPassword };
+}
+
+async function createKiwifyVouchersForOrder({
+  count,
+  daysValid = STANDARD_INVITE_DAYS,
+  prefix = 'REINO',
+  notes = '',
+  giftedByName = '',
+  ownerEmail = '',
+  sourceOrderId = '',
+}) {
+  const vouchers = [];
+  if (!count || count <= 0) return vouchers;
+  const nowIso = new Date().toISOString();
+  for (let i = 0; i < count; i++) {
+    const code = generateKiwifyInviteCode(prefix);
+    await dbRun(
+      `INSERT INTO tb_vouchers
+       (code, max_uses, used_count, days_valid, active, notes, gifted_by_name, owner_email, source_order_id, created_at)
+       VALUES ($1, 1, 0, $2, 1, $3, $4, $5, $6, $7)`,
+      [code, daysValid, notes, giftedByName, ownerEmail, sourceOrderId, nowIso],
+    );
+    vouchers.push(code);
+  }
+  return vouchers;
+}
+
+async function revokeUnusedVouchersForOrder(orderId) {
+  if (!orderId) return 0;
+  const rows = await dbAll(
+    'SELECT code FROM tb_vouchers WHERE source_order_id = $1 AND used_count = 0 AND active = 1',
+    [orderId],
+  );
+  if (!rows || rows.length === 0) return 0;
+  await dbRun(
+    'UPDATE tb_vouchers SET active = 0 WHERE source_order_id = $1 AND used_count = 0',
+    [orderId],
+  );
+  return rows.length;
+}
+
+async function findKiwifyUser(parsed) {
+  if (parsed.customerEmail) {
+    const byEmail = await dbGet('SELECT * FROM tb_acessos_usuarios WHERE LOWER(contact) = $1', [parsed.customerEmail]);
+    if (byEmail) return byEmail;
+  }
+  if (parsed.subscriptionId) {
+    const bySub = await dbGet('SELECT * FROM tb_acessos_usuarios WHERE kiwify_subscription_id = $1', [parsed.subscriptionId]);
+    if (bySub) return bySub;
+  }
+  return null;
+}
+
+async function processKiwifyWebhookInternal(parsed, rawPayload) {
+  const nowIso = new Date().toISOString();
+  const eventKey = parsed.orderId && parsed.webhookEventType
+    ? `${parsed.orderId}:${parsed.webhookEventType}`
+    : null;
+
+  // 1. Idempotência por (order_id + webhook_event_type)
+  if (eventKey) {
+    const existingEvent = await dbGet(
+      'SELECT id, result FROM tb_kiwify_webhooks WHERE event_key = $1',
+      [eventKey],
+    );
+    if (existingEvent) {
+      return {
+        duplicate: true,
+        result: 'duplicate_ignored',
+        previousResult: existingEvent.result,
+      };
+    }
+  }
+
+  const product = resolveKiwifyProduct({
+    productId: parsed.productId,
+    planId: parsed.planId,
+  });
+
+  const siteUrl = process.env.FRONTEND_URL || process.env.PUBLIC_SITE_URL || 'https://1convite.com.br';
+
+  // 2. Eventos que não liberam acesso (apenas log de auditoria)
+  if (parsed.webhookEventType === 'pix_created' || parsed.webhookEventType === 'billet_created') {
+    await logKiwifyWebhookEvent({
+      eventKey,
+      parsed,
+      result: 'waiting_payment_logged',
+      details: `Intenção registrada (${parsed.webhookEventType})`,
+      rawPayload,
+    });
+    return { result: 'waiting_payment_logged' };
+  }
+
+  if (parsed.webhookEventType === 'order_rejected') {
+    await logKiwifyWebhookEvent({
+      eventKey,
+      parsed,
+      result: 'order_rejected_logged',
+      details: 'Pagamento recusado — nenhuma liberação efetuada',
+      rawPayload,
+    });
+    return { result: 'order_rejected_logged' };
+  }
+
+  // 3. Atraso de assinatura (subscription_late) — não corta se ainda no período pago
+  if (parsed.webhookEventType === 'subscription_late') {
+    const user = await findKiwifyUser(parsed);
+    if (user) {
+      await dbRun(
+        'UPDATE tb_acessos_usuarios SET subscription_status = $1 WHERE id = $2',
+        ['late', user.id],
+      );
+    }
+    await logKiwifyWebhookEvent({
+      eventKey,
+      parsed,
+      result: 'subscription_marked_late',
+      details: user ? `Assinatura marcada como pendente para ${user.contact}` : 'Usuário não encontrado; evento registrado',
+      rawPayload,
+    });
+    if (parsed.customerEmail && isResendConfigured()) {
+      sendSubscriptionLateEmail({
+        to: parsed.customerEmail,
+        name: parsed.customerName,
+        planName: product?.name || parsed.planName || parsed.productName || 'Assinatura 1Convite',
+        siteUrl,
+      }).catch((e) => console.warn('[KIWIFY LATE EMAIL WARN]:', e.message));
+    }
+    return { result: 'subscription_marked_late' };
+  }
+
+  // 4. Cancelamento de assinatura (subscription_canceled)
+  if (parsed.webhookEventType === 'subscription_canceled') {
+    const user = await findKiwifyUser(parsed);
+    let details = 'Usuário não encontrado; cancelamento registrado';
+    if (user) {
+      if (parsed.hasAccess === false) {
+        // Cancelamento vindo de reembolso: cortar imediatamente
+        await dbRun(
+          `UPDATE tb_acessos_usuarios
+           SET type = 'gratis', expiry_timestamp = $1, subscription_status = 'canceled'
+           WHERE id = $2`,
+          [String(Date.now()), user.id],
+        );
+        details = `Acesso cortado imediatamente (has_access=false) para ${user.contact}`;
+      } else {
+        // Cancelamento voluntário: mantém acesso até customer_access.access_until
+        const nextExpiry = parsed.accessUntilMs
+          ? String(parsed.accessUntilMs)
+          : user.expiry_timestamp;
+        await dbRun(
+          `UPDATE tb_acessos_usuarios
+           SET expiry_timestamp = $1, subscription_status = 'canceled'
+           WHERE id = $2`,
+          [nextExpiry, user.id],
+        );
+        details = `Assinatura cancelada; acesso mantido até ${parsed.accessUntilIso || 'fim do período'} para ${user.contact}`;
+      }
+    }
+    await logKiwifyWebhookEvent({
+      eventKey,
+      parsed,
+      result: 'subscription_canceled_processed',
+      details,
+      rawPayload,
+    });
+    return { result: 'subscription_canceled_processed', details };
+  }
+
+  // 5. Reembolso (order_refunded) e Chargeback (chargeback)
+  if (parsed.webhookEventType === 'order_refunded' || parsed.webhookEventType === 'chargeback') {
+    const isChargeback = parsed.webhookEventType === 'chargeback';
+    const orderRow = parsed.orderId
+      ? await dbGet('SELECT * FROM tb_kiwify_orders WHERE order_id = $1', [parsed.orderId])
+      : null;
+    const revokedVouchers = await revokeUnusedVouchersForOrder(parsed.orderId);
+    const user = await findKiwifyUser(parsed);
+    const resolvedProductKey = orderRow?.product_key || product?.key || '';
+    const isInvitesOnly = ['convite_avulso', 'sementeira', 'colheita', 'embaixadores'].includes(resolvedProductKey);
+
+    if (user && !isInvitesOnly) {
+      const nextSubStatus = isChargeback ? 'chargedback' : 'refunded';
+      if (resolvedProductKey === 'devocional') {
+        const currentExp = Number(user.expiry_timestamp || 0);
+        const deductedExp = currentExp - STANDARD_INVITE_DAYS * 24 * 60 * 60 * 1000;
+        if (deductedExp <= Date.now()) {
+          await dbRun(
+            `UPDATE tb_acessos_usuarios SET type = 'gratis', expiry_timestamp = $1 WHERE id = $2`,
+            [String(Date.now()), user.id],
+          );
+        } else {
+          await dbRun(
+            `UPDATE tb_acessos_usuarios SET expiry_timestamp = $1 WHERE id = $2`,
+            [String(deductedExp), user.id],
+          );
+        }
+      } else {
+        // Assinatura reembolsada ou chargeback: corta imediatamente (no chargeback ignora access_until futuro!)
+        await dbRun(
+          `UPDATE tb_acessos_usuarios
+           SET type = 'gratis', expiry_timestamp = $1, subscription_status = $2
+           WHERE id = $3`,
+          [String(Date.now()), nextSubStatus, user.id],
+        );
+      }
+    }
+
+    if (orderRow) {
+      await dbRun(
+        `UPDATE tb_kiwify_orders SET status = $1, revoked = 1, updated_at = $2 WHERE order_id = $3`,
+        [isChargeback ? 'chargedback' : 'refunded', nowIso, parsed.orderId],
+      );
+    }
+
+    const details = `${isChargeback ? 'Chargeback' : 'Reembolso'} aplicado: ${revokedVouchers} vale(s) não usado(s) revogado(s)` +
+      (user && !isInvitesOnly ? `; acesso revogado para ${user.contact}` : '');
+
+    await logKiwifyWebhookEvent({
+      eventKey,
+      parsed,
+      result: isChargeback ? 'chargeback_revoked' : 'refund_revoked',
+      details,
+      rawPayload,
+    });
+    return { result: isChargeback ? 'chargeback_revoked' : 'refund_revoked', revokedVouchers, details };
+  }
+
+  // 6. Liberação: order_approved e subscription_renewed
+  if (parsed.webhookEventType === 'order_approved' || parsed.webhookEventType === 'subscription_renewed') {
+    if (!parsed.customerEmail) {
+      await logKiwifyWebhookEvent({
+        eventKey,
+        parsed,
+        result: 'missing_customer_email',
+        details: 'Payload sem Customer.email',
+        rawPayload,
+      });
+      return { result: 'missing_customer_email' };
+    }
+
+    if (!product) {
+      const details = `Produto não mapeado (product_id=${parsed.productId || 'vazio'}, plan_id=${parsed.planId || 'vazio'}, product_name=${parsed.productName || 'vazio'})`;
+      await logKiwifyWebhookEvent({
+        eventKey,
+        parsed,
+        result: 'unmapped_product',
+        details,
+        rawPayload,
+      });
+      return { result: 'unmapped_product', details };
+    }
+
+    // Deduplicação entre order_approved e subscription_renewed para o mesmo order_id
+    const existingOrder = parsed.orderId
+      ? await dbGet('SELECT * FROM tb_kiwify_orders WHERE order_id = $1', [parsed.orderId])
+      : null;
+
+    if (existingOrder && Number(existingOrder.fulfilled) === 1) {
+      await logKiwifyWebhookEvent({
+        eventKey,
+        parsed,
+        result: 'already_fulfilled_for_order',
+        details: `Pedido ${parsed.orderId} já liberado anteriormente (deduplicação order_approved + subscription_renewed)`,
+        rawPayload,
+      });
+      return { result: 'already_fulfilled_for_order', orderId: parsed.orderId };
+    }
+
+    // Determina se é renovação (evento subscription_renewed OU já existe pedido anterior pago da mesma subscription_id)
+    let isRenewal = parsed.webhookEventType === 'subscription_renewed';
+    if (!isRenewal && product.kind === 'subscription' && parsed.subscriptionId) {
+      const priorSubOrder = await dbGet(
+        'SELECT order_id FROM tb_kiwify_orders WHERE subscription_id = $1 AND fulfilled = 1 AND order_id != $2 LIMIT 1',
+        [parsed.subscriptionId, parsed.orderId || ''],
+      );
+      if (priorSubOrder) {
+        isRenewal = true;
+      }
+    }
+
+    let vouchers = [];
+    let finalExpiryMs = null;
+    let accountResult = { created: false, tempPassword: '' };
+
+    if (product.kind === 'subscription') {
+      finalExpiryMs = parsed.accessUntilMs || (Date.now() + product.defaultDurationDays * 24 * 60 * 60 * 1000);
+      accountResult = await upsertKiwifyUserAccount({
+        email: parsed.customerEmail,
+        name: parsed.customerName,
+        planName: product.name,
+        expiryMs: finalExpiryMs,
+        entitlements: product.entitlements,
+        subscriptionId: parsed.subscriptionId,
+        subscriptionStatus: 'active',
+        grantVipAccess: true,
+      });
+
+      const invitesToCredit = getSubscriptionInvitesToCredit(product, isRenewal);
+      if (invitesToCredit > 0) {
+        vouchers = await createKiwifyVouchersForOrder({
+          count: invitesToCredit,
+          daysValid: STANDARD_INVITE_DAYS,
+          prefix: product.key === 'anual' ? 'REINO' : 'VIP',
+          notes: `Convite Kiwify ${product.shortName}${isRenewal ? ' (Renovação)' : ''} (${parsed.customerEmail})`,
+          giftedByName: parsed.customerName,
+          ownerEmail: parsed.customerEmail,
+          sourceOrderId: parsed.orderId,
+        });
+      }
+    } else if (product.kind === 'invites') {
+      accountResult = await upsertKiwifyUserAccount({
+        email: parsed.customerEmail,
+        name: parsed.customerName,
+        planName: null,
+        expiryMs: null,
+        entitlements: [],
+        grantVipAccess: false,
+      });
+
+      vouchers = await createKiwifyVouchersForOrder({
+        count: product.invitesCount,
+        daysValid: STANDARD_INVITE_DAYS,
+        prefix: 'REINO',
+        notes: `Kiwify ${product.shortName} (${parsed.customerEmail})`,
+        giftedByName: parsed.customerName,
+        ownerEmail: parsed.customerEmail,
+        sourceOrderId: parsed.orderId,
+      });
+    } else if (product.kind === 'devotional_bonus') {
+      const existingUser = await dbGet('SELECT expiry_timestamp FROM tb_acessos_usuarios WHERE LOWER(contact) = $1', [parsed.customerEmail]);
+      const baseMs = Math.max(Date.now(), Number(existingUser?.expiry_timestamp || 0));
+      finalExpiryMs = baseMs + product.bonusDays * 24 * 60 * 60 * 1000;
+      accountResult = await upsertKiwifyUserAccount({
+        email: parsed.customerEmail,
+        name: parsed.customerName,
+        planName: product.shortName,
+        expiryMs: finalExpiryMs,
+        entitlements: product.entitlements,
+        grantVipAccess: true,
+      });
+    }
+
+    if (parsed.orderId) {
+      if (existingOrder) {
+        await dbRun(
+          `UPDATE tb_kiwify_orders
+           SET status = 'paid', is_renewal = $1, fulfilled = 1, vouchers_json = $2, access_until = $3, updated_at = $4
+           WHERE order_id = $5`,
+          [isRenewal ? 1 : 0, JSON.stringify(vouchers), finalExpiryMs ? new Date(finalExpiryMs).toISOString() : null, nowIso, parsed.orderId],
+        );
+      } else {
+        await dbRun(
+          `INSERT INTO tb_kiwify_orders
+           (order_id, subscription_id, product_key, product_id, customer_email, customer_name, status, is_renewal, fulfilled, revoked, vouchers_json, access_until, email_sent, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, 'paid', $7, 1, 0, $8, $9, 0, $10, $11)`,
+          [
+            parsed.orderId,
+            parsed.subscriptionId || null,
+            product.key,
+            parsed.productId || parsed.planId || null,
+            parsed.customerEmail,
+            parsed.customerName,
+            isRenewal ? 1 : 0,
+            JSON.stringify(vouchers),
+            finalExpiryMs ? new Date(finalExpiryMs).toISOString() : null,
+            nowIso,
+            nowIso,
+          ],
+        );
+      }
+    }
+
+    const details = `Liberado ${product.key}${isRenewal ? ' (renovação)' : ''}: ${vouchers.length} vale(s) de ${STANDARD_INVITE_DAYS}d` +
+      (finalExpiryMs ? `, acesso até ${new Date(finalExpiryMs).toISOString()}` : '') +
+      (accountResult.created ? ', conta criada automaticamente' : '');
+
+    await logKiwifyWebhookEvent({
+      eventKey,
+      parsed,
+      result: 'fulfilled',
+      details,
+      rawPayload,
+    });
+
+    // Envio de e-mail assíncrono (não trava o response 200 da Kiwify)
+    if (isResendConfigured()) {
+      const expiryStr = finalExpiryMs ? new Date(finalExpiryMs).toLocaleDateString('pt-BR') : '';
+      let emailPromise;
+      if (product.kind === 'subscription') {
+        emailPromise = sendWelcomeAndVouchersEmail({
+          to: parsed.customerEmail,
+          name: parsed.customerName,
+          planName: product.name,
+          vouchers,
+          voucherDays: STANDARD_INVITE_DAYS,
+          expiryDateStr: expiryStr,
+          tempPassword: accountResult.tempPassword,
+          siteUrl,
+        });
+      } else if (product.kind === 'invites') {
+        emailPromise = sendConvitesPackPurchaseEmail({
+          to: parsed.customerEmail,
+          name: parsed.customerName,
+          packageName: product.name,
+          invitesCount: vouchers.length,
+          voucherDays: STANDARD_INVITE_DAYS,
+          valueReais: parsed.chargeAmountCents > 0 ? parsed.chargeAmountCents / 100 : product.priceReais,
+          siteUrl,
+        });
+      } else if (product.kind === 'devotional_bonus') {
+        emailPromise = sendDevotionalBonusEmail({
+          to: parsed.customerEmail,
+          name: parsed.customerName,
+          expiryDateStr: expiryStr,
+          tempPassword: accountResult.tempPassword,
+          siteUrl,
+        });
+      }
+
+      if (emailPromise && parsed.orderId) {
+        emailPromise
+          .then(async (mailRes) => {
+            if (mailRes?.ok) {
+              await dbRun('UPDATE tb_kiwify_orders SET email_sent = 1, email_error = NULL WHERE order_id = $1', [parsed.orderId]);
+            } else {
+              await dbRun('UPDATE tb_kiwify_orders SET email_error = $1 WHERE order_id = $2', [
+                String(mailRes?.error || mailRes?.reason || 'Falha no Resend').slice(0, 220),
+                parsed.orderId,
+              ]);
+            }
+          })
+          .catch(async (err) => {
+            await dbRun('UPDATE tb_kiwify_orders SET email_error = $1 WHERE order_id = $2', [
+              String(err?.message || 'Erro ao enviar e-mail').slice(0, 220),
+              parsed.orderId,
+            ]);
+          });
+      }
+    }
+
+    return {
+      result: 'fulfilled',
+      productKey: product.key,
+      isRenewal,
+      vouchersCount: vouchers.length,
+      accountCreated: accountResult.created,
+    };
+  }
+
+  // Outros eventos não mapeados
+  await logKiwifyWebhookEvent({
+    eventKey,
+    parsed,
+    result: 'ignored_event_type',
+    details: `Evento ${parsed.webhookEventType || 'desconhecido'} registrado sem ação`,
+    rawPayload,
+  });
+  return { result: 'ignored_event_type' };
+}
+
+async function handleKiwifyWebhookRequest(req, res) {
+  try {
+    const token = getKiwifyWebhookToken();
+    if (!token) {
+      console.error('[KIWIFY WEBHOOK] KIWIFY_WEBHOOK_TOKEN não configurado no servidor.');
+      return res.status(503).json({ success: false, message: 'KIWIFY_WEBHOOK_TOKEN não configurado.' });
+    }
+
+    const signature = String(req.query?.signature || '').trim();
+    const rawBody = req.rawBody;
+    if (!rawBody || !verifyKiwifySignature(rawBody, signature, token)) {
+      return res.status(401).json({ success: false, message: 'Assinatura HMAC-SHA1 inválida.' });
+    }
+
+    const payload = req.body && typeof req.body === 'object' ? req.body : {};
+    const parsed = parseKiwifyWebhookPayload(payload);
+    const lockKey = parsed.orderId || `evt_${Date.now()}`;
+
+    const runWithLock = async () => {
+      if (kiwifyOrderLocks.has(lockKey)) {
+        await kiwifyOrderLocks.get(lockKey);
+      }
+      const p = processKiwifyWebhookInternal(parsed, payload).finally(() => {
+        kiwifyOrderLocks.delete(lockKey);
+      });
+      kiwifyOrderLocks.set(lockKey, p);
+      return p;
+    };
+
+    const outcome = await runWithLock();
+    return res.status(200).json({
+      success: true,
+      event: parsed.webhookEventType,
+      orderId: parsed.orderId || null,
+      ...outcome,
+    });
+  } catch (err) {
+    console.error('[KIWIFY WEBHOOK ERROR]:', err);
+    return res.status(500).json({ success: false, message: 'Erro interno ao processar webhook Kiwify.' });
+  }
+}
+
+app.post('/webhooks/kiwify', handleKiwifyWebhookRequest);
+app.post('/api/v1/webhooks/kiwify', handleKiwifyWebhookRequest);
+
+app.get('/api/v1/admin/kiwify/logs', requireAdminHeader, async (_req, res) => {
+  try {
+    const logs = await dbAll(
+      `SELECT id, event_key, order_id, webhook_event_type, order_status, subscription_id, product_id, product_name, customer_email, result, details, created_at
+       FROM tb_kiwify_webhooks
+       ORDER BY created_at DESC
+       LIMIT 100`,
+    );
+    const orders = await dbAll(
+      `SELECT order_id, subscription_id, product_key, product_id, customer_email, customer_name, status, is_renewal, fulfilled, revoked, vouchers_json, access_until, email_sent, email_error, created_at, updated_at
+       FROM tb_kiwify_orders
+       ORDER BY created_at DESC
+       LIMIT 100`,
+    );
+    res.json({
+      success: true,
+      config: getKiwifyConfigStatus(),
+      logs: logs || [],
+      orders: orders || [],
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/v1/admin/definir-plano', requireAdminHeader, async (req, res) => {
   try {
     const { plano } = req.body;
@@ -3963,6 +4697,7 @@ app.get('/api/v1/admin/system-health', requireAdminHeader, async (req, res) => {
         configured: isAsaasConfigured(),
         sandbox: String(process.env.ASAAS_SANDBOX || 'true').toLowerCase() !== 'false',
       },
+      kiwify: getKiwifyConfigStatus(),
       resend: {
         configured: isResendConfigured(),
         from: process.env.RESEND_FROM || '1Convite <onboarding@resend.dev>',

@@ -120,11 +120,11 @@ export default function LegalModalPage({ initialTab = 'privacidade', onClose }) 
         {activeTab === 'termos' && (
           <div style={{ fontSize: '0.9rem', lineHeight: '1.65', color: '#CBD5E1' }}>
             <h2 style={{ color: '#FFFFFF', marginTop: 0 }}>Termos de Uso — Plataforma 1Convite</h2>
-            <p><strong>Última atualização:</strong> Novembro de 2026 • <strong>Domínio oficial:</strong> 1convite.com.br</p>
+            <p><strong>Última atualização:</strong> Dezembro de 2026 • <strong>Domínio oficial:</strong> 1convite.com.br</p>
             <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>1. Aceitação dos Termos</h3>
             <p>Ao acessar ou utilizar o aplicativo e portal <strong>1Convite</strong>, você concorda integralmente com estes Termos de Uso e com nossa Política de Privacidade.</p>
             <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>2. Planos e Vales-Presente (Convites VIP)</h3>
-            <p>Os planos pagos (Assinatura Mensal R$ 27,90/mês e Plano Anual VIP R$ 197,00/ano) concedem códigos de convite (1 convite no Mensal ou 3 convites no Anual) para que o titular presenteie terceiros com 1 ano completo (365 dias) de acesso gratuito ao aplicativo. Os códigos são de uso pessoal para compartilhamento legítimo, sendo vedada a revenda não autorizada.</p>
+            <p>Os planos pagos (Assinatura Mensal R$ 9,90/mês e Plano Anual VIP R$ 97,00/ano) e os pacotes de convites concedem códigos de convite (1 convite na 1ª compra do Mensal, 3 convites na assinatura e renovação do Anual, ou pacotes de 1, 10, 15 e 20 convites) para que o titular presenteie terceiros com 3 meses completos (90 dias) de acesso gratuito ao aplicativo. Os códigos são de uso pessoal para compartilhamento legítimo, sendo vedada a revenda não autorizada.</p>
             <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>3. Saúde e Bem-Estar (Treino Templo)</h3>
             <p>As orientações de exercícios físicos do módulo <strong>Treino Templo</strong> têm caráter educativo e de bem-estar. Consulte um profissional de saúde antes de iniciar atividades físicas intensas.</p>
             <h3 style={{ color: '#FDBA74', fontSize: '1rem' }}>4. Propriedade Intelectual</h3>

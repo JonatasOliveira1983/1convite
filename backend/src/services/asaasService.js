@@ -38,7 +38,7 @@ export const PLANOS_1CONVITE = {
     valorReais: 97,
     diasValidade: 365,
     convites: 3,
-    conviteDias: 180,
+    conviteDias: 90,
     cycle: 'YEARLY',
   },
   // Aliases de compatibilidade para links/pedidos legados
@@ -72,7 +72,7 @@ export const PLANOS_1CONVITE = {
     valorReais: 97,
     diasValidade: 365,
     convites: 3,
-    conviteDias: 180,
+    conviteDias: 90,
     cycle: 'YEARLY',
   },
 };
