@@ -5,10 +5,11 @@
 // ═════════════════════════════════════════════════════════════════
 
 export const CARD_BG_CATEGORIES = [
-  { id: 'todos', label: 'Todos' },
+  { id: 'todos', label: 'Todos (53)' },
   { id: 'ilustracoes', label: 'Ilustrações' },
   { id: 'natureza', label: 'Amanhecer & Natureza' },
   { id: 'cafe', label: 'Café & Mesa' },
+  { id: 'comunhao', label: 'Família & Amigos' },
   { id: 'fe', label: 'Palavra & Caminho' },
   { id: 'estudio', label: 'Estúdio' },
 ];
@@ -129,6 +130,18 @@ export const CARD_BACKGROUNDS_LIBRARY = [
     url: '/card-backgrounds/pexels-ceu-dourado.jpg',
     accent: '#F59E0B',
   },
+  { id: 'px_praia_calma', label: 'Praia Serena', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-praia-calma.jpg', accent: '#38BDF8' },
+  { id: 'px_jardim_flores', label: 'Jardim Florido', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-jardim-flores.jpg', accent: '#F472B6' },
+  { id: 'px_girassol_sol', label: 'Girassol ao Sol', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-girassol-sol.jpg', accent: '#FACC15' },
+  { id: 'px_cachoeira_luz', label: 'Cachoeira & Vida', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-cachoeira-luz.jpg', accent: '#34D399' },
+  { id: 'px_montanha_neve', label: 'Cume & Clareza', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-montanha-neve.jpg', accent: '#93C5FD' },
+  { id: 'px_horizonte_mar', label: 'Horizonte no Mar', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-horizonte-mar.jpg', accent: '#38BDF8' },
+  { id: 'px_campo_trigo', label: 'Colheita & Luz', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-campo-trigo.jpg', accent: '#F59E0B' },
+  { id: 'px_ceu_rosa', label: 'Alvorada Suave', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-ceu-rosa.jpg', accent: '#F472B6' },
+  { id: 'px_por_do_sol_rio', label: 'Pôr do Sol no Rio', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-por-do-sol-rio.jpg', accent: '#FB923C' },
+  { id: 'px_folhas_luz', label: 'Folhas ao Sol', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-folhas-luz.jpg', accent: '#22C55E' },
+  { id: 'px_agua_cristalina', label: 'Águas Tranquilas', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-agua-cristalina.jpg', accent: '#22D3EE' },
+  { id: 'px_amanhecer_nuvens', label: 'Nuvens de Manhã', category: 'natureza', type: 'image', url: '/card-backgrounds/pexels-amanhecer-nuvens.jpg', accent: '#FBBF24' },
 
   // ── CAFÉ & MESA DE COMUNHÃO — PEXELS (4) ──
   {
@@ -163,6 +176,17 @@ export const CARD_BACKGROUNDS_LIBRARY = [
     url: '/card-backgrounds/pexels-cafe-livro.jpg',
     accent: '#FBBF24',
   },
+  { id: 'px_cafe_espuma', label: 'Café Cremoso', category: 'cafe', type: 'image', url: '/card-backgrounds/pexels-cafe-espuma.jpg', accent: '#F59E0B' },
+  { id: 'px_cafe_xicara_branca', label: 'Xícara da Manhã', category: 'cafe', type: 'image', url: '/card-backgrounds/pexels-cafe-xicara-branca.jpg', accent: '#FB923C' },
+  { id: 'px_cafe_amigos', label: 'Café com Amigos', category: 'cafe', type: 'image', url: '/card-backgrounds/pexels-cafe-amigos.jpg', accent: '#F97316' },
+  { id: 'px_mesa_pao_cafe', label: 'Mesa & Pão', category: 'cafe', type: 'image', url: '/card-backgrounds/pexels-mesa-pao-cafe.jpg', accent: '#F59E0B' },
+  { id: 'px_cafe_flores', label: 'Café & Flores', category: 'cafe', type: 'image', url: '/card-backgrounds/pexels-cafe-flores.jpg', accent: '#F472B6' },
+  { id: 'px_cha_manha', label: 'Chá & Pausa', category: 'cafe', type: 'image', url: '/card-backgrounds/pexels-cha-manha.jpg', accent: '#34D399' },
+
+  // ── FAMÍLIA & AMIGOS — PEXELS (3) ──
+  { id: 'px_familia_praia', label: 'Família & Alegria', category: 'comunhao', type: 'image', url: '/card-backgrounds/pexels-familia-praia.jpg', accent: '#F59E0B' },
+  { id: 'px_amigos_por_sol', label: 'Amigos & Comunhão', category: 'comunhao', type: 'image', url: '/card-backgrounds/pexels-amigos-por-sol.jpg', accent: '#FB923C' },
+  { id: 'px_maos_unidas', label: 'União & Aliança', category: 'comunhao', type: 'image', url: '/card-backgrounds/pexels-maos-unidas.jpg', accent: '#F97316' },
 
   // ── PALAVRA & CAMINHO — PEXELS (2) ──
   {
@@ -181,6 +205,12 @@ export const CARD_BACKGROUNDS_LIBRARY = [
     url: '/card-backgrounds/pexels-caminho-luz.jpg',
     accent: '#F97316',
   },
+  { id: 'px_biblia_aberta_sol', label: 'Escrituras ao Sol', category: 'fe', type: 'image', url: '/card-backgrounds/pexels-biblia-aberta-sol.jpg', accent: '#F59E0B' },
+  { id: 'px_caderno_manha', label: 'Diário & Oração', category: 'fe', type: 'image', url: '/card-backgrounds/pexels-caderno-manha.jpg', accent: '#FBBF24' },
+  { id: 'px_vela_paz', label: 'Luz & Paz', category: 'fe', type: 'image', url: '/card-backgrounds/pexels-vela-paz.jpg', accent: '#F59E0B' },
+  { id: 'px_ponte_natureza', label: 'Ponte & Travessia', category: 'fe', type: 'image', url: '/card-backgrounds/pexels-ponte-natureza.jpg', accent: '#34D399' },
+  { id: 'px_estrada_horizonte', label: 'Estrada & Propósito', category: 'fe', type: 'image', url: '/card-backgrounds/pexels-estrada-horizonte.jpg', accent: '#FB923C' },
+  { id: 'px_luz_janela', label: 'Luz na Janela', category: 'fe', type: 'image', url: '/card-backgrounds/pexels-luz-janela.jpg', accent: '#FDE68A' },
 
   // ── ESTÚDIO LUMINOSO & NOBRE (6) ──
   {

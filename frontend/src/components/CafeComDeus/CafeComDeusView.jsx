@@ -476,38 +476,55 @@ export default function CafeComDeusView({
         : 'Oi! Lembrei de você hoje!';
       const shareMessage = `${greeting}\n\n“${cardText}”\n\nToque abaixo para ouvir a reflexão narrada de hoje (2 min) e me responder:\n${shareUrl}`;
 
-      // 2. Gera imagem HD e tenta compartilhar nativamente (se channel === 'native') ou abre WhatsApp
-      if (channel === 'native' && typeof navigator !== 'undefined' && navigator.share) {
+      // 2. Gera imagem HD (1080p) para enviar JUNTO no WhatsApp / Compartilhamento
+      if (channel === 'copy') {
+        await navigator.clipboard?.writeText(shareMessage);
+      } else {
+        let sharedWithImage = false;
         try {
           const dataUrl = await generateCurrentCardHD();
           const res = await fetch(dataUrl);
           const blob = await res.blob();
           const file = new File([blob], `1convite-dia-${selectedDay}.jpg`, { type: 'image/jpeg' });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+
+          if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
               title: '1Convite para Você',
               text: shareMessage,
               files: [file],
             });
-          } else {
-            await navigator.share({ title: '1Convite para Você', text: shareMessage, url: shareUrl });
+            sharedWithImage = true;
+          } else if (channel === 'whatsapp') {
+            // Desktop: baixa a imagem HD automaticamente e abre o WhatsApp com o link (que tem preview OG)
+            const dl = document.createElement('a');
+            dl.download = `1convite-dia-${selectedDay}.jpg`;
+            dl.href = dataUrl;
+            dl.click();
           }
-        } catch (_) {
-          // Usuário cancelou ou fallback para link copiado
+        } catch (shareErr) {
+          // Se o usuário cancelou o share nativo, não abre wa.me à força
+          if (shareErr?.name === 'AbortError') {
+            sharedWithImage = true;
+          }
         }
-      } else if (channel === 'copy') {
-        await navigator.clipboard?.writeText(shareMessage);
-      } else {
-        // WhatsApp
-        const waUrl = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
-        window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+        if (!sharedWithImage) {
+          if (channel === 'native' && typeof navigator !== 'undefined' && navigator.share) {
+            try {
+              await navigator.share({ title: '1Convite para Você', text: shareMessage, url: shareUrl });
+            } catch (_) {}
+          } else {
+            const waUrl = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+          }
+        }
       }
 
       setRecipientName('');
       setLastShareFeedback(
         channel === 'copy'
           ? 'Link rastreável copiado! Contabilizado na sua Meta do Próximo.'
-          : 'Convite registrado! Acompanhe no Passo 3 quando a pessoa abrir ou responder.'
+          : 'Convite preparado com Card HD + Link rastreável! Acompanhe no Passo 3 quando abrirem.'
       );
       setTimeout(() => setLastShareFeedback(''), 5000);
       loadMissionDashboard();
@@ -1221,7 +1238,7 @@ export default function CafeComDeusView({
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
                 </svg>
-                <span>{isGeneratingCard ? 'Preparando...' : 'Enviar no WhatsApp (com rastreio)'}</span>
+                <span>{isGeneratingCard ? 'Gerando Card HD...' : 'Enviar no WhatsApp (Imagem HD + Link)'}</span>
               </button>
 
               <div className="cafe-send-secondary-row">

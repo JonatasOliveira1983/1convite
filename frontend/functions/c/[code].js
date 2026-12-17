@@ -1,8 +1,8 @@
 /**
  * Cloudflare Pages Function — /c/:code
- * Injeta Open Graph dinâmico (og:title, og:description, og:image) com a mesma
- * imagem de fundo e o pensamento do dia para um preview impecável no WhatsApp,
- * e entrega o index.html do React SPA para abrir a página pública do convite.
+ * Injeta Open Graph dinâmico (og:title, og:description, og:image) com a imagem
+ * do card e o pensamento do dia para um preview impecável no WhatsApp,
+ * e entrega o index.html completo da SPA para abrir a página pública do convite.
  */
 function escapeAttr(str) {
   return String(str || '')
@@ -15,11 +15,30 @@ function escapeAttr(str) {
 export async function onRequest(context) {
   const { params, request, env } = context;
   const code = String(params?.code || '').trim().toUpperCase();
-  const origin = new URL(request.url).origin;
+  const urlObj = new URL(request.url);
+  const origin = urlObj.origin;
 
-  // Busca o index.html base da SPA
-  const assetResponse = await env.ASSETS.fetch(new Request(`${origin}/index.html`, request));
-  let html = await assetResponse.text();
+  // Busca o index.html da raiz (usando '/' para evitar redirect 308 do Cloudflare Pages)
+  let html = '';
+  try {
+    const rootRes = await env.ASSETS.fetch(new URL('/', origin));
+    if (rootRes.ok) {
+      html = await rootRes.text();
+    }
+  } catch (_) {}
+
+  if (!html || html.length < 100) {
+    try {
+      const nextRes = await context.next();
+      if (nextRes.ok) {
+        html = await nextRes.text();
+      }
+    } catch (_) {}
+  }
+
+  if (!html || html.length < 100) {
+    return Response.redirect(`${origin}/?c=${encodeURIComponent(code)}`, 302);
+  }
 
   if (!code || code.length < 4 || code.length > 16) {
     return new Response(html, {
@@ -34,8 +53,7 @@ export async function onRequest(context) {
 
   try {
     const apiRes = await fetch(
-      `https://oneconvite.onrender.com/api/v1/convites-diarios/public/${encodeURIComponent(code)}?preview=1`,
-      { cf: { cacheTtl: 60 } }
+      `https://oneconvite.onrender.com/api/v1/convites-diarios/public/${encodeURIComponent(code)}?preview=1`
     );
     if (apiRes.ok) {
       const data = await apiRes.json();
@@ -59,7 +77,6 @@ export async function onRequest(context) {
 
   const shareUrl = `${origin}/c/${code}`;
 
-  // Remove meta tags OG/Twitter estáticas antigas para não duplicar no WhatsApp
   html = html
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeAttr(ogTitle)} | 1Convite</title>`)
     .replace(/<meta[^>]+property=["']og:(title|description|image|url|type|image:width|image:height)["'][^>]*>/gi, '')
@@ -72,6 +89,8 @@ export async function onRequest(context) {
     <meta property="og:title" content="${escapeAttr(ogTitle)}" />
     <meta property="og:description" content="${escapeAttr(ogDesc)}" />
     <meta property="og:image" content="${escapeAttr(ogImage)}" />
+    <meta property="og:image:secure_url" content="${escapeAttr(ogImage)}" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="800" />
     <meta name="twitter:card" content="summary_large_image" />
