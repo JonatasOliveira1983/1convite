@@ -1,7 +1,8 @@
 // ═════════════════════════════════════════════════════════════════
-// 1CONVITE — MOTOR DE RENDERIZAÇÃO EM CANVAS NATIVO FULL HD
-// Gera imagens perfeitas em 1080x1080 (Post) e 1080x1920 (Story)
-// Suporta estilos (Vidro, Limpo, Moldura Dourada), fontes, cores e overlay.
+// 1CONVITE — MOTOR DE RENDERIZAÇÃO EM CANVAS NATIVO FULL HD (V2)
+// Gera cards 1080x1080 (Post) e 1080x1920 (Story) com leitura
+// impecável no WhatsApp, quebra de linha segura em todos os textos
+// e rodapé oficial com a logomarca real do 1Convite em destaque.
 // ═════════════════════════════════════════════════════════════════
 
 function getLines(ctx, text, maxWidth) {
@@ -16,7 +17,7 @@ function getLines(ctx, text, maxWidth) {
     for (let i = 1; i < words.length; i++) {
       const word = words[i];
       const width = ctx.measureText(currentLine + ' ' + word).width;
-      if (width < maxWidth) {
+      if (width <= maxWidth) {
         currentLine += ' ' + word;
       } else {
         lines.push(currentLine);
@@ -40,6 +41,35 @@ function drawRoundRect(ctx, x, y, width, height, radius) {
   ctx.lineTo(x, y + radius);
   ctx.quadraticCurveTo(x, y, x + radius, y);
   ctx.closePath();
+}
+
+function formatHumanName(rawName) {
+  const clean = String(rawName || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  const parts = clean.split(' ');
+  const pick = parts.length > 2 ? [parts[0], parts[parts.length - 1]] : parts;
+  const minor = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
+  return pick
+    .map((w, idx) => {
+      const low = w.toLowerCase();
+      if (idx > 0 && minor.has(low)) return low;
+      return low.charAt(0).toUpperCase() + low.slice(1);
+    })
+    .join(' ');
+}
+
+function loadImageSafe(url) {
+  return new Promise((resolve) => {
+    if (!url) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img.width && img.height ? img : null);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
 }
 
 function drawFlameIcon(ctx, cx, cy, size, color = '#F97316') {
@@ -71,175 +101,177 @@ function drawFlameIcon(ctx, cx, cy, size, color = '#F97316') {
 
 /**
  * Gera um Card em Alta Definição (1080p) via Canvas Nativo
- * @param {Object} options
- * @param {string} options.format - 'square' (1080x1080) ou 'story' (1080x1920)
- * @param {Object} options.bg - { type: 'image'|'gradient', url, colors }
- * @param {Object} options.content - { tag, text, ref, date, senderName }
- * @param {Object} [options.style] - { cardStyle, fontFamily, fontItalic, fontScale, textColor, accentColor, overlayOpacity, textAlign }
  */
 export async function renderCardToHD(options) {
   const { format = 'square', bg, content = {}, style = {} } = options;
 
+  const isStory = format === 'story';
   const cardStyle = style.cardStyle || 'glass'; // 'glass' | 'clean' | 'editorial'
   const fontFamily = style.fontFamily || 'Georgia, "Playfair Display", serif';
-  const fontItalic = style.fontItalic !== undefined ? style.fontItalic : true;
+  const fontItalic = style.fontItalic !== undefined ? style.fontItalic : false;
   const fontScale = Number(style.fontScale) || 1;
   const textColor = style.textColor || '#FFFFFF';
   const accentColor = style.accentColor || '#FDBA74';
-  const overlayOpacity = style.overlayOpacity !== undefined ? Number(style.overlayOpacity) : 0.56;
+  const overlayOpacity = style.overlayOpacity !== undefined ? Number(style.overlayOpacity) : 0.36;
   const textAlign = style.textAlign || (cardStyle === 'clean' ? 'center' : 'left');
 
   const width = 1080;
-  const height = format === 'story' ? 1920 : 1080;
+  const height = isStory ? 1920 : 1080;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
 
+  // Carrega imagem de fundo e logomarca oficial em paralelo
+  const [bgImg, logoImg] = await Promise.all([
+    bg && bg.type === 'image' && bg.url ? loadImageSafe(bg.url) : Promise.resolve(null),
+    loadImageSafe('/LOGOMARCA_DARK.png'),
+  ]);
+
   // 1. PINTAR FUNDO
-  if (bg && bg.type === 'image' && bg.url) {
-    try {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      await new Promise((resolve) => {
-        img.onload = resolve;
-        img.onerror = () => resolve(null);
-        img.src = bg.url;
-      });
+  if (bgImg) {
+    const imgRatio = bgImg.width / bgImg.height;
+    const canvasRatio = width / height;
+    let renderW, renderH, offsetX, offsetY;
 
-      if (img.width && img.height) {
-        const imgRatio = img.width / img.height;
-        const canvasRatio = width / height;
-        let renderW, renderH, offsetX, offsetY;
-
-        if (imgRatio > canvasRatio) {
-          renderH = height;
-          renderW = height * imgRatio;
-          offsetX = (width - renderW) / 2;
-          offsetY = 0;
-        } else {
-          renderW = width;
-          renderH = width / imgRatio;
-          offsetX = 0;
-          offsetY = (height - renderH) / 2;
-        }
-        ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
-      } else {
-        throw new Error('Falha ao carregar imagem');
-      }
-    } catch {
-      const grad = ctx.createLinearGradient(0, 0, width, height);
-      grad.addColorStop(0, '#0F172A');
-      grad.addColorStop(0.5, '#1E293B');
-      grad.addColorStop(1, '#020617');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
+    if (imgRatio > canvasRatio) {
+      renderH = height;
+      renderW = height * imgRatio;
+      offsetX = (width - renderW) / 2;
+      offsetY = 0;
+    } else {
+      renderW = width;
+      renderH = width / imgRatio;
+      offsetX = 0;
+      offsetY = (height - renderH) / 2;
     }
+    ctx.drawImage(bgImg, offsetX, offsetY, renderW, renderH);
   } else if (bg && bg.colors) {
     const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, bg.colors[0] || '#1E1B4B');
-    grad.addColorStop(1, bg.colors[1] || '#030712');
+    grad.addColorStop(0, bg.colors[0] || '#D97706');
+    grad.addColorStop(1, bg.colors[1] || '#451A03');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
   } else {
     const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, '#1A1829');
-    grad.addColorStop(1, '#08080C');
+    grad.addColorStop(0, '#1E293B');
+    grad.addColorStop(1, '#020617');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
   }
 
-  // 2. OVERLAY DE CONTRASTE AJUSTÁVEL
-  const topAlpha = Math.max(0.12, Math.min(0.85, overlayOpacity * 0.62));
-  const midAlpha = Math.max(0.2, Math.min(0.9, overlayOpacity));
-  const botAlpha = Math.max(0.45, Math.min(0.94, overlayOpacity + 0.28));
+  // 2. OVERLAY SUAVE PARA MANTER A FOTO VIVA E O TEXTO NÍTIDO
+  const topAlpha = Math.max(0.08, Math.min(0.75, overlayOpacity * 0.48));
+  const midAlpha = Math.max(0.16, Math.min(0.82, overlayOpacity * 0.88));
+  const botAlpha = Math.max(0.32, Math.min(0.88, overlayOpacity + 0.2));
 
   const overlay = ctx.createLinearGradient(0, 0, 0, height);
   overlay.addColorStop(0, `rgba(0, 0, 0, ${topAlpha})`);
-  overlay.addColorStop(0.45, `rgba(0, 0, 0, ${midAlpha})`);
+  overlay.addColorStop(0.5, `rgba(0, 0, 0, ${midAlpha})`);
   overlay.addColorStop(1, `rgba(0, 0, 0, ${botAlpha})`);
   ctx.fillStyle = overlay;
   ctx.fillRect(0, 0, width, height);
 
-  // 3. MEDIÇÃO DO TEXTO PRINCIPAL
-  const cardMargin = 78;
-  const cardWidth = width - cardMargin * 2;
-  const cardRadius = 36;
-  const maxTextWidth = cardWidth - 104;
+  // 3. DIMENSÕES DO RODAPÉ (GENEROSO E BEM LEGÍVEL NO WHATSAPP)
+  const footerH = isStory ? 220 : 164;
+  const usableHeight = height - footerH;
 
-  const baseFontSize = format === 'story' ? 44 : 40;
-  const textFontSize = Math.round(baseFontSize * fontScale);
-  const textLineHeight = Math.round(textFontSize * 1.46);
-  const fontPrefix = fontItalic ? 'italic 500' : '600';
+  // 4. MEDIÇÃO ADAPTATIVA DO TEXTO PRINCIPAL (FONTE GRANDE P/ LEITURA NO WHATSAPP)
+  const cardMargin = 58;
+  const cardWidth = width - cardMargin * 2; // 964px
+  const cardPadX = 54;
+  const maxTextWidth = cardWidth - cardPadX * 2; // 856px
+  const cardRadius = 38;
+
+  const cleanQuote = (content.text || '').replace(/^["“”]+|["“”]+$/g, '').trim();
+  const quoteLen = cleanQuote.length;
+
+  // Fonte grande auto-adaptativa (muito mais legível no WhatsApp!)
+  let adaptiveBase = isStory ? 62 : 56;
+  if (quoteLen > 145) adaptiveBase = isStory ? 48 : 44;
+  else if (quoteLen > 105) adaptiveBase = isStory ? 54 : 50;
+
+  const textFontSize = Math.round(adaptiveBase * fontScale);
+  const textLineHeight = Math.round(textFontSize * 1.36);
+  const fontPrefix = fontItalic ? 'italic 600' : '700';
 
   ctx.font = `${fontPrefix} ${textFontSize}px ${fontFamily}`;
-  const cleanQuote = (content.text || '').replace(/^["“”]+|["“”]+$/g, '').trim();
-  const textLines = getLines(ctx, `“${cleanQuote}”`, maxTextWidth);
-
-  const maxLines = format === 'story' ? 9 : 7;
-  const displayedLines = textLines.slice(0, maxLines);
-  if (textLines.length > maxLines) {
-    displayedLines[maxLines - 1] = displayedLines[maxLines - 1] + '...';
+  const allQuoteLines = getLines(ctx, `“${cleanQuote}”`, maxTextWidth);
+  const maxQuoteLines = isStory ? 8 : 6;
+  const displayedLines = allQuoteLines.slice(0, maxQuoteLines);
+  if (allQuoteLines.length > maxQuoteLines) {
+    displayedLines[maxQuoteLines - 1] = displayedLines[maxQuoteLines - 1].replace(/[.,;:\s]+$/, '') + '...';
   }
 
-  const textBlockHeight = displayedLines.length * textLineHeight;
-  const cardPaddingY = 52;
-  const tagHeight = 44;
-  const refHeight = content.ref ? 46 : 0;
-  const cardHeight = Math.min(
-    height - (format === 'story' ? 340 : 210),
-    cardPaddingY * 2 + tagHeight + 34 + textBlockHeight + (content.ref ? 32 + refHeight : 0)
-  );
-  const cardY = (height - cardHeight) / 2 - (format === 'story' ? 42 : 24);
+  // Medição com QUEBRA DE LINHA SEGURA para a referência/subtítulo (nunca vaza da caixa!)
+  const cleanRef = String(content.ref || '')
+    .replace(/\s*[•·-]\s*toque no link.*$/i, '')
+    .replace(/\s*[•·-]\s*ouça a oração.*$/i, '')
+    .trim();
+  const refFontSize = isStory ? 28 : 25;
+  const refLineHeight = Math.round(refFontSize * 1.38);
+  ctx.font = `800 ${refFontSize}px "Outfit", "Inter", sans-serif`;
+  const refLines = cleanRef ? getLines(ctx, cleanRef.toUpperCase(), maxTextWidth).slice(0, 2) : [];
 
-  // 4. MOLDURA CONFORME O ESTILO ESCOLHIDO
+  const tagHeight = 48;
+  const cardPaddingY = 50;
+  const quoteBlockH = displayedLines.length * textLineHeight;
+  const refBlockH = refLines.length ? 26 + refLines.length * refLineHeight : 0;
+
+  const cardHeight = Math.min(
+    usableHeight - 72,
+    cardPaddingY * 2 + tagHeight + 36 + quoteBlockH + refBlockH
+  );
+  const cardY = Math.max(36, (usableHeight - cardHeight) / 2);
+
+  // 5. MOLDURA CONFORME O ESTILO ESCOLHIDO
   if (cardStyle === 'glass') {
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
-    ctx.shadowBlur = 42;
-    ctx.shadowOffsetY = 16;
-    ctx.fillStyle = 'rgba(12, 16, 28, 0.72)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 18;
+    ctx.fillStyle = 'rgba(11, 15, 25, 0.72)';
     drawRoundRect(ctx, cardMargin, cardY, cardWidth, cardHeight, cardRadius);
     ctx.fill();
     ctx.restore();
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
     ctx.lineWidth = 2.5;
     drawRoundRect(ctx, cardMargin, cardY, cardWidth, cardHeight, cardRadius);
     ctx.stroke();
     ctx.restore();
   } else if (cardStyle === 'editorial') {
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 10, 14, 0.54)';
-    drawRoundRect(ctx, cardMargin, cardY, cardWidth, cardHeight, 22);
+    ctx.fillStyle = 'rgba(10, 12, 18, 0.6)';
+    drawRoundRect(ctx, cardMargin, cardY, cardWidth, cardHeight, 26);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
-    ctx.lineWidth = 3;
-    drawRoundRect(ctx, cardMargin, cardY, cardWidth, cardHeight, 22);
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+    ctx.lineWidth = 3.5;
+    drawRoundRect(ctx, cardMargin, cardY, cardWidth, cardHeight, 26);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.28)';
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.3)';
     ctx.lineWidth = 1.5;
-    drawRoundRect(ctx, cardMargin + 12, cardY + 12, cardWidth - 24, cardHeight - 24, 14);
+    drawRoundRect(ctx, cardMargin + 14, cardY + 14, cardWidth - 28, cardHeight - 28, 16);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 5. TAG & DATA
+  // 6. TAG DA CATEGORIA + DATA
   let currentY = cardY + cardPaddingY;
   const tagText = (content.tag || '1CONVITE').toUpperCase();
-  ctx.font = '800 22px "Outfit", "Inter", sans-serif';
+  ctx.font = '800 24px "Outfit", "Inter", sans-serif';
   const tagTextWidth = ctx.measureText(tagText).width;
-  const tagPadX = 24;
-  const tagTotalW = tagTextWidth + tagPadX * 2;
-  const tagX = textAlign === 'center' ? (width - tagTotalW) / 2 : cardMargin + 52;
+  const tagPadX = 28;
+  const tagTotalW = Math.min(maxTextWidth, tagTextWidth + tagPadX * 2);
+  const tagX = textAlign === 'center' ? (width - tagTotalW) / 2 : cardMargin + cardPadX;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(249, 115, 22, 0.24)';
-  ctx.strokeStyle = 'rgba(249, 115, 22, 0.62)';
-  ctx.lineWidth = 1.5;
-  drawRoundRect(ctx, tagX, currentY, tagTotalW, tagHeight, 16);
+  ctx.fillStyle = 'rgba(249, 115, 22, 0.3)';
+  ctx.strokeStyle = 'rgba(249, 115, 22, 0.75)';
+  ctx.lineWidth = 2;
+  drawRoundRect(ctx, tagX, currentY, tagTotalW, tagHeight, 18);
   ctx.fill();
   ctx.stroke();
 
@@ -251,81 +283,115 @@ export async function renderCardToHD(options) {
 
   if (content.date && textAlign !== 'center') {
     ctx.save();
-    ctx.font = '700 20px "Inter", sans-serif';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.font = '700 22px "Inter", sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(content.date).toUpperCase(), cardMargin + cardWidth - 52, currentY + tagHeight / 2);
+    ctx.fillText(String(content.date).toUpperCase(), cardMargin + cardWidth - cardPadX, currentY + tagHeight / 2);
     ctx.restore();
   }
 
   currentY += tagHeight + 36;
 
-  // 6. CITAÇÃO PRINCIPAL
+  // 7. CITAÇÃO PRINCIPAL (GRANDE, NÍTIDA E CENTRALIZADA/ALINHADA)
   ctx.save();
   ctx.font = `${fontPrefix} ${textFontSize}px ${fontFamily}`;
   ctx.fillStyle = textColor;
   ctx.textAlign = textAlign === 'center' ? 'center' : 'left';
   ctx.textBaseline = 'top';
   ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 2;
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 3;
 
-  const textAnchorX = textAlign === 'center' ? width / 2 : cardMargin + 52;
+  const textAnchorX = textAlign === 'center' ? width / 2 : cardMargin + cardPadX;
   displayedLines.forEach((line) => {
     ctx.fillText(line, textAnchorX, currentY);
     currentY += textLineHeight;
   });
   ctx.restore();
 
-  // 7. REFERÊNCIA / ASSINATURA
-  if (content.ref) {
-    currentY += 16;
+  // 8. REFERÊNCIA / TÍTULO COM QUEBRA DE LINHA SEGURA (ZERO VAZAMENTO)
+  if (refLines.length > 0) {
+    currentY += 22;
     ctx.save();
-    ctx.font = '800 23px "Outfit", "Inter", sans-serif';
+    ctx.font = `800 ${refFontSize}px "Outfit", "Inter", sans-serif`;
     ctx.fillStyle = accentColor;
     ctx.textAlign = textAlign === 'center' ? 'center' : 'left';
     ctx.textBaseline = 'top';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 8;
-    ctx.fillText(String(content.ref).toUpperCase(), textAnchorX, currentY);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+    ctx.shadowBlur = 10;
+    refLines.forEach((line) => {
+      ctx.fillText(line, textAnchorX, currentY);
+      currentY += refLineHeight;
+    });
     ctx.restore();
   }
 
-  // 8. RODAPÉ OFICIAL 1CONVITE
-  const footerH = format === 'story' ? 160 : 114;
+  // 9. RODAPÉ OFICIAL PREMIUM (LOGOMARCA GRANDE + SITE LEGÍVEL + REMETENTE HUMANO)
+  const footerTop = height - footerH;
   ctx.save();
-  ctx.fillStyle = 'rgba(9, 9, 11, 0.84)';
-  ctx.fillRect(0, height - footerH, width, footerH);
-  ctx.strokeStyle = 'rgba(249, 115, 22, 0.45)';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(9, 11, 17, 0.92)';
+  ctx.fillRect(0, footerTop, width, footerH);
+  ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(0, height - footerH);
-  ctx.lineTo(width, height - footerH);
+  ctx.moveTo(0, footerTop);
+  ctx.lineTo(width, footerTop);
   ctx.stroke();
   ctx.restore();
 
-  const footerY = height - (format === 'story' ? 96 : 68);
   const centerX = width / 2;
+  const brandRowY = footerTop + (isStory ? 74 : 56);
 
-  drawFlameIcon(ctx, centerX - 138, footerY, 28, '#F97316');
+  if (logoImg) {
+    const logoH = isStory ? 66 : 54;
+    const logoW = Math.round((logoImg.width / logoImg.height) * logoH);
+    const siteText = '1CONVITE.COM.BR';
+    ctx.font = `800 ${isStory ? 34 : 30}px "Outfit", "Inter", sans-serif`;
+    const siteW = ctx.measureText(siteText).width;
+    const sepW = 36;
+    const totalBrandW = logoW + sepW + siteW;
+    const startX = centerX - totalBrandW / 2;
+
+    ctx.drawImage(logoImg, startX, brandRowY - logoH / 2, logoW, logoH);
+
+    // Divisória vertical laranja sutil
+    ctx.save();
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(startX + logoW + sepW / 2, brandRowY - 18);
+    ctx.lineTo(startX + logoW + sepW / 2, brandRowY + 18);
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(siteText, startX + logoW + sepW, brandRowY + 2);
+    ctx.restore();
+  } else {
+    drawFlameIcon(ctx, centerX - 180, brandRowY, 44, '#F97316');
+    ctx.save();
+    ctx.font = `800 ${isStory ? 38 : 34}px "Outfit", "Inter", sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('1CONVITE.COM.BR', centerX - 144, brandRowY + 2);
+    ctx.restore();
+  }
+
+  // Subtítulo do rodapé (Assinatura humana + chamada para ouvir)
+  const humanSender = formatHumanName(content.senderName);
+  const subFooter = humanSender
+    ? `Enviado com carinho por ${humanSender}  •  Ouça a reflexão de hoje no link`
+    : 'Reflexão Diária Narrada  •  Toque no link para ouvir hoje';
 
   ctx.save();
-  ctx.font = '800 26px "Outfit", "Inter", sans-serif';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-  ctx.shadowBlur = 10;
-  ctx.fillText('1CONVITE.COM.BR', centerX - 110, footerY);
-
-  ctx.font = '600 18px "Inter", sans-serif';
+  ctx.font = `600 ${isStory ? 25 : 22}px "Inter", sans-serif`;
   ctx.fillStyle = '#FDBA74';
   ctx.textAlign = 'center';
-  const subFooter = content.senderName
-    ? `Enviado com carinho por ${content.senderName} • 1convite.com.br`
-    : 'Reflexão Diária • Bíblia em Áudio • 1convite.com.br';
-  ctx.fillText(subFooter, centerX, footerY + 34);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(subFooter, centerX, footerTop + footerH - (isStory ? 54 : 38));
   ctx.restore();
 
   return canvas.toDataURL('image/jpeg', 0.95);

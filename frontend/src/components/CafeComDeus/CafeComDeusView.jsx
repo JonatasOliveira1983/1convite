@@ -472,9 +472,9 @@ export default function CafeComDeusView({
 
       const shareUrl = created?.shareUrl || 'https://1convite.com.br';
       const greeting = recipientName.trim()
-        ? `Oi ${recipientName.trim()}, lembrei de você hoje!`
-        : 'Oi! Lembrei de você hoje!';
-      const shareMessage = `${greeting}\n\n“${cardText}”\n\nToque abaixo para ouvir a reflexão narrada de hoje (2 min) e me responder:\n${shareUrl}`;
+        ? `Oi ${recipientName.trim()}, lembrei de você hoje e preparei esse 1Convite!`
+        : 'Oi! Lembrei de você hoje e preparei esse 1Convite!';
+      const shareMessage = `${greeting}\n\nToque no link abaixo para ouvir a reflexão de 2 minutos (com piano) e me responder em 1 toque:\n${shareUrl}`;
 
       // 2. Gera imagem HD (1080p) para enviar JUNTO no WhatsApp / Compartilhamento
       if (channel === 'copy') {

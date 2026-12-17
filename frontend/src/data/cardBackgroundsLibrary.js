@@ -312,7 +312,7 @@ export function getDailyReadyTemplates(dayNumber, meditation, sintese) {
       title: 'Pensamento Forte',
       tag: 'PENSAMENTO DO DIA',
       text: sinteseText,
-      ref: `${titleText} • Toque no link e ouça (2 min)`,
+      ref: titleText,
       bg: pickBg(0),
       cardStyle: 'glass',
       fontPreset: 'sans',
@@ -324,8 +324,8 @@ export function getDailyReadyTemplates(dayNumber, meditation, sintese) {
       tag: '1CONVITE PARA VOCÊ',
       text: aplicacaoText
         ? `Lembrei de você hoje! ${sinteseText} Que tal a gente conversar ou tomar um café essa semana?`
-        : `Lembrei de você hoje! “${sinteseText}” Queria saber como você está — ouça essa reflexão de 2 minutos!`,
-      ref: 'Toque no link para ouvir a reflexão de hoje',
+        : `Lembrei de você hoje! “${sinteseText}” Queria saber como você está.`,
+      ref: 'Um convite de quem se importa com você',
       bg: pickBg(7),
       cardStyle: 'editorial',
       fontPreset: 'serif',
@@ -336,7 +336,7 @@ export function getDailyReadyTemplates(dayNumber, meditation, sintese) {
       title: 'Versículo & Bênção',
       tag: 'PALAVRA DE HOJE',
       text: shortVerse,
-      ref: `${meditation?.verseRef || '1Convite'} • Ouça a oração completa no link`,
+      ref: meditation?.verseRef || '1Convite • Palavra Viva',
       bg: pickBg(13),
       cardStyle: 'clean',
       fontPreset: 'serif',
