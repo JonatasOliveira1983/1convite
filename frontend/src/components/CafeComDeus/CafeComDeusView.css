@@ -3857,3 +3857,15 @@ body.dark-mode .cafe-alltime-footer {
   border-top-color: rgba(255, 255, 255, 0.08);
   color: #94A3B8;
 }
+
+.cafe-anchor-verse {
+  margin: -4px 0 12px;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: #6B7280;
+  font-style: italic;
+}
+
+body.dark-mode .cafe-anchor-verse {
+  color: #94A3B8;
+}

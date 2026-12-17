@@ -37,6 +37,20 @@ import {
 import './CafeComDeusView.css';
 
 const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTH_THEMES_PT = [
+  'Identidade de Filho & A Mesa do Rei',
+  'Renovação da Mente & Quebra de Bloqueios',
+  'Governo Pessoal & Domínio Próprio',
+  'Sabedoria & Decisões de Alto Nível',
+  'Propósito, Chamado & Mordomia',
+  'Coragem & Superação no Deserto',
+  'Família, Casa & Aliança',
+  'Trabalho, Excelência & Frutificação',
+  'Oração, Intimidade & Direção do Pai',
+  'Caráter, Justiça & Integridade',
+  'A Mesa, O Ide & O Próximo',
+  'Legado, Eternidade & O Vencedor',
+];
 const GOAL_PRESETS = [3, 5, 7, 10];
 
 export default function CafeComDeusView({
@@ -580,7 +594,9 @@ export default function CafeComDeusView({
         <div className="cafe-calendar-panel">
           <div className="cafe-calendar-header">
             <h3>Jornada 365 Dias ({completedDays.length}/365 concluídos)</h3>
-            <span className="cafe-cal-sub">Escolha qualquer dia para ouvir ou criar um convite</span>
+            <span className="cafe-cal-sub">
+              Tema de {MONTHS_PT[calendarMonth]}: <strong>{MONTH_THEMES_PT[calendarMonth]}</strong>
+            </span>
           </div>
 
           <div className="cafe-quick-actions">
@@ -815,7 +831,10 @@ export default function CafeComDeusView({
 
           {/* Card Principal de Leitura Contínua: Versículo -> Reflexão -> Aplicação -> Oração */}
           <article className="cafe-reading-card-v2">
-            <div className="cafe-reading-date">{currentDateInfo.formatted}</div>
+            <div className="cafe-reading-date">
+              {currentDateInfo.formatted}
+              {currentMeditation?.monthTheme ? ` • ${currentMeditation.monthTheme}` : ''}
+            </div>
             <h2 className="cafe-reading-title">{currentMeditation?.title}</h2>
 
             {/* 1. Versículo */}
@@ -929,8 +948,11 @@ export default function CafeComDeusView({
         <section className="cafe-step-panel">
           {/* 3 Modelos Prontos do Dia (trocam fundo automaticamente todos os dias) */}
           <div className="cafe-studio-header-box">
-            <div className="cafe-section-kicker">3 MODELOS PRONTOS PARA HOJE</div>
-            <h2 className="cafe-studio-heading">Escolha um modelo e envie em poucos cliques</h2>
+            <div className="cafe-section-kicker">O IDE NA PRÁTICA • MARCOS 16:15</div>
+            <h2 className="cafe-studio-heading">Escolha um modelo e envie 1Convite hoje</h2>
+            <p className="cafe-anchor-verse">
+              “Ide por todo o mundo e pregai o evangelho a toda criatura.” — Comece por quem está perto de você hoje.
+            </p>
             <div className="cafe-daily-models-grid">
               {dailyTemplates.map((tpl) => {
                 const isSelected = selectedTemplateId === tpl.id;
@@ -1261,10 +1283,10 @@ export default function CafeComDeusView({
       {currentStep === 3 && (
         <section className="cafe-step-panel">
           <div className="cafe-goal-hero-card">
-            <div className="cafe-section-kicker">MISSÃO INTENCIONAL • O PRÓXIMO REAL</div>
+            <div className="cafe-section-kicker">AMAR A DEUS E AO PRÓXIMO • MATEUS 22:37-39</div>
             <h2 className="cafe-goal-title">Quem está perto de você hoje?</h2>
             <p className="cafe-goal-desc">
-              Não se trata de disparar para dezenas de desconhecidos, mas de amar e lembrar de poucas pessoas próximas — um parente, um amigo ou alguém com quem você fala no dia a dia.
+              “Amarás o teu próximo como a ti mesmo.” Não se trata de disparar para dezenas de desconhecidos, mas de lembrar com carinho de quem divide a vida com você — esposa, marido, filho, pai, amigo ou colega de trabalho.
             </p>
 
             {/* Progresso da Meta Atual */}

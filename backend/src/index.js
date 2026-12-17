@@ -441,6 +441,25 @@ async function ensureTables() {
         )
       `);
 
+      // Tabela estruturada dos 365 Devocionais vinculados ao calendário (12 Trilhas Mensais)
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_devocionais_365 (
+          day INTEGER PRIMARY KEY,
+          month INTEGER NOT NULL,
+          day_of_month INTEGER NOT NULL,
+          date_key TEXT NOT NULL,
+          month_theme TEXT NOT NULL,
+          title TEXT NOT NULL,
+          verse TEXT NOT NULL,
+          verse_ref TEXT DEFAULT '',
+          reflection TEXT NOT NULL,
+          sintese TEXT DEFAULT '',
+          aplicacao TEXT DEFAULT '',
+          prayer TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `);
+
       // Garante registro persistente para o Administrador Mestre na tabela tb_acessos_usuarios
       const adminRow = await client.query('SELECT id FROM tb_acessos_usuarios WHERE LOWER(contact) = $1', [ADMIN_EMAIL]);
       if (!adminRow.rows || adminRow.rows.length === 0) {
@@ -1369,6 +1388,25 @@ app.get('/api/v1/audio/week-manifest', (req, res) => {
     ...windowInfo,
     items,
   });
+});
+
+// ---------------- DEVOCIONAIS 365 VINCULADOS AO CALENDÁRIO ----------------
+app.get('/api/v1/devocionais/date/:dateKey', (req, res) => {
+  const dateKey = String(req.params.dateKey || '').trim();
+  const { meditations, sinteses } = loadMeditationData();
+  const med = meditations.find((m) => m.dateKey === dateKey);
+  if (!med) return res.status(404).json({ success: false, error: 'Devocional não encontrado para esta data.' });
+  const sin = sinteses.find((s) => Number(s.day) === Number(med.day)) || {};
+  res.json({ success: true, devotional: { ...med, sintese: sin.sintese || '', aplicacao: sin.aplicacao || '' } });
+});
+
+app.get('/api/v1/devocionais/:day', (req, res) => {
+  const dayNum = parseInt(req.params.day, 10);
+  const { meditations, sinteses } = loadMeditationData();
+  const med = meditations.find((m) => Number(m.day) === dayNum);
+  if (!med) return res.status(404).json({ success: false, error: 'Devocional não encontrado.' });
+  const sin = sinteses.find((s) => Number(s.day) === dayNum) || {};
+  res.json({ success: true, devotional: { ...med, sintese: sin.sintese || '', aplicacao: sin.aplicacao || '' } });
 });
 
 app.get('/api/v1/audio/meditation/:day', async (req, res) => {
