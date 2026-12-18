@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import './UpgradeVoucherModal.css';
 import adminAuthService from '../../services/adminAuthService';
-import AsaasCheckoutModal from '../Checkout/AsaasCheckoutModal';
+import { openKiwifyCheckout } from '../../config/kiwifyCheckout';
 
 export default function UpgradeVoucherModal({ isOpen, onClose, onActivatePremium }) {
-  const [checkoutPlan, setCheckoutPlan] = useState(null);
   if (!isOpen) return null;
 
   const [activeTab, setActiveTab] = useState('planos'); // 'planos' ou 'voucher'
@@ -79,75 +78,52 @@ export default function UpgradeVoucherModal({ isOpen, onClose, onActivatePremium
         {/* Conteúdo: Planos */}
         {activeTab === 'planos' && (
           <div className="uv-plans-scroll animate-fade-in">
-            {/* Plano Básico */}
+            {/* Assinatura Mensal */}
             <div className="uv-plan-card">
-              <div className="uv-plan-tag">Básico</div>
-              <h3 className="uv-plan-name">Plano Semente</h3>
-              <p className="uv-plan-desc">Acesso completo ao ecossistema + 1 convite gratuito.</p>
+              <div className="uv-plan-tag">Flexível</div>
+              <h3 className="uv-plan-name">Assinatura Mensal</h3>
+              <p className="uv-plan-desc">Acesso total ao ecossistema + TemploFit e 1 Vale-Presente de 3 meses na 1ª compra.</p>
               <div className="uv-plan-price">
                 <span className="uv-currency">R$</span>
-                <span className="uv-value">67</span>
-                <span className="uv-period">/ano</span>
+                <span className="uv-value">9,90</span>
+                <span className="uv-period">/mês</span>
               </div>
               <ul className="uv-plan-features">
                 <li>Bíblia ACF com Narração Imersiva</li>
                 <li>Meditação Café com Deus (Leitura + Áudio)</li>
-                <li>Treino Templo & Espaço Kids</li>
-                <li><strong>1 Convite Gratuito</strong> para liberar o app a alguém</li>
+                <li>TemploFit, Espaço Kids & Mentores Bíblicos</li>
+                <li><strong>1 Convite VIP (3 meses)</strong> na 1ª compra</li>
               </ul>
-              <button 
-                onClick={() => setCheckoutPlan('basico')}
+              <button
+                onClick={() => openKiwifyCheckout('mensal')}
                 className="uv-plan-btn"
               >
-                Garantir Plano Básico
+                Assinar por R$ 9,90/mês
               </button>
             </div>
 
-            {/* Plano Mais Popular */}
+            {/* Anual VIP Reino */}
             <div className="uv-plan-card uv-featured">
-              <div className="uv-badge-highlight">MAIS POPULAR</div>
-              <div className="uv-plan-tag uv-tag-orange">Mais Popular</div>
-              <h3 className="uv-plan-name">Plano Edificação</h3>
-              <p className="uv-plan-desc">O plano ideal para você e para abençoar sua família e amigos.</p>
+              <div className="uv-badge-highlight">MAIS ECONOMIA</div>
+              <div className="uv-plan-tag uv-tag-orange">Anual VIP</div>
+              <h3 className="uv-plan-name">Anual VIP Reino</h3>
+              <p className="uv-plan-desc">12 meses de ecossistema completo + TemploFit e 3 Vales-Presente de 3 meses todo ano.</p>
               <div className="uv-plan-price">
                 <span className="uv-currency">R$</span>
                 <span className="uv-value">97</span>
                 <span className="uv-period">/ano</span>
               </div>
               <ul className="uv-plan-features">
-                <li>Tudo do Plano Básico liberado</li>
-                <li>Espaço Mulher Virtuosa & Biblioteca do Pregador</li>
-                <li>Mentoria Bíblica & Estúdio de Cards</li>
-                <li><strong>5 Convites Gratuitos</strong> com código exclusivo</li>
+                <li>Tudo liberado por 12 meses (apenas R$ 8,08/mês)</li>
+                <li>Espaço Mulher Virtuosa, Biblioteca do Pregador & E-books</li>
+                <li>Mentoria Bíblica, TemploFit & Estúdio de Cards</li>
+                <li><strong>3 Convites VIP (3 meses cada)</strong> na assinatura e renovação</li>
               </ul>
-              <button 
-                onClick={() => setCheckoutPlan('popular')}
+              <button
+                onClick={() => openKiwifyCheckout('anual')}
                 className="uv-plan-btn uv-btn-featured"
               >
-                Garantir Plano Popular
-              </button>
-            </div>
-
-            {/* Plano Avançado */}
-            <div className="uv-plan-card">
-              <div className="uv-plan-tag">Avançado</div>
-              <h3 className="uv-plan-name">Plano Reino</h3>
-              <p className="uv-plan-desc">Acesso completo para líderes, células e famílias.</p>
-              <div className="uv-plan-price">
-                <span className="uv-currency">R$</span>
-                <span className="uv-value">147</span>
-                <span className="uv-period">/ano</span>
-              </div>
-              <ul className="uv-plan-features">
-                <li>Acesso Total a Todos os Módulos</li>
-                <li>Todos os E-books & Guias em PDF</li>
-                <li><strong>10 Convites Gratuitos</strong> para sua igreja/célula</li>
-              </ul>
-              <button 
-                onClick={() => setCheckoutPlan('avancado')}
-                className="uv-plan-btn"
-              >
-                Garantir Plano Avançado
+                Garantir Anual VIP (R$ 97)
               </button>
             </div>
           </div>
@@ -186,14 +162,6 @@ export default function UpgradeVoucherModal({ isOpen, onClose, onActivatePremium
           </form>
         )}
       </div>
-      <AsaasCheckoutModal
-        isOpen={Boolean(checkoutPlan)}
-        planId={checkoutPlan}
-        onClose={() => setCheckoutPlan(null)}
-        onSuccess={() => {
-          if (onActivatePremium) onActivatePremium('ASAAS_VIP');
-        }}
-      />
     </div>
   );
 }

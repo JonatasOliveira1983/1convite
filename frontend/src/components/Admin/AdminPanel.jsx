@@ -399,7 +399,7 @@ export default function AdminPanel({ onOpenApp, onOpenLanding, onLogout }) {
                   {systemHealth?.database?.ok ? 'Turso Online' : 'Verificando...'}
                 </div>
                 <div className="admin-stat-sub">
-                  Asaas: {systemHealth?.asaas?.configured ? (systemHealth.asaas.sandbox ? 'Sandbox' : 'Produção') : 'Inativo'} • Resend: {systemHealth?.resend?.configured ? 'Ativo' : 'Inativo'}
+                  Kiwify: {systemHealth?.kiwify?.webhookTokenConfigured ? `Ativo (${systemHealth.kiwify.webhookTokensCount || 1} webhooks)` : 'Inativo'} • Resend: {systemHealth?.resend?.configured ? 'Ativo' : 'Inativo'}
                 </div>
               </div>
             </div>
@@ -1024,9 +1024,9 @@ export default function AdminPanel({ onOpenApp, onOpenLanding, onLogout }) {
                     </strong>
                   </div>
                   <div className="admin-health-item">
-                    <span className="admin-health-label">Gateway Asaas</span>
-                    <strong className={systemHealth.asaas?.configured ? 'ok' : 'err'}>
-                      {systemHealth.asaas?.configured ? (systemHealth.asaas.sandbox ? 'Ativo (Modo Sandbox)' : 'Ativo (Produção Real)') : 'Não configurado'}
+                    <span className="admin-health-label">Gateway Kiwify</span>
+                    <strong className={systemHealth.kiwify?.webhookTokenConfigured ? 'ok' : 'err'}>
+                      {systemHealth.kiwify?.webhookTokenConfigured ? `Ativo (${systemHealth.kiwify.webhookTokensCount || 1} webhooks configurados)` : 'Não configurado'}
                     </strong>
                   </div>
                   <div className="admin-health-item">

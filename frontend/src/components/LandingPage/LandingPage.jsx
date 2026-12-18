@@ -11,7 +11,7 @@ import bandeirasPagamentoImg from '../../assets/landing/bandeiras-pagamento.png'
 import seloGarantiaImg from '../../assets/landing/selo-garantia-7dias.png';
 import LegalModalPage from '../Legal/LegalModalPage';
 import LgpdBanner from '../Legal/LgpdBanner';
-import AsaasCheckoutModal from '../Checkout/AsaasCheckoutModal';
+import { openKiwifyCheckout } from '../../config/kiwifyCheckout';
 import InstallAppModal from '../Common/InstallAppModal';
 
 import jesusImg from '../../assets/mentores/jesus.png';
@@ -132,17 +132,6 @@ export default function LandingPage({ onEnterApp }) {
   const [downloadToast, setDownloadToast] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [legalTab, setLegalTab] = useState(null);
-  const [checkoutPlan, setCheckoutPlan] = useState(() => {
-    if (typeof window === 'undefined') return null;
-    const path = (window.location.pathname || '/').toLowerCase();
-    const params = new URLSearchParams(window.location.search);
-    const paramPlano = (params.get('plano') || params.get('checkout') || '').toLowerCase();
-    if (path === '/checkout' || path.startsWith('/checkout/') || paramPlano) {
-      if (['semente', 'edificacao', 'familia'].includes(paramPlano)) return paramPlano;
-      return 'edificacao';
-    }
-    return null;
-  });
 
   const [openFaq, setOpenFaq] = useState(0);
   const [recentPurchases, setRecentPurchases] = useState(() => {
@@ -757,7 +746,7 @@ export default function LandingPage({ onEnterApp }) {
                 type="button"
                 className="sp-btn-cta-green"
                 style={{ width: '100%', justifyContent: 'center', cursor: 'pointer' }}
-                onClick={() => setCheckoutPlan('mensal')}
+                onClick={() => openKiwifyCheckout('mensal')}
               >
                 <span>Assinar por R$ 9,90/mês</span>
                 <IconArrowRight />
@@ -821,7 +810,7 @@ export default function LandingPage({ onEnterApp }) {
                 type="button"
                 className="sp-btn-cta-dark"
                 style={{ width: '100%', justifyContent: 'center', cursor: 'pointer' }}
-                onClick={() => setCheckoutPlan('anual')}
+                onClick={() => openKiwifyCheckout('anual')}
               >
                 <span>Garantir Plano Anual (R$ 97)</span>
                 <IconArrowRight />
@@ -830,7 +819,7 @@ export default function LandingPage({ onEnterApp }) {
           </div>
 
           <div className="sp-trust-bar">
-            <span><IconCheck /> Pagamento seguro via PIX ou Cartão (Asaas)</span>
+            <span><IconCheck /> Pagamento seguro via PIX ou Cartão (Kiwify)</span>
             <span><IconCheck /> Acesso VIP e convites enviados na hora por e-mail</span>
             <span><IconCheck /> 7 dias de garantia incondicional</span>
           </div>
@@ -844,7 +833,7 @@ export default function LandingPage({ onEnterApp }) {
               </div>
             </div>
             <div className="sp-cards-box">
-              <span className="sp-cards-label">Pagamento processado com segurança via Asaas (Pix ou Cartão em até 12x)</span>
+              <span className="sp-cards-label">Pagamento processado com segurança via Kiwify (Pix ou Cartão em até 12x)</span>
               <div className="sp-cards-pill">
                 <img src={bandeirasPagamentoImg} alt="Visa, Mastercard, Maestro, Elo, Amex, Hipercard e Pix" className="sp-cards-img" />
               </div>
@@ -1215,7 +1204,7 @@ export default function LandingPage({ onEnterApp }) {
               },
               {
                 q: 'Como recebo meu acesso após pagar?',
-                a: 'Assim que o PIX ou cartão é confirmado pelo Asaas, seu acesso VIP é liberado automaticamente e você recebe seu e-mail de confirmação com todos os códigos de convite na hora.'
+                a: 'Assim que o PIX ou cartão é confirmado pela Kiwify, seu acesso VIP é liberado automaticamente e você recebe seu e-mail de confirmação com todos os códigos de convite na hora.'
               },
               {
                 q: 'Funciona no computador (Desktop), Android e iPhone?',
@@ -1289,11 +1278,6 @@ export default function LandingPage({ onEnterApp }) {
       {legalTab && (
         <LegalModalPage initialTab={legalTab} onClose={() => setLegalTab(null)} />
       )}
-      <AsaasCheckoutModal
-        isOpen={Boolean(checkoutPlan)}
-        planId={checkoutPlan}
-        onClose={() => setCheckoutPlan(null)}
-      />
       {!socialDismissed && socialVisible && recentPurchases.length > 0 && (
         <div className="sp-social-toast" role="status" aria-live="polite">
           <div className="sp-social-toast-icon">

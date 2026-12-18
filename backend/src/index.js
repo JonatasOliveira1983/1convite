@@ -3007,7 +3007,16 @@ app.get('/api/v1/pagamentos/recentes', async (req, res) => {
   }
 });
 
-app.post('/api/v1/pagamentos/checkout', async (req, res) => {
+app.post('/api/v1/pagamentos/checkout', async (_req, res) => {
+  return res.status(410).json({
+    success: false,
+    migrated: true,
+    gateway: 'kiwify',
+    message: 'O checkout foi migrado para a Kiwify. Utilize os links oficiais em https://1convite.com.br/#planos.',
+  });
+});
+
+app.post('/api/v1/pagamentos/checkout-legacy-disabled', async (req, res) => {
   try {
     const { planId, offerId, quantity = 1, includeOrderBump = false, name, email, cpfCnpj, phone, billingType = 'PIX' } = req.body || {};
     const qty = Math.max(1, Math.min(50, Math.floor(Number(quantity) || 1)));
@@ -3213,7 +3222,15 @@ app.post('/api/v1/pagamentos/criar-preferencia', async (req, res) => {
   }
 });
 
-app.post('/api/v1/pagamentos/webhook', async (req, res) => {
+app.post('/api/v1/pagamentos/webhook', async (_req, res) => {
+  return res.status(200).json({
+    success: true,
+    ignored: true,
+    reason: 'Gateway Asaas desativado — pagamentos migrados para Kiwify (/webhooks/kiwify).',
+  });
+});
+
+app.post('/api/v1/pagamentos/webhook-legacy-disabled', async (req, res) => {
   try {
     const expectedToken = (process.env.ASAAS_WEBHOOK_TOKEN || '').trim();
     const receivedToken = (req.headers['asaas-access-token'] || '').toString().trim();

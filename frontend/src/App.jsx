@@ -62,7 +62,7 @@ const DailyInviteLanding = lazy(() => import('./components/Convite/DailyInviteLa
 import adminAuthService from './services/adminAuthService';
 import { syncAppBadge } from './utils/dailyBadgeTracker';
 const LegalModalPage = lazy(() => import('./components/Legal/LegalModalPage'));
-const AsaasCheckoutModal = lazy(() => import('./components/Checkout/AsaasCheckoutModal'));
+import { openKiwifyCheckout } from './config/kiwifyCheckout';
 import LgpdBanner from './components/Legal/LgpdBanner';
 import ChamaLoader from './components/Common/ChamaLoader';
 import InstallAppModal, { detectInstallPlatform } from './components/Common/InstallAppModal';
@@ -323,7 +323,9 @@ function App() {
   });
 
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [unlockOfferId, setUnlockOfferId] = useState(null);
+  const setUnlockOfferId = (offerId) => {
+    if (offerId) openKiwifyCheckout(offerId, { email: profileEmail || '' });
+  };
   // userEntitlements and hasModuleAccess now come from useAuth hook
 
   // Dia Atual para Café com Deus
@@ -8785,16 +8787,6 @@ Em nome de Jesus, Amém.`;
         {legalModalTab && (
           <LegalModalPage initialTab={legalModalTab} onClose={() => setLegalModalTab(null)} />
         )}
-        <AsaasCheckoutModal
-          isOpen={Boolean(unlockOfferId)}
-          offerId={unlockOfferId}
-          onClose={() => setUnlockOfferId(null)}
-          onSuccess={(data) => {
-            if (Array.isArray(data?.entitlements)) {
-              setUserEntitlements((prev) => Array.from(new Set([...prev, ...data.entitlements])));
-            }
-          }}
-        />
       </Suspense>
       <LgpdBanner onOpenLegal={(tab) => setLegalModalTab(tab)} />
 

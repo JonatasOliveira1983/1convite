@@ -7,7 +7,7 @@ import voucherGoldTexture from '../../assets/convites/voucher-rajado-dourado.jpg
 import pacoteSementeiraBg from '../../assets/convites/pacote-sementeira.jpg';
 import pacoteColheitaBg from '../../assets/convites/pacote-colheita.jpg';
 import pacoteEmbaixadoresBg from '../../assets/convites/pacote-embaixadores.jpg';
-import AsaasCheckoutModal from '../Checkout/AsaasCheckoutModal';
+import { openKiwifyCheckout } from '../../config/kiwifyCheckout';
 import { adminAuthService } from '../../services/adminAuthService';
 
 function getApiBase() {
@@ -627,7 +627,7 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
                 <button
                   type="button"
                   className={pkg.highlight ? 'cv-btn-gold' : 'cv-btn-primary'}
-                  onClick={() => setCheckoutOffer({ offerId: pkg.offerId, quantity: 1 })}
+                  onClick={() => openKiwifyCheckout(pkg.offerId, { email: userInfo.contact || userEmail || '', name: userInfo.name || userName || '' })}
                 >
                   Garantir {pkg.qtd} Convites →
                 </button>
@@ -636,50 +636,20 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
           ))}
         </div>
 
-        {/* Compra Flexível Unitária */}
+        {/* Compra Unitária (Checkout Kiwify) */}
         <div className="cv-unit-bar">
           <div className="cv-unit-copy">
-            <span className="cv-offer-tag">Compra Flexível • R$ 7,00 / convite (3 meses)</span>
-            <h3>Ou escolha qualquer quantidade personalizada</h3>
-            <p>Compre 1 convite avulso ou ajuste abaixo a quantidade exata que deseja enviar hoje.</p>
+            <span className="cv-offer-tag">Convite VIP Avulso • R$ 7,00 (3 meses)</span>
+            <h3>Quer enviar apenas 1 convite avulso?</h3>
+            <p>Adquira 1 Convite VIP de 3 meses (90 dias) por R$ 7,00 com liberação automática na sua conta.</p>
           </div>
           <div className="cv-unit-controls">
-            <div className="cv-qty-row">
-              <button
-                type="button"
-                className="cv-qty-btn"
-                onClick={() => setSelectedQty((q) => Math.max(1, q - 1))}
-                aria-label="Diminuir quantidade"
-              >
-                −
-              </button>
-              <input
-                type="number"
-                min="1"
-                max="50"
-                value={selectedQty}
-                onChange={(e) => setSelectedQty(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
-                className="cv-qty-input"
-              />
-              <button
-                type="button"
-                className="cv-qty-btn"
-                onClick={() => setSelectedQty((q) => Math.min(50, q + 1))}
-                aria-label="Aumentar quantidade"
-              >
-                +
-              </button>
-              <div className="cv-qty-price">
-                <strong>R$ {unitTotal.toFixed(2).replace('.', ',')}</strong>
-                <small>{selectedQty} convite{selectedQty > 1 ? 's' : ''}</small>
-              </div>
-            </div>
             <button
               type="button"
               className="cv-btn-primary"
-              onClick={() => setCheckoutOffer({ offerId: 'convite_extra', quantity: selectedQty })}
+              onClick={() => openKiwifyCheckout('convite_avulso', { email: userInfo.contact || userEmail || '', name: userInfo.name || userName || '' })}
             >
-              Comprar {selectedQty} Convite{selectedQty > 1 ? 's' : ''} por R$ {unitTotal.toFixed(2).replace('.', ',')} →
+              Comprar 1 Convite VIP por R$ 7,00 →
             </button>
           </div>
         </div>
@@ -831,19 +801,6 @@ export default function ConvitesVipView({ userEmail, userName, onBack }) {
           </div>
         </div>
       )}
-
-      {/* Modal Checkout Asaas */}
-      <AsaasCheckoutModal
-        isOpen={Boolean(checkoutOffer)}
-        offerId={checkoutOffer?.offerId || null}
-        quantity={checkoutOffer?.quantity || 1}
-        defaultName={userInfo.name || userName || ''}
-        defaultEmail={userInfo.contact || userEmail || ''}
-        onClose={() => setCheckoutOffer(null)}
-        onSuccess={() => {
-          loadConvites();
-        }}
-      />
     </div>
   );
 }
