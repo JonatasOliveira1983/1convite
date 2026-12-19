@@ -1381,6 +1381,38 @@ const loadMeditationData = () => {
   };
 };
 
+const WEEKDAYS_PT_FULL = [
+  'domingo',
+  'segunda-feira',
+  'terça-feira',
+  'quarta-feira',
+  'quinta-feira',
+  'sexta-feira',
+  'sábado',
+];
+const MONTHS_PT_FULL = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+const formatMeditationSpokenDate = (dayNum, year = 2026) => {
+  const d = new Date(year, 0, Math.max(1, Math.min(365, Number(dayNum) || 1)));
+  const weekday = WEEKDAYS_PT_FULL[d.getDay()];
+  const day = d.getDate();
+  const month = MONTHS_PT_FULL[d.getMonth()];
+  return `${weekday}, ${day} de ${month} de ${year}`;
+};
+
 const buildMeditationNarrationScript = (dayNum) => {
   const { meditations, sinteses } = loadMeditationData();
   const med = meditations.find((m) => Number(m.day) === dayNum) || meditations[0];
@@ -1388,13 +1420,23 @@ const buildMeditationNarrationScript = (dayNum) => {
   if (!med) return '';
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const parts = [];
-  if (med.title) parts.push(`${clean(med.title)}.`);
-  if (med.verse) parts.push(`Palavra do dia: ${clean(med.verse)}.`);
+  const spokenDate = formatMeditationSpokenDate(med.day || dayNum, 2026);
+  parts.push(`Bom dia! Bem-vindo ao Café com Deus. Hoje é ${spokenDate}.`);
+  if (med.title) parts.push(`A meditação de hoje tem como título: ${clean(med.title)}.`);
+  if (med.verse) parts.push(`E o versículo bíblico é: ${clean(med.verse)}.`);
+  if (med.story) {
+    if (med.storyTitle) {
+      parts.push(`História real de hoje: ${clean(med.storyTitle)}.`);
+    }
+    parts.push(clean(med.story));
+  }
   if (med.reflection) parts.push(clean(med.reflection));
-  if (sin?.aplicacao) {
-    parts.push(`Para viver hoje: ${clean(sin.aplicacao)}.`);
-  } else if (sin?.sintese) {
-    parts.push(`Para guardar no coração: ${clean(sin.sintese)}.`);
+  const aplicacao = clean(med.aplicacao || sin?.aplicacao);
+  const sintese = clean(med.sintese || sin?.sintese);
+  if (aplicacao) {
+    parts.push(`Para viver hoje: ${aplicacao}.`);
+  } else if (sintese) {
+    parts.push(`Para guardar no coração: ${sintese}.`);
   }
   if (med.prayer) {
     parts.push(`Vamos orar juntos. ${clean(med.prayer)}`);

@@ -81,9 +81,11 @@ export default function CafeComDeusView({
     const capMonth = month.charAt(0).toUpperCase() + month.slice(1);
     return {
       formatted: `${capWeekday}, ${day} de ${capMonth}`,
+      fullWithYear: `${capWeekday}, ${day} de ${capMonth} de ${year}`,
+      weekday: capWeekday,
       short: `${day} de ${capMonth}`,
       dayMonth: `${day} ${month.substring(0, 3)}`,
-      headerTag: `${day} DE ${capMonth.toUpperCase()}`,
+      headerTag: `${capWeekday.toUpperCase()}, ${day} DE ${capMonth.toUpperCase()} DE ${year}`,
     };
   };
 
@@ -313,11 +315,16 @@ export default function CafeComDeusView({
     });
   };
 
-  // Monta roteiro completo de fallback (Meditação + Aplicação + Oração)
+  // Monta roteiro completo de fallback (Abertura + Data + Versículo + História Real + Reflexão + Aplicação + Oração)
   const buildFullNarrationFallback = () => {
+    const spokenDate = `${currentDateInfo.weekday.toLowerCase()}, ${currentDateInfo.short.toLowerCase()} de ${currentYear}`;
     const parts = [
-      currentMeditation?.title ? `${currentMeditation.title}.` : '',
-      currentMeditation?.verse ? `Palavra do dia: ${currentMeditation.verse}.` : '',
+      `Bom dia! Bem-vindo ao Café com Deus. Hoje é ${spokenDate}.`,
+      currentMeditation?.title ? `A meditação de hoje tem como título: ${currentMeditation.title}.` : '',
+      currentMeditation?.verse ? `E o versículo bíblico é: ${currentMeditation.verse}.` : '',
+      currentMeditation?.story
+        ? `${currentMeditation?.storyTitle ? `História real de hoje: ${currentMeditation.storyTitle}. ` : ''}${currentMeditation.story}`
+        : '',
       currentMeditation?.reflection || '',
       currentSintese?.aplicacao
         ? `Para viver hoje: ${currentSintese.aplicacao}.`
@@ -581,9 +588,10 @@ export default function CafeComDeusView({
         </button>
 
         <div className="cafe-title-wrap">
-          <div className="cafe-badge">
+          <div className="cafe-badge cafe-badge-prominent">
             <span className="cafe-badge-dot" />
-            <span>{currentDateInfo.headerTag} • DIA {selectedDay}</span>
+            <span>{currentDateInfo.fullWithYear}</span>
+            <span className="cafe-badge-day-pill">Dia {selectedDay}</span>
           </div>
           <h1 className="cafe-main-title">Reflexão Diária</h1>
         </div>
@@ -846,11 +854,21 @@ export default function CafeComDeusView({
             )}
           </div>
 
-          {/* Card Principal de Leitura Contínua: Versículo -> Reflexão -> Aplicação -> Oração */}
+          {/* Card Principal de Leitura Contínua: Data em Destaque -> Versículo -> História Real -> Reflexão -> Aplicação -> Oração */}
           <article className="cafe-reading-card-v2">
-            <div className="cafe-reading-date">
-              {currentDateInfo.formatted}
-              {currentMeditation?.monthTheme ? ` • ${currentMeditation.monthTheme}` : ''}
+            <div className="cafe-reading-date-banner">
+              <div className="cafe-reading-date-main">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+                <span>{currentDateInfo.fullWithYear}</span>
+              </div>
+              {currentMeditation?.monthTheme && (
+                <div className="cafe-reading-theme-tag">{currentMeditation.monthTheme}</div>
+              )}
             </div>
             <h2 className="cafe-reading-title">{currentMeditation?.title}</h2>
 
@@ -862,7 +880,41 @@ export default function CafeComDeusView({
               </blockquote>
             )}
 
-            {/* 2. Reflexão */}
+            {/* 2. História Real do Dia */}
+            {currentMeditation?.story && (
+              <section className="cafe-story-box-v2" aria-label="História real do dia">
+                <div className="cafe-story-head">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                  </svg>
+                  <span>HISTÓRIA REAL</span>
+                </div>
+                {currentMeditation?.storyTitle && (
+                  <h3 className="cafe-story-title">{currentMeditation.storyTitle}</h3>
+                )}
+                <div className="cafe-story-body">
+                  {String(currentMeditation.story)
+                    .split(/\n+/)
+                    .filter(Boolean)
+                    .map((p, idx) => (
+                      <p key={idx}>{p}</p>
+                    ))}
+                </div>
+                {currentMeditation?.storySource && (
+                  <div className="cafe-story-source">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="16" x2="12" y2="12" />
+                      <line x1="12" y1="8" x2="12.01" y2="8" />
+                    </svg>
+                    <span>Registro histórico: {currentMeditation.storySource}</span>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* 3. Reflexão */}
             <div className="cafe-reflection-body-v2">
               {String(currentMeditation?.reflection || '')
                 .split(/\n+/)

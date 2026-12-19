@@ -2788,6 +2788,145 @@ body.dark-mode .cafe-reading-card-v2 {
   margin-bottom: 6px;
 }
 
+.cafe-badge-prominent {
+  font-size: 0.86rem !important;
+  padding: 6px 14px !important;
+  gap: 8px !important;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.cafe-badge-day-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.16);
+  color: #EA580C;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+body.dark-mode .cafe-badge-day-pill {
+  background: rgba(251, 146, 60, 0.22);
+  color: #FDBA74;
+}
+
+.cafe-reading-date-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.12), rgba(245, 158, 11, 0.08));
+  border: 1px solid rgba(249, 115, 22, 0.24);
+}
+
+body.dark-mode .cafe-reading-date-banner {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.18), rgba(245, 158, 11, 0.1));
+  border-color: rgba(251, 146, 60, 0.3);
+}
+
+.cafe-reading-date-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #C2410C;
+  letter-spacing: -0.01em;
+}
+
+body.dark-mode .cafe-reading-date-main {
+  color: #FDBA74;
+}
+
+.cafe-reading-theme-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #78716C;
+}
+
+body.dark-mode .cafe-reading-theme-tag {
+  color: #CBD5E1;
+}
+
+.cafe-story-box-v2 {
+  margin: 0 0 20px;
+  padding: 18px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+  border: 1px solid #E2E8F0;
+  border-left: 4px solid #2563EB;
+}
+
+body.dark-mode .cafe-story-box-v2 {
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.9) 100%);
+  border-color: rgba(148, 163, 184, 0.2);
+  border-left-color: #60A5FA;
+}
+
+.cafe-story-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #1D4ED8;
+  margin-bottom: 8px;
+}
+
+body.dark-mode .cafe-story-head {
+  color: #93C5FD;
+}
+
+.cafe-story-title {
+  margin: 0 0 12px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #0F172A;
+}
+
+body.dark-mode .cafe-story-title {
+  color: #F8FAFC;
+}
+
+.cafe-story-body p {
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+  line-height: 1.72;
+  color: #334155;
+}
+
+.cafe-story-body p:last-child {
+  margin-bottom: 0;
+}
+
+body.dark-mode .cafe-story-body p {
+  color: #E2E8F0;
+}
+
+.cafe-story-source {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(100, 116, 139, 0.3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+body.dark-mode .cafe-story-source {
+  color: #94A3B8;
+}
+
 .cafe-reading-title {
   margin: 0 0 16px;
   font-size: 1.38rem;

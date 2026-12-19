@@ -4,7 +4,8 @@
 // limpa automaticamente os áudios de semanas anteriores.
 // ═════════════════════════════════════════════════════════════════════
 
-const CACHE_PREFIX = '1convite-meditation-audio-';
+const CACHE_PREFIX = '1convite-meditation-audio-v2-';
+const LEGACY_CACHE_PREFIX = '1convite-meditation-audio-';
 
 export function normalizeVoiceSlug(voice) {
   const v = String(voice || 'francisca').toLowerCase();
@@ -63,7 +64,7 @@ export async function cleanOldWeekCaches(currentWeekKey) {
     const keys = await caches.keys();
     let deleted = 0;
     for (const key of keys) {
-      if (key.startsWith(CACHE_PREFIX) && !key.startsWith(`${CACHE_PREFIX}${currentWeekKey}-`)) {
+      if (key.startsWith(LEGACY_CACHE_PREFIX) && !key.startsWith(`${CACHE_PREFIX}${currentWeekKey}-`)) {
         await caches.delete(key);
         deleted++;
       }
