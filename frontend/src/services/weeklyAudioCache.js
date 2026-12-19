@@ -4,7 +4,8 @@
 // limpa automaticamente os áudios de semanas anteriores.
 // ═════════════════════════════════════════════════════════════════════
 
-const CACHE_PREFIX = '1convite-meditation-audio-v3-';
+export const MEDITATION_AUDIO_VERSION = 'v4';
+const CACHE_PREFIX = `1convite-meditation-audio-${MEDITATION_AUDIO_VERSION}-`;
 const LEGACY_CACHE_PREFIX = '1convite-meditation-audio-';
 
 export function normalizeVoiceSlug(voice) {
@@ -48,7 +49,7 @@ export function getWeekWindow(dayNum) {
 
 export function getMeditationAudioUrl(dayNum, voice = 'francisca') {
   const slug = normalizeVoiceSlug(voice);
-  return `${getApiBaseUrl()}/audio/meditation/${dayNum}?voice=${slug}`;
+  return `${getApiBaseUrl()}/audio/meditation/${dayNum}?voice=${slug}&v=${MEDITATION_AUDIO_VERSION}`;
 }
 
 function getCacheName(weekKey, voiceSlug) {
@@ -102,7 +103,7 @@ export async function getCachedMeditationBlob(dayNum, voice = 'francisca') {
 export async function fetchAndCacheMeditationBlob(dayNum, voice = 'francisca') {
   const slug = normalizeVoiceSlug(voice);
   const url = getMeditationAudioUrl(dayNum, slug);
-  const response = await fetch(url, { method: 'GET' });
+  const response = await fetch(url, { method: 'GET', cache: 'no-store' });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} ao baixar áudio do dia ${dayNum}`);
   }

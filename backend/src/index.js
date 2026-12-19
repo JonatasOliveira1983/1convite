@@ -1526,13 +1526,16 @@ app.get('/api/v1/audio/meditation/:day', async (req, res) => {
     const { slug, full } = normalizeMeditationVoice(req.query.voice);
     const resolved = resolvePreGeneratedAudioPath(dayNum, slug);
 
+    const hasVersion = Boolean(req.query.v);
+    const cacheHeader = hasVersion ? 'public, max-age=604800, immutable' : 'public, max-age=300';
+
     if (existsSync(resolved.path)) {
       const buffer = readFileSync(resolved.path);
       if (buffer && buffer.length > 256) {
         res.set({
           'Content-Type': 'audio/mpeg',
           'Content-Length': buffer.length,
-          'Cache-Control': 'public, max-age=604800, immutable',
+          'Cache-Control': cacheHeader,
           'Accept-Ranges': 'bytes',
           'X-Audio-Source': resolved.isStaticPublic ? 'pre-generated-static' : 'pre-generated-backend',
         });
