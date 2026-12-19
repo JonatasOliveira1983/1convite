@@ -18,12 +18,30 @@ if (!fs.existsSync(CACHE_DIR)) {
 // Cache em memória para os últimos 50 áudios gerados
 const memoryCache = new Map();
 
+const BIBLE_BOOK_PATTERN =
+  '(?:(?:[1-3]\\s*)?(?:Gênesis|Êxodo|Levítico|Números|Deuteronômio|Josué|Juízes|Rute|Samuel|Reis|Crônicas|Esdras|Neemias|Ester|Jó|Salmos?|Provérbios|Eclesiastes|Cantares|Cântico dos Cânticos|Isaías|Jeremias|Lamentações|Ezequiel|Daniel|Oséias|Oseias|Joel|Amós|Obadias|Jonas|Miquéias|Miqueias|Naum|Habacuque|Sofonias|Ageu|Zacarias|Malaquias|Mateus|Marcos|Lucas|João|Atos(?:\\s+dos\\s+Apóstolos)?|Romanos|Coríntios|Gálatas|Efésios|Filipenses|Colossenses|Tessalonicenses|Timóteo|Tito|Filemom|Hebreus|Tiago|Pedro|Judas|Apocalipse))';
+
+const BIBLE_REF_RANGE_RE = new RegExp(`(${BIBLE_BOOK_PATTERN})\\s+(\\d+)\\s*:\\s*(\\d+)\\s*[-–]\\s*(\\d+)`, 'gi');
+const BIBLE_REF_SINGLE_RE = new RegExp(`(${BIBLE_BOOK_PATTERN})\\s+(\\d+)\\s*:\\s*(\\d+)`, 'gi');
+
+/**
+ * Converte referências bíblicas como "Isaías 9:2" ou "Hebreus 10:24-25"
+ * para fala natural ("Isaías, capítulo 9, versículo 2"), evitando que o TTS
+ * interprete os dois-pontos como horário ("nove horas e dois minutos").
+ */
+export function expandBibleReferencesForTTS(text) {
+  if (!text) return '';
+  return text
+    .replace(BIBLE_REF_RANGE_RE, '$1, capítulo $2, versículos $3 a $4')
+    .replace(BIBLE_REF_SINGLE_RE, '$1, capítulo $2, versículo $3');
+}
+
 /**
  * Limpa o texto para garantir uma pronúncia natural e sem artefatos
  */
 export function sanitizeTextForTTS(text) {
   if (!text) return '';
-  return text
+  return expandBibleReferencesForTTS(text)
     // Remove cabeçalhos markdown e asteriscos
     .replace(/^#+\s+/gm, '')
     .replace(/\*\*(.*?)\*\*/g, '$1')

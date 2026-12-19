@@ -4,7 +4,7 @@
 // limpa automaticamente os áudios de semanas anteriores.
 // ═════════════════════════════════════════════════════════════════════
 
-const CACHE_PREFIX = '1convite-meditation-audio-v2-';
+const CACHE_PREFIX = '1convite-meditation-audio-v3-';
 const LEGACY_CACHE_PREFIX = '1convite-meditation-audio-';
 
 export function normalizeVoiceSlug(voice) {
