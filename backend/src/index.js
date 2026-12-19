@@ -2534,8 +2534,18 @@ app.get('/api/v1/biblia/audio/:abrev/:capitulo', async (req, res) => {
 });
 
 function streamHttpsWithRedirects(targetUrl, req, res, onFail, maxRedirects = 5) {
+  let settled = false;
+  const failOnce = (err) => {
+    if (settled) return;
+    settled = true;
+    onFail(err);
+  };
+
   const parsed = new URL(targetUrl);
-  const headers = {};
+  const headers = {
+    'User-Agent': '1Convite-AudioProxy/1.0',
+    'Accept': 'audio/mpeg, audio/*;q=0.9, */*;q=0.8',
+  };
   if (req.headers.range) headers.Range = req.headers.range;
 
   const request = https.get({
@@ -2543,18 +2553,19 @@ function streamHttpsWithRedirects(targetUrl, req, res, onFail, maxRedirects = 5)
     port: parsed.port || 443,
     path: parsed.pathname + parsed.search,
     headers,
-    timeout: 5000,
+    timeout: 12000,
   }, (upstreamRes) => {
     const status = upstreamRes.statusCode || 500;
     if ([301, 302, 303, 307, 308].includes(status) && upstreamRes.headers.location && maxRedirects > 0) {
       upstreamRes.resume();
       const nextUrl = new URL(upstreamRes.headers.location, targetUrl).toString();
-      return streamHttpsWithRedirects(nextUrl, req, res, onFail, maxRedirects - 1);
+      return streamHttpsWithRedirects(nextUrl, req, res, failOnce, maxRedirects - 1);
     }
     if (status < 200 || status >= 300) {
       upstreamRes.resume();
-      return onFail(new Error(`HTTP ${status}`));
+      return failOnce(new Error(`HTTP ${status}`));
     }
+    settled = true;
     res.status(status);
     res.set('Content-Type', upstreamRes.headers['content-type'] || 'audio/mpeg');
     res.set('Accept-Ranges', 'bytes');
@@ -2566,6 +2577,15 @@ function streamHttpsWithRedirects(targetUrl, req, res, onFail, maxRedirects = 5)
     if (upstreamRes.headers['content-range']) {
       res.set('Content-Range', upstreamRes.headers['content-range']);
     }
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        upstreamRes.destroy();
+        request.destroy();
+      }
+    });
+    upstreamRes.on('error', () => {
+      if (!res.writableEnded) res.end();
+    });
     upstreamRes.pipe(res);
   });
 
@@ -2573,7 +2593,7 @@ function streamHttpsWithRedirects(targetUrl, req, res, onFail, maxRedirects = 5)
     request.destroy(new Error('Timeout upstream'));
   });
   request.on('error', (err) => {
-    onFail(err);
+    failOnce(err);
   });
 }
 

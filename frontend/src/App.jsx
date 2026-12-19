@@ -938,6 +938,8 @@ function App() {
   const [selectedDicionarioTermo, setSelectedDicionarioTermo] = useState(null);
   const [bibleAudioDuration, setBibleAudioDuration] = useState(0);
   const [bibleAudioCurrentTime, setBibleAudioCurrentTime] = useState(0);
+  const [bibleSeekingTime, setBibleSeekingTime] = useState(null);
+  const [bibleAudioStatus, setBibleAudioStatus] = useState('');
   const [bibleAutoAdvance, setBibleAutoAdvance] = useState(() => localStorage.getItem('bible-auto-advance') !== 'false');
   const [bibleSleepRemainingSec, setBibleSleepRemainingSec] = useState(0);
   const [bibleChapterLimit, setBibleChapterLimit] = useState(0);
@@ -945,13 +947,16 @@ function App() {
   const [bibleShowSleepMenu, setBibleShowSleepMenu] = useState(false);
   const biblePrevOutputCountRef = useRef(null);
   const bibleAudioCandidatesRef = useRef([]);
+  const bibleResumeTimeRef = useRef(0);
+  const bibleAudioRetryRef = useRef(0);
+  const bibleStallTrackerRef = useRef({ lastTime: -1, stalledSec: 0 });
   const [bibleHighlights, setBibleHighlights] = useState(() => {
     try { return JSON.parse(localStorage.getItem('bible-highlights')) || {}; } catch { return {}; }
   });
   const [listaTrilhas, setListaTrilhas] = useState([]);
   const [trilhaLoading, setTrilhaLoading] = useState(false);
 
-  const buildBebliaAudioUrl = (abrev, cap) => {
+  const getBebliaBookSlug = (abrev) => {
     const abrevList = [
       'gn', 'ex', 'lv', 'nm', 'dt', 'js', 'jz', 'rt', '1sm', '2sm',
       '1rs', '2rs', '1cr', '2cr', 'ed', 'ne', 'et', 'jó', 'sl', 'pv',
@@ -976,8 +981,19 @@ function App() {
     if (key === 'at') key = 'atos';
     if (key === 'job') key = 'jó';
     const idx = abrevList.indexOf(key);
-    if (idx === -1) return '';
-    return `https://beblia.bible/BibleAudio/portuguese/${enBooks[idx]}/${String(cap).padStart(3, '0')}.mp3`;
+    return idx === -1 ? '' : enBooks[idx];
+  };
+
+  const buildBebliaAudioUrl = (abrev, cap) => {
+    const slug = getBebliaBookSlug(abrev);
+    if (!slug) return '';
+    return `https://beblia.bible/BibleAudio/portuguese/${slug}/${String(cap).padStart(3, '0')}.mp3`;
+  };
+
+  const buildBebliaProxyUrl = (abrev, cap) => {
+    const slug = getBebliaBookSlug(abrev);
+    if (!slug) return '';
+    return `${API_BASE}/biblia/audio-stream/${slug}/${String(cap).padStart(3, '0')}.mp3`;
   };
 
   const [commentModalOpen, setCommentModalOpen] = useState(false);
@@ -1854,6 +1870,7 @@ function App() {
 
   useEffect(() => {
     if (activeTab !== 'biblia') return;
+    let cancelled = false;
     const load = async () => {
       const bookAbrev = bibleSelectedBook?.livro_abrev || 'gn';
       const capNum = bibleSelectedChapter || 1;
@@ -1878,11 +1895,18 @@ function App() {
       }
       setBibleAudioCurrentTime(0);
       setBibleAudioDuration(0);
+      setBibleSeekingTime(null);
+      setBibleAudioStatus(biblePendingAutoPlayRef.current ? 'loading' : '');
+      bibleResumeTimeRef.current = 0;
+      bibleAudioRetryRef.current = 0;
+      bibleStallTrackerRef.current = { lastTime: -1, stalledSec: 0 };
 
-      // Define imediatamente a URL direta oficial da Beblia (HTTPS 443) sem esperar cold start do backend
+      // Define imediatamente a URL direta da Beblia + Proxy backend sem esperar cold start da API
       const directBeblia = buildBebliaAudioUrl(bookAbrev, capNum);
-      bibleAudioCandidatesRef.current = directBeblia ? [directBeblia] : [];
-      setBibleAudioUrl(directBeblia || '');
+      const proxyBeblia = buildBebliaProxyUrl(bookAbrev, capNum);
+      const initialCandidates = [...new Set([directBeblia, proxyBeblia].filter(Boolean))];
+      bibleAudioCandidatesRef.current = initialCandidates;
+      setBibleAudioUrl(initialCandidates[0] || '');
 
       try {
         const [dc, verses, dataAudio] = await Promise.all([
@@ -1890,6 +1914,7 @@ function App() {
           fetchJson(`${API_BASE}/biblia/texto/${bookAbrev}/${capNum}`),
           fetchJson(`${API_BASE}/biblia/audio/${bookAbrev}/${capNum}`)
         ]);
+        if (cancelled) return;
         if (dc) setBibleChaptersCount(dc.total || 50);
 
         if (verses && Array.isArray(verses) && verses.length > 0) {
@@ -1914,22 +1939,24 @@ function App() {
             normalizeHttps(dataAudio.fallbackUrl),
             normalizeHttps(dataAudio.fallbackProxy)
           ].filter(Boolean);
-          const uniqueCandidates = [...new Set([directBeblia, ...candidates].filter(Boolean))];
+          const uniqueCandidates = [...new Set([...initialCandidates, ...candidates].filter(Boolean))];
           bibleAudioCandidatesRef.current = uniqueCandidates;
-          if (!directBeblia && uniqueCandidates.length > 0) {
+          if (!initialCandidates[0] && uniqueCandidates.length > 0) {
             setBibleAudioUrl(uniqueCandidates[0]);
           }
-        } else if (!directBeblia) {
+        } else if (!initialCandidates[0]) {
           setBibleAudioUrl('/piano.mp3');
         }
       } catch (e) {
+        if (cancelled) return;
         console.error('[Bíblia] Erro ao carregar dados:', e);
-        if (!directBeblia) setBibleAudioUrl('/piano.mp3');
+        if (!initialCandidates[0]) setBibleAudioUrl('/piano.mp3');
       } finally {
-        setBibleLoading(false);
+        if (!cancelled) setBibleLoading(false);
       }
     };
     load();
+    return () => { cancelled = true; };
   }, [bibleSelectedBook, bibleSelectedChapter, activeTab]);
 
   // ── Pedágio ─────────────────────────────────────────────────
@@ -2433,13 +2460,86 @@ Em nome de Jesus, Amém.`;
     localStorage.setItem('bible-auto-advance', bibleAutoAdvance ? 'true' : 'false');
   }, [bibleAutoAdvance]);
 
+  const safePlayBibleAudio = () => {
+    const audio = bibleAudioRef.current;
+    if (!audio) return;
+    audio.volume = 1;
+    audio.playbackRate = bibleAudioSpeed || 1;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch((err) => {
+        // AbortError acontece normalmente durante troca rápida de capítulo/fonte; não desligar o player!
+        if (err?.name === 'AbortError') return;
+        console.warn('[Audio Bíblia] Falha ao iniciar play():', err?.name || err);
+        if (err?.name === 'NotAllowedError') {
+          biblePendingAutoPlayRef.current = false;
+          setBibleAudioPlaying(false);
+          setBibleAudioStatus('');
+        }
+      });
+    }
+  };
+
+  const advanceBibleAudioCandidate = (preserveCurrentTime = false) => {
+    const audio = bibleAudioRef.current;
+    const candidates = bibleAudioCandidatesRef.current || [];
+    const currIdx = candidates.indexOf(bibleAudioUrl);
+    const shouldKeepPlaying = bibleAudioPlaying || biblePendingAutoPlayRef.current;
+
+    if (preserveCurrentTime && audio && Number.isFinite(audio.currentTime) && audio.currentTime > 1) {
+      bibleResumeTimeRef.current = audio.currentTime;
+    }
+
+    // 1. Se ainda há próximo candidato na cascata (beblia -> proxy -> librivox), avança
+    const nextUrl = (currIdx !== -1 && currIdx + 1 < candidates.length)
+      ? candidates[currIdx + 1]
+      : (currIdx === -1 && candidates.length > 0 && candidates[0] !== bibleAudioUrl ? candidates[0] : null);
+
+    if (nextUrl && nextUrl !== bibleAudioUrl) {
+      // Só preserva o tempo se a próxima fonte for da mesma narração (beblia direta <-> proxy beblia)
+      const isSameNarration =
+        (bibleAudioUrl?.includes('beblia.bible') || bibleAudioUrl?.includes('/audio-stream/')) &&
+        (nextUrl.includes('beblia.bible') || nextUrl.includes('/audio-stream/'));
+      if (!isSameNarration) {
+        bibleResumeTimeRef.current = 0;
+      }
+      console.warn('[Audio] Tentando fonte alternativa de narração:', nextUrl);
+      if (shouldKeepPlaying) biblePendingAutoPlayRef.current = true;
+      setBibleAudioStatus('reconnecting');
+      bibleStallTrackerRef.current = { lastTime: -1, stalledSec: 0 };
+      setBibleAudioUrl(nextUrl);
+      return;
+    }
+
+    // 2. Se todas as fontes falharam mas ainda não tentamos 1 recarga na fonte primária
+    if (bibleAudioRetryRef.current < 1 && candidates.length > 0) {
+      bibleAudioRetryRef.current += 1;
+      if (shouldKeepPlaying) biblePendingAutoPlayRef.current = true;
+      setBibleAudioStatus('reconnecting');
+      bibleStallTrackerRef.current = { lastTime: -1, stalledSec: 0 };
+      if (audio) {
+        audio.load();
+        if (shouldKeepPlaying) safePlayBibleAudio();
+      }
+      return;
+    }
+
+    // 3. Fallback final instrumental suave
+    console.warn('[Audio] Falha ao carregar narração, aplicando música instrumental suave...');
+    bibleResumeTimeRef.current = 0;
+    setBibleAudioStatus('');
+    if (bibleAudioUrl !== '/piano.mp3') {
+      if (shouldKeepPlaying) biblePendingAutoPlayRef.current = true;
+      setBibleAudioUrl('/piano.mp3');
+    }
+  };
+
   useEffect(() => {
     if (!bibleAudioRef.current) return;
     if (bibleAudioPlaying) {
       setAudioPlaying(false);
-      bibleAudioRef.current.volume = 1;
       if (bibleAudioUrl) {
-        bibleAudioRef.current.play().catch(() => setBibleAudioPlaying(false));
+        safePlayBibleAudio();
       }
       // Se houver som de fundo selecionado, garante que também continue tocando suavemente
       if (activeAmbient !== 'none' && ambientAudioRef.current && ambientAudioRef.current.paused) {
@@ -2447,8 +2547,37 @@ Em nome de Jesus, Amém.`;
       }
     } else {
       bibleAudioRef.current.pause();
+      setBibleAudioStatus('');
     }
-  }, [bibleAudioPlaying, activeAmbient, bibleAudioUrl]);
+  }, [bibleAudioPlaying, activeAmbient, bibleAudioUrl, bibleAudioSpeed]);
+
+  // Watchdog anti-travamento: se a rede/beblia congelar no meio do capítulo, reconecta ou muda para proxy
+  useEffect(() => {
+    if (!bibleAudioPlaying || activeTab !== 'biblia' || !bibleAudioUrl || bibleAudioUrl === '/piano.mp3') return;
+    const id = setInterval(() => {
+      const audio = bibleAudioRef.current;
+      if (!audio || bibleSeekingTime !== null) return;
+      const nowTime = audio.currentTime || 0;
+      const tracker = bibleStallTrackerRef.current;
+      const isAdvancing = !audio.paused && nowTime > tracker.lastTime + 0.05;
+      if (isAdvancing) {
+        tracker.lastTime = nowTime;
+        tracker.stalledSec = 0;
+        if (bibleAudioStatus) setBibleAudioStatus('');
+      } else if (!audio.ended) {
+        tracker.stalledSec += 2;
+        if (tracker.stalledSec >= 4 && !bibleAudioStatus) {
+          setBibleAudioStatus('loading');
+        }
+        if (tracker.stalledSec >= 10) {
+          console.warn('[Audio Bíblia] Stream travado por 10s, reconectando automaticamente...');
+          tracker.stalledSec = 0;
+          advanceBibleAudioCandidate(true);
+        }
+      }
+    }, 2000);
+    return () => clearInterval(id);
+  }, [bibleAudioPlaying, activeTab, bibleAudioUrl, bibleSeekingTime, bibleAudioStatus]);
 
   // Temporizador de Sono (Sleep Timer) com fade-out suave nos últimos 5s
   useEffect(() => {
@@ -2539,14 +2668,50 @@ Em nome de Jesus, Amém.`;
     return () => navigator.mediaDevices.removeEventListener?.('devicechange', handleDeviceChange);
   }, [bibleAudioPlaying]);
 
-  const onBibleAudioTimeUpdate = () => { if (bibleAudioRef.current) setBibleAudioCurrentTime(bibleAudioRef.current.currentTime); };
-  const onBibleAudioLoadedMetadata = () => { if (bibleAudioRef.current) setBibleAudioDuration(bibleAudioRef.current.duration); };
+  const syncBibleAudioDuration = () => {
+    const audio = bibleAudioRef.current;
+    if (!audio) return;
+    const d = audio.duration;
+    if (Number.isFinite(d) && d > 0) {
+      setBibleAudioDuration(d);
+    }
+  };
+  const onBibleAudioTimeUpdate = () => {
+    const audio = bibleAudioRef.current;
+    if (!audio) return;
+    syncBibleAudioDuration();
+    if (bibleSeekingTime === null && Number.isFinite(audio.currentTime)) {
+      setBibleAudioCurrentTime(audio.currentTime);
+    }
+  };
+  const onBibleAudioLoadedMetadata = () => {
+    syncBibleAudioDuration();
+  };
+  const seekBibleAudioTo = (targetSeconds) => {
+    const audio = bibleAudioRef.current;
+    if (!audio) return;
+    const rawDuration = Number.isFinite(audio.duration) && audio.duration > 0
+      ? audio.duration
+      : bibleAudioDuration;
+    if (!Number.isFinite(rawDuration) || rawDuration <= 0) return;
+    const clamped = Math.max(0, Math.min(rawDuration, Number(targetSeconds) || 0));
+    try {
+      audio.currentTime = clamped;
+      setBibleAudioCurrentTime(clamped);
+      bibleStallTrackerRef.current = { lastTime: clamped, stalledSec: 0 };
+    } catch (e) {
+      console.warn('[Audio Bíblia] Erro ao ajustar tempo:', e);
+    }
+  };
   const handleBibleAudioProgressBarClick = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
-    if (bibleAudioRef.current) {
-      bibleAudioRef.current.currentTime = ((e.clientX - r.left) / r.width) * bibleAudioDuration;
-      setBibleAudioCurrentTime(bibleAudioRef.current.currentTime);
-    }
+    const audio = bibleAudioRef.current;
+    const rawDuration = (audio && Number.isFinite(audio.duration) && audio.duration > 0)
+      ? audio.duration
+      : bibleAudioDuration;
+    if (!audio || !Number.isFinite(rawDuration) || rawDuration <= 0 || r.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    seekBibleAudioTo(ratio * rawDuration);
   };
 
   // ── Trilhas de Crescimento (Ansiedade, Família, Finanças, Propósito) ────
@@ -5865,44 +6030,45 @@ Em nome de Jesus, Amém.`;
                     <audio
                       ref={bibleAudioRef}
                       src={bibleAudioUrl}
-                      preload="metadata"
+                      preload="auto"
                       onTimeUpdate={onBibleAudioTimeUpdate}
                       onLoadedMetadata={onBibleAudioLoadedMetadata}
+                      onDurationChange={syncBibleAudioDuration}
+                      onWaiting={() => {
+                        if (bibleAudioPlaying) setBibleAudioStatus('loading');
+                      }}
+                      onPlaying={() => {
+                        biblePendingAutoPlayRef.current = false;
+                        setBibleAudioStatus('');
+                        syncBibleAudioDuration();
+                      }}
                       onCanPlay={() => {
-                        if ((biblePendingAutoPlayRef.current || bibleAudioPlaying) && bibleAudioRef.current?.paused) {
-                          biblePendingAutoPlayRef.current = false;
-                          bibleAudioRef.current.play().catch(() => setBibleAudioPlaying(false));
-                        } else {
-                          biblePendingAutoPlayRef.current = false;
+                        syncBibleAudioDuration();
+                        const audio = bibleAudioRef.current;
+                        if (audio && bibleResumeTimeRef.current > 0) {
+                          const target = bibleResumeTimeRef.current;
+                          bibleResumeTimeRef.current = 0;
+                          if (Number.isFinite(audio.duration) && target < audio.duration - 1) {
+                            try { audio.currentTime = target; } catch (e) {}
+                          }
+                        }
+                        if ((biblePendingAutoPlayRef.current || bibleAudioPlaying) && audio?.paused) {
+                          safePlayBibleAudio();
                         }
                       }}
                       onPause={() => {
-                        if (!biblePendingAutoPlayRef.current && bibleAudioRef.current && !bibleAudioRef.current.ended) {
+                        const audio = bibleAudioRef.current;
+                        if (
+                          !biblePendingAutoPlayRef.current &&
+                          bibleAudioStatus !== 'reconnecting' &&
+                          audio &&
+                          !audio.ended &&
+                          audio.readyState >= 2
+                        ) {
                           setBibleAudioPlaying(false);
                         }
                       }}
-                      onError={() => {
-                        const candidates = bibleAudioCandidatesRef.current || [];
-                        const currIdx = candidates.indexOf(bibleAudioUrl);
-                        const nextUrl = (currIdx !== -1 && currIdx + 1 < candidates.length)
-                          ? candidates[currIdx + 1]
-                          : null;
-                        if (nextUrl && nextUrl !== bibleAudioUrl) {
-                          console.warn('[Audio] Tentando fonte alternativa de narração:', nextUrl);
-                          setBibleAudioUrl(nextUrl);
-                          if (bibleAudioPlaying && bibleAudioRef.current) {
-                            setTimeout(() => bibleAudioRef.current?.play().catch(() => {}), 200);
-                          }
-                          return;
-                        }
-                        console.warn('[Audio] Falha ao carregar narração, aplicando música instrumental suave...');
-                        if (bibleAudioUrl !== '/piano.mp3') {
-                          setBibleAudioUrl('/piano.mp3');
-                          if (bibleAudioPlaying && bibleAudioRef.current) {
-                            setTimeout(() => bibleAudioRef.current?.play().catch(() => {}), 200);
-                          }
-                        }
-                      }}
+                      onError={() => advanceBibleAudioCandidate(true)}
                       onEnded={() => {
                         markChapterAsRead(bibleSelectedBook.livro_abrev, bibleSelectedChapter);
                         const nextHeard = bibleChaptersHeardCount + 1;
@@ -5960,14 +6126,113 @@ Em nome de Jesus, Amém.`;
                           : <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16" style={{ marginLeft: '2px' }}><path d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z" /></svg>
                         }
                       </button>
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                        <div className="progress-bar-container" onClick={handleBibleAudioProgressBarClick} style={{ height: '5px', background: 'rgba(255,255,255,0.22)' }}>
-                          <div className="progress-bar-fill" style={{ width: `${(bibleAudioCurrentTime / (bibleAudioDuration || 1)) * 100}%`, background: '#34D399' }} />
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>
-                          <span>{formatTime(bibleAudioCurrentTime)}</span>
-                          <span>{formatTime(bibleAudioDuration)}</span>
-                        </div>
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        {(() => {
+                          const effectiveDuration = Number.isFinite(bibleAudioDuration) && bibleAudioDuration > 0 ? bibleAudioDuration : 0;
+                          const displayTime = bibleSeekingTime !== null ? bibleSeekingTime : bibleAudioCurrentTime;
+                          const progressPct = effectiveDuration > 0
+                            ? Math.max(0, Math.min(100, (displayTime / effectiveDuration) * 100))
+                            : 0;
+                          return (
+                            <>
+                              <div
+                                style={{
+                                  position: 'relative',
+                                  height: '26px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  cursor: effectiveDuration > 0 ? 'pointer' : 'default'
+                                }}
+                                onClick={handleBibleAudioProgressBarClick}
+                              >
+                                <div
+                                  style={{
+                                    width: '100%',
+                                    height: '6px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(255,255,255,0.22)',
+                                    overflow: 'hidden',
+                                    position: 'relative'
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      width: `${progressPct}%`,
+                                      height: '100%',
+                                      borderRadius: '999px',
+                                      background: '#34D399'
+                                    }}
+                                  />
+                                </div>
+                                {effectiveDuration > 0 && (
+                                  <div
+                                    style={{
+                                      position: 'absolute',
+                                      left: `${progressPct}%`,
+                                      top: '50%',
+                                      width: '14px',
+                                      height: '14px',
+                                      borderRadius: '50%',
+                                      background: '#FFFFFF',
+                                      border: '2px solid #10B981',
+                                      boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
+                                      transform: 'translate(-50%, -50%)',
+                                      pointerEvents: 'none'
+                                    }}
+                                  />
+                                )}
+                                <input
+                                  type="range"
+                                  min={0}
+                                  max={effectiveDuration || 100}
+                                  step={0.1}
+                                  value={effectiveDuration > 0 ? Math.min(displayTime, effectiveDuration) : 0}
+                                  disabled={effectiveDuration <= 0}
+                                  aria-label="Barra de progresso do áudio da Bíblia"
+                                  onPointerDown={() => {
+                                    if (effectiveDuration > 0) setBibleSeekingTime(bibleAudioCurrentTime);
+                                  }}
+                                  onChange={(e) => {
+                                    const next = parseFloat(e.target.value);
+                                    if (!Number.isFinite(next)) return;
+                                    setBibleSeekingTime(next);
+                                    seekBibleAudioTo(next);
+                                  }}
+                                  onPointerUp={(e) => {
+                                    const next = parseFloat(e.currentTarget.value);
+                                    if (Number.isFinite(next)) seekBibleAudioTo(next);
+                                    setBibleSeekingTime(null);
+                                  }}
+                                  onTouchEnd={(e) => {
+                                    const next = parseFloat(e.currentTarget.value);
+                                    if (Number.isFinite(next)) seekBibleAudioTo(next);
+                                    setBibleSeekingTime(null);
+                                  }}
+                                  onBlur={() => setBibleSeekingTime(null)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    margin: 0,
+                                    opacity: 0,
+                                    cursor: effectiveDuration > 0 ? 'pointer' : 'default'
+                                  }}
+                                />
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>
+                                <span>{formatTime(displayTime)}</span>
+                                {bibleAudioStatus && (
+                                  <span style={{ fontSize: '0.68rem', color: '#6EE7B7', fontWeight: 700 }}>
+                                    {bibleAudioStatus === 'reconnecting' ? 'Reconectando áudio...' : 'Carregando...'}
+                                  </span>
+                                )}
+                                <span>{formatTime(effectiveDuration)}</span>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
 
