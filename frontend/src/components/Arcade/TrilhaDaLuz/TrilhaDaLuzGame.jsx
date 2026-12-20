@@ -2,10 +2,20 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { TRILHA_LEVELS, TRILHA_UPGRADES, SHADOW_PROFILES } from './trilhaData';
 import {
   loadTrilhaSave,
+  syncTrilhaSaveFromCloud,
   recordLevelCompletion,
   buyTrilhaUpgrade,
   loadTrilhaRanking,
-  addTrilhaRankingEntry
+  addTrilhaRankingEntry,
+  loadControlMode,
+  saveControlMode,
+  submitTrilhaScoreOnline,
+  fetchTrilhaRankingOnline,
+  createTrilhaDuelOnline,
+  fetchTrilhaDuelByCode,
+  completeTrilhaDuelOnline,
+  fetchMyTrilhaDuelsOnline,
+  buildDuelShareUrl
 } from './trilhaProgress';
 import {
   startTrilhaMusic,
@@ -221,18 +231,49 @@ export default function TrilhaDaLuzGame({
   userCoins = 0,
   setUserCoins,
   userEmail = '',
+  userName = '',
+  initialDuelCode = '',
   ChaminhaCoin
 }) {
-  // splash | ranking | turn | map | play | victory | gameover | podium
+  const defaultDisplayName = (userName || (userEmail ? userEmail.split('@')[0] : '') || 'Jogador 1').trim().slice(0, 20);
+
+  // splash | ranking | duelHub | duelResult | turn | map | play | victory | gameover | podium
   const [screen, setScreen] = useState('splash');
   const [mapTab, setMapTab] = useState('stages');
   const [save, setSave] = useState(() => loadTrilhaSave(userEmail));
   const [ranking, setRanking] = useState(() => loadTrilhaRanking(userEmail));
   const [muted, setMuted] = useState(() => isArcadeMuted());
 
-  // Modo 1 a 4 jogadores (Pass & Play)
-  const [playerCount, setPlayerCount] = useState(1);
-  const [playerNames, setPlayerNames] = useState(['Jogador 1', 'Jogador 2', 'Jogador 3', 'Jogador 4']);
+  // Controle ergonômico: 'dpad' (D-Pad Gigante) | 'joystick' (Joystick Virtual)
+  const [controlMode, setControlMode] = useState(() => loadControlMode());
+  const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
+  const dpadRef = useRef(null);
+  const joyRef = useRef(null);
+  const dpadActiveRef = useRef(false);
+  const joyActiveRef = useRef(false);
+
+  // Estado Competitivo Online (Ranking Global/Semanal + Duelos 1x1)
+  const [rankingTab, setRankingTab] = useState('global'); // 'global' | 'weekly' | 'duels'
+  const [onlineRanking, setOnlineRanking] = useState([]);
+  const [myRank, setMyRank] = useState(null);
+  const [topGlobalScore, setTopGlobalScore] = useState(0);
+  const [rankingLoading, setRankingLoading] = useState(false);
+  const [rankingOffline, setRankingOffline] = useState(false);
+  const [myDuels, setMyDuels] = useState([]);
+  const [duelStats, setDuelStats] = useState({ wins: 0, losses: 0, draws: 0, pending: 0 });
+
+  // Duelo 1x1 ativo (criar novo ou aceitar desafio existente)
+  const [activeDuel, setActiveDuel] = useState(null); // { type: 'create' | 'accept', duel?: obj, targetPlayer?: { name, email, score }, levelId }
+  const [duelResultData, setDuelResultData] = useState(null);
+  const [duelCodeInput, setDuelCodeInput] = useState('');
+  const [duelFeedback, setDuelFeedback] = useState('');
+  const [duelLoading, setDuelLoading] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  // Modo 1 a 4 jogadores (Pass & Play — expansível no Lobby)
+  const [showPassPlay, setShowPassPlay] = useState(false);
+  const [playerCount, setPlayerCount] = useState(2);
+  const [playerNames, setPlayerNames] = useState([defaultDisplayName, 'Jogador 2', 'Jogador 3', 'Jogador 4']);
   const [partyPlayers, setPartyPlayers] = useState([]); // [{ name, score, maxLevel }]
   const [partyTurnIdx, setPartyTurnIdx] = useState(0);
 
@@ -248,10 +289,88 @@ export default function TrilhaDaLuzGame({
   const swipeStartRef = useRef(null);
   const rafRef = useRef(null);
 
+  const getPlayerDisplayName = useCallback(() => {
+    return (userName || playerNames[0] || (userEmail ? userEmail.split('@')[0] : '') || 'Jogador').trim().slice(0, 24);
+  }, [userName, playerNames, userEmail]);
+
+  const refreshOnlineRanking = useCallback(
+    async (period = rankingTab) => {
+      if (period === 'duels') {
+        setRankingLoading(true);
+        const res = await fetchMyTrilhaDuelsOnline(userEmail);
+        setMyDuels(res.duels || []);
+        setDuelStats(res.stats || { wins: 0, losses: 0, draws: 0, pending: 0 });
+        setRankingOffline(Boolean(res.offline));
+        setRankingLoading(false);
+        return;
+      }
+      setRankingLoading(true);
+      const res = await fetchTrilhaRankingOnline({ period, email: userEmail, limit: 50 });
+      if (res.success) {
+        setOnlineRanking(res.ranking || []);
+        setMyRank(res.myRank || null);
+        setTopGlobalScore(Number(res.topScore || 0));
+        setRankingOffline(false);
+      } else {
+        setRankingOffline(true);
+      }
+      setRankingLoading(false);
+    },
+    [rankingTab, userEmail]
+  );
+
   useEffect(() => {
     setSave(loadTrilhaSave(userEmail));
     setRanking(loadTrilhaRanking(userEmail));
-  }, [userEmail]);
+    if (defaultDisplayName) {
+      setPlayerNames((prev) => [defaultDisplayName, prev[1] || 'Jogador 2', prev[2] || 'Jogador 3', prev[3] || 'Jogador 4']);
+    }
+    syncTrilhaSaveFromCloud(userEmail).then((merged) => {
+      if (merged) setSave(merged);
+    });
+    fetchTrilhaRankingOnline({ period: 'global', email: userEmail, limit: 20 }).then((res) => {
+      if (res.success) {
+        setOnlineRanking(res.ranking || []);
+        setMyRank(res.myRank || null);
+        setTopGlobalScore(Number(res.topScore || 0));
+      }
+    });
+  }, [userEmail, defaultDisplayName]);
+
+  // Se o usuário chegou por um link de desafio (?duelo=TRL-XXXX), abre o Duelo automaticamente
+  useEffect(() => {
+    if (!initialDuelCode) return;
+    setDuelCodeInput(initialDuelCode.toUpperCase());
+    setDuelLoading(true);
+    fetchTrilhaDuelByCode(initialDuelCode).then((res) => {
+      setDuelLoading(false);
+      if (res.success && res.duel) {
+        if (res.duel.status === 'completed') {
+          setDuelResultData(res.duel);
+          setScreen('duelResult');
+        } else {
+          setActiveDuel({ type: 'accept', duel: res.duel, levelId: res.duel.level_id || 1 });
+          setScreen('duelHub');
+        }
+      } else {
+        setDuelFeedback(res.message || 'Desafio não encontrado.');
+        setScreen('duelHub');
+      }
+    });
+  }, [initialDuelCode]);
+
+  useEffect(() => {
+    if (screen === 'ranking') {
+      refreshOnlineRanking(rankingTab);
+    } else if (screen === 'duelHub') {
+      fetchMyTrilhaDuelsOnline(userEmail).then((res) => {
+        if (res.success) {
+          setMyDuels(res.duels || []);
+          setDuelStats(res.stats || { wins: 0, losses: 0, draws: 0, pending: 0 });
+        }
+      });
+    }
+  }, [screen, rankingTab, refreshOnlineRanking, userEmail]);
 
   const addCoins = useCallback(
     (delta) => {
@@ -272,7 +391,7 @@ export default function TrilhaDaLuzGame({
     if (screen === 'play') {
       startTrilhaMusic('normal');
       setTrilhaMusicMode('normal');
-    } else if (screen === 'map' || screen === 'splash' || screen === 'turn' || screen === 'ranking') {
+    } else if (screen === 'map' || screen === 'splash' || screen === 'turn' || screen === 'ranking' || screen === 'duelHub' || screen === 'duelResult') {
       startTrilhaMusic('menu');
       setTrilhaMusicMode('menu');
     } else {
@@ -284,9 +403,115 @@ export default function TrilhaDaLuzGame({
   const queueDirection = useCallback((dir) => {
     const st = stateRef.current;
     if (!st || st.status !== 'playing') return;
+    if (st.player.bufferedDir !== dir && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(6);
+      } catch {}
+    }
     st.player.bufferedDir = dir;
-    st.player.bufferTimer = 0.28;
+    st.player.bufferTimer = 0.55;
+    setHud((prev) => (prev.dir === dir ? prev : { ...prev, dir }));
   }, []);
+
+  const switchControlMode = useCallback((nextMode) => {
+    playTap();
+    setControlMode(nextMode);
+    saveControlMode(nextMode);
+  }, []);
+
+  // Controle D-Pad Gigante com toque deslizante contínuo (sem precisar tirar o polegar)
+  const resolveDpadPoint = useCallback(
+    (clientX, clientY) => {
+      const el = dpadRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      if (Math.hypot(dx, dy) < 12) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        queueDirection(dx > 0 ? 'right' : 'left');
+      } else {
+        queueDirection(dy > 0 ? 'down' : 'up');
+      }
+    },
+    [queueDirection]
+  );
+
+  const handleDpadPointerDown = (e) => {
+    e.preventDefault();
+    dpadActiveRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    resolveDpadPoint(e.clientX, e.clientY);
+  };
+
+  const handleDpadPointerMove = (e) => {
+    if (!dpadActiveRef.current) return;
+    e.preventDefault();
+    resolveDpadPoint(e.clientX, e.clientY);
+  };
+
+  const handleDpadPointerUp = (e) => {
+    dpadActiveRef.current = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  // Controle Joystick Virtual Analógico (360° -> 4 direções com zona morta inteligente)
+  const resolveJoyPoint = useCallback(
+    (clientX, clientY) => {
+      const el = joyRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const maxRadius = 46;
+      const clampedDist = Math.min(dist, maxRadius);
+      const angle = Math.atan2(dy, dx);
+      setJoyOffset({
+        x: Math.cos(angle) * clampedDist,
+        y: Math.sin(angle) * clampedDist
+      });
+      if (dist >= 14) {
+        if (Math.abs(dx) > Math.abs(dy)) {
+          queueDirection(dx > 0 ? 'right' : 'left');
+        } else {
+          queueDirection(dy > 0 ? 'down' : 'up');
+        }
+      }
+    },
+    [queueDirection]
+  );
+
+  const handleJoyPointerDown = (e) => {
+    e.preventDefault();
+    joyActiveRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    resolveJoyPoint(e.clientX, e.clientY);
+  };
+
+  const handleJoyPointerMove = (e) => {
+    if (!joyActiveRef.current) return;
+    e.preventDefault();
+    resolveJoyPoint(e.clientX, e.clientY);
+  };
+
+  const handleJoyPointerUp = (e) => {
+    joyActiveRef.current = false;
+    setJoyOffset({ x: 0, y: 0 });
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+  };
 
   const clearCountdownTimers = useCallback(() => {
     countdownTimersRef.current.forEach((id) => clearTimeout(id));
@@ -346,23 +571,108 @@ export default function TrilhaDaLuzGame({
     [save.upgrades, clearCountdownTimers]
   );
 
-  const handleStartFromSplash = () => {
+  const handleStartSolo = () => {
     playTap();
     startTrilhaMusic('menu');
-    if (playerCount === 1) {
-      setPartyPlayers([]);
-      setPartyTurnIdx(0);
-      setScreen('map');
+    setPartyPlayers([]);
+    setPartyTurnIdx(0);
+    setActiveDuel(null);
+    setScreen('map');
+  };
+
+  const handleStartPassPlay = () => {
+    playTap();
+    startTrilhaMusic('menu');
+    setActiveDuel(null);
+    const count = Math.max(2, Math.min(4, playerCount));
+    const roster = Array.from({ length: count }, (_, i) => ({
+      name: (playerNames[i] || `Jogador ${i + 1}`).trim() || `Jogador ${i + 1}`,
+      score: 0,
+      maxLevel: 1
+    }));
+    setPartyPlayers(roster);
+    setPartyTurnIdx(0);
+    setActiveLevel(TRILHA_LEVELS[0]);
+    setScreen('turn');
+  };
+
+  const handleLookupDuelCode = async () => {
+    const code = duelCodeInput.trim().toUpperCase();
+    if (!code) {
+      setDuelFeedback('Digite o código do desafio (ex.: TRL-4821).');
+      return;
+    }
+    setDuelLoading(true);
+    setDuelFeedback('');
+    const res = await fetchTrilhaDuelByCode(code);
+    setDuelLoading(false);
+    if (!res.success || !res.duel) {
+      setDuelFeedback(res.message || 'Desafio não encontrado.');
+      return;
+    }
+    if (res.duel.status === 'completed') {
+      setDuelResultData(res.duel);
+      setScreen('duelResult');
     } else {
-      const roster = Array.from({ length: playerCount }, (_, i) => ({
-        name: (playerNames[i] || `Jogador ${i + 1}`).trim() || `Jogador ${i + 1}`,
-        score: 0,
-        maxLevel: 1
-      }));
-      setPartyPlayers(roster);
-      setPartyTurnIdx(0);
-      setActiveLevel(TRILHA_LEVELS[0]);
-      setScreen('turn');
+      setActiveDuel({ type: 'accept', duel: res.duel, levelId: res.duel.level_id || 1 });
+    }
+  };
+
+  const handleLaunchNewDuelRun = (targetPlayer = null, levelId = 1) => {
+    playTap();
+    setPartyPlayers([]);
+    setPartyTurnIdx(0);
+    setActiveDuel({ type: 'create', targetPlayer, levelId });
+    const lvl = TRILHA_LEVELS.find((l) => l.id === levelId) || TRILHA_LEVELS[0];
+    startLevel(lvl, 0);
+  };
+
+  const handleAcceptActiveDuel = () => {
+    if (!activeDuel?.duel) return;
+    playTap();
+    setPartyPlayers([]);
+    setPartyTurnIdx(0);
+    const lvl = TRILHA_LEVELS.find((l) => l.id === Number(activeDuel.duel.level_id || 1)) || TRILHA_LEVELS[0];
+    startLevel(lvl, 0);
+  };
+
+  const handleShareDuelWhatsapp = (duel) => {
+    if (!duel?.code) return;
+    const url = buildDuelShareUrl(duel.code);
+    const text =
+      duel.status === 'completed'
+        ? `Duelo na Trilha da Luz (1Convite)! ${duel.challenger_name} (${duel.challenger_score} pts) x ${duel.opponent_name} (${duel.opponent_score} pts). Vem jogar também: ${url}`
+        : `Te desafio no Chaminha: Trilha da Luz (1Convite)! Fiz ${duel.challenger_score} pontos na Fase ${duel.challenger_level}. Consegue bater meu placar? Código: ${duel.code} — ${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopyDuelCode = async (duel) => {
+    if (!duel?.code) return;
+    try {
+      await navigator.clipboard.writeText(`${duel.code} • ${buildDuelShareUrl(duel.code)}`);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {}
+  };
+
+  const handleCreateDuelFromScore = async (score, levelReached) => {
+    if (!score || score <= 0) return;
+    setDuelLoading(true);
+    setDuelFeedback('');
+    const res = await createTrilhaDuelOnline({
+      challengerEmail: userEmail || `guest:${getPlayerDisplayName().toLowerCase()}`,
+      challengerName: getPlayerDisplayName(),
+      score,
+      levelReached,
+      levelId: levelReached
+    });
+    setDuelLoading(false);
+    if (res.success && res.duel) {
+      setDuelResultData(res.duel);
+      setActiveDuel(null);
+      setScreen('duelResult');
+    } else {
+      setDuelFeedback(res.message || 'Faça login na sua conta para lançar um Duelo 1x1.');
     }
   };
 
@@ -482,7 +792,7 @@ export default function TrilhaDaLuzGame({
       const activeName =
         partyPlayers.length > 0
           ? partyPlayers[partyTurnIdx]?.name || 'Jogador'
-          : (playerNames[0] || 'Jogador 1').trim() || 'Jogador 1';
+          : getPlayerDisplayName();
 
       const nextRanking = addTrilhaRankingEntry(userEmail, {
         playerName: activeName,
@@ -491,12 +801,60 @@ export default function TrilhaDaLuzGame({
       });
       setRanking(nextRanking);
 
+      submitTrilhaScoreOnline({
+        userEmail,
+        playerName: activeName,
+        score: st.score,
+        levelReached: st.level.id,
+        stars,
+        mode: activeDuel ? 'duelo' : partyPlayers.length > 0 ? 'party' : 'solo'
+      }).catch(() => {});
+
       const nextSave = recordLevelCompletion(userEmail, st.level.id, {
         score: st.score,
         stars,
         collectedRelic: st.relicCollectedCount > 0
       });
       setSave(nextSave);
+
+      // Se estava em um Duelo 1x1 (aceito ou criando), conclui/cria no banco e mostra o card VS!
+      if (activeDuel) {
+        const duelSnap = activeDuel;
+        setActiveDuel(null);
+        if (duelSnap.type === 'accept' && duelSnap.duel?.code) {
+          completeTrilhaDuelOnline(duelSnap.duel.code, {
+            opponentEmail: userEmail,
+            opponentName: activeName,
+            score: st.score,
+            levelReached: st.level.id
+          }).then((res) => {
+            if (res.success && res.duel) {
+              setDuelResultData(res.duel);
+              setScreen('duelResult');
+            } else {
+              setScreen('victory');
+            }
+          });
+        } else {
+          createTrilhaDuelOnline({
+            challengerEmail: userEmail || `guest:${activeName.toLowerCase()}`,
+            challengerName: activeName,
+            score: st.score,
+            levelReached: st.level.id,
+            levelId: st.level.id,
+            opponentEmail: duelSnap.targetPlayer?.userEmail || '',
+            opponentName: duelSnap.targetPlayer?.playerName || ''
+          }).then((res) => {
+            if (res.success && res.duel) {
+              setDuelResultData(res.duel);
+              setScreen('duelResult');
+            } else {
+              setScreen('victory');
+            }
+          });
+        }
+        return;
+      }
 
       // No modo 2-4 players: avança automaticamente se houver próxima fase, ou encerra o turno ao zerar a Fase 5
       if (partyPlayers.length > 0) {
@@ -643,8 +1001,62 @@ export default function TrilhaDaLuzGame({
             if (partyPlayers.length > 0) {
               finishPartyTurn(st.score, st.level.id);
             } else {
-              const activeName = (playerNames[0] || 'Jogador 1').trim() || 'Jogador 1';
+              const activeName = getPlayerDisplayName();
               setRanking(addTrilhaRankingEntry(userEmail, { playerName: activeName, score: st.score, levelReached: st.level.id }));
+              submitTrilhaScoreOnline({
+                userEmail,
+                playerName: activeName,
+                score: st.score,
+                levelReached: st.level.id,
+                stars: 0,
+                mode: activeDuel ? 'duelo' : 'solo'
+              }).catch(() => {});
+
+              if (activeDuel) {
+                const duelSnap = activeDuel;
+                setActiveDuel(null);
+                if (duelSnap.type === 'accept' && duelSnap.duel?.code) {
+                  completeTrilhaDuelOnline(duelSnap.duel.code, {
+                    opponentEmail: userEmail,
+                    opponentName: activeName,
+                    score: st.score,
+                    levelReached: st.level.id
+                  }).then((res) => {
+                    if (res.success && res.duel) {
+                      setDuelResultData(res.duel);
+                      setScreen('duelResult');
+                    } else {
+                      setScreen('gameover');
+                    }
+                  });
+                } else if (st.score > 0) {
+                  createTrilhaDuelOnline({
+                    challengerEmail: userEmail || `guest:${activeName.toLowerCase()}`,
+                    challengerName: activeName,
+                    score: st.score,
+                    levelReached: st.level.id,
+                    levelId: st.level.id,
+                    opponentEmail: duelSnap.targetPlayer?.userEmail || '',
+                    opponentName: duelSnap.targetPlayer?.playerName || ''
+                  }).then((res) => {
+                    if (res.success && res.duel) {
+                      setDuelResultData(res.duel);
+                      setScreen('duelResult');
+                    } else {
+                      setScreen('gameover');
+                    }
+                  });
+                } else {
+                  setGameoverInfo({
+                    score: st.score,
+                    progressPct: Math.round((st.collectedCount / Math.max(1, st.totalCollectibles)) * 100),
+                    msgIdx: Math.floor(Math.random() * GAMEOVER_MESSAGES.length)
+                  });
+                  setScreen('gameover');
+                }
+                return;
+              }
+
               setGameoverInfo({
                 score: st.score,
                 progressPct: Math.round((st.collectedCount / Math.max(1, st.totalCollectibles)) * 100),
@@ -686,8 +1098,8 @@ export default function TrilhaDaLuzGame({
 
       const cx = Math.round(p.x);
       const cy = Math.round(p.y);
-      const alignedX = Math.abs(p.x - cx) < 0.18;
-      const alignedY = Math.abs(p.y - cy) < 0.18;
+      const alignedX = Math.abs(p.x - cx) < 0.28;
+      const alignedY = Math.abs(p.y - cy) < 0.28;
 
       if (desired === DIRS[p.dir].opp) {
         p.dir = desired;
@@ -1139,7 +1551,7 @@ export default function TrilhaDaLuzGame({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [screen, userEmail, addCoins, partyPlayers, partyTurnIdx, playerNames, startLevel, finishPartyTurn, runCountdown]);
+  }, [screen, userEmail, addCoins, partyPlayers, partyTurnIdx, playerNames, startLevel, finishPartyTurn, runCountdown, activeDuel, getPlayerDisplayName]);
 
   const handleSwipeStart = (e) => {
     const pt = e.touches ? e.touches[0] : e;
@@ -1151,7 +1563,7 @@ export default function TrilhaDaLuzGame({
     const pt = e.touches ? e.touches[0] : e;
     const dx = pt.clientX - swipeStartRef.current.x;
     const dy = pt.clientY - swipeStartRef.current.y;
-    if (Math.hypot(dx, dy) < 18) return;
+    if (Math.hypot(dx, dy) < 14) return;
     if (Math.abs(dx) > Math.abs(dy)) {
       queueDirection(dx > 0 ? 'right' : 'left');
     } else {
@@ -1232,101 +1644,521 @@ export default function TrilhaDaLuzGame({
           </div>
 
           <div className="tl-splash-controls">
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', textAlign: 'center' }}>
-              Vença as sombras com a Palavra Viva! Escolha de 1 a 4 jogadores:
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%' }}>
+              <span className="tl-online-badge">
+                <span className="tl-online-dot" />
+                Placar Online
+              </span>
+              {myRank ? (
+                <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#fde047' }}>
+                  Sua Posição: #{myRank.rank} ({myRank.score} pts)
+                </span>
+              ) : topGlobalScore > 0 ? (
+                <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#cbd5e1' }}>
+                  Recorde Global: {topGlobalScore} pts
+                </span>
+              ) : null}
             </div>
 
-            <div className="tl-players-selector">
-              {[1, 2, 3, 4].map((n) => (
+            <div className="tl-mode-stack">
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ width: '100%', padding: '14px 20px', fontSize: '1.02rem', borderRadius: 16, fontWeight: 900, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                onClick={handleStartSolo}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="6 4 20 12 6 20 6 4" />
+                </svg>
+                JOGAR SOLO (5 FASES)
+              </button>
+
+              <button
+                type="button"
+                className="tl-mode-btn-duel"
+                onClick={() => { playTap(); setDuelFeedback(''); setActiveDuel(null); setScreen('duelHub'); }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
+                  <path d="M14.5 17.5L3 6V3h3l11.5 11.5" />
+                  <path d="M13 19l6-6" />
+                  <path d="M16 16l4 4" />
+                  <path d="M19 21l2-2" />
+                </svg>
+                DUELO 1x1 • DESAFIAR AMIGO
+              </button>
+
+              <button
+                type="button"
+                className="tl-mode-btn-glass"
+                onClick={() => { playTap(); setShowPassPlay((v) => !v); }}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                PASS &amp; PLAY (2–4 NO CELULAR)
+              </button>
+
+              {showPassPlay && (
+                <div className="tl-passplay-box">
+                  <div className="tl-players-selector" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                    {[2, 3, 4].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className={`tl-player-count-btn ${playerCount === n ? 'active' : ''}`}
+                        onClick={() => { playTap(); setPlayerCount(n); }}
+                      >
+                        {n} Players
+                      </button>
+                    ))}
+                  </div>
+                  <div className="tl-names-grid">
+                    {Array.from({ length: Math.max(2, playerCount) }, (_, idx) => (
+                      <input
+                        key={idx}
+                        type="text"
+                        maxLength={16}
+                        className="tl-name-input"
+                        placeholder={`Nome do Jogador ${idx + 1}`}
+                        value={playerNames[idx]}
+                        onChange={(e) => {
+                          const copy = [...playerNames];
+                          copy[idx] = e.target.value;
+                          setPlayerNames(copy);
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ width: '100%', padding: '11px 16px', fontSize: '0.92rem', borderRadius: 13, fontWeight: 900 }}
+                    onClick={handleStartPassPlay}
+                  >
+                    INICIAR PASS &amp; PLAY ({Math.max(2, playerCount)} PLAYERS)
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="arcade-secondary-btn"
+                style={{ width: '100%', color: '#fde047', borderColor: 'rgba(250,204,21,0.45)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                onClick={() => { playTap(); setRankingTab('global'); setScreen('ranking'); }}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                  <path d="M4 22h16" />
+                  <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                  <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                  <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                </svg>
+                Ranking Global da Luz
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════════ TELA 0B: RANKING GLOBAL / SEMANAL / DUELOS ════════════ */}
+      {screen === 'ranking' && (() => {
+        const displayList = onlineRanking.length > 0 ? onlineRanking : ranking.map((r, i) => ({ ...r, rank: i + 1, isMe: false }));
+        const top3 = displayList.slice(0, 3);
+        const restList = displayList.slice(3);
+        const initialsOf = (name) =>
+          String(name || 'J')
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((p) => p[0]?.toUpperCase() || '')
+            .join('') || 'J';
+
+        return (
+          <div className="tl-briefing-card">
+            <div className="tl-briefing-header">
+              <span className="tl-briefing-kicker">PLACAR INTEGRADO AO BANCO</span>
+              <h2 className="tl-briefing-title">Ranking da Luz</h2>
+              <p className="tl-briefing-verse">
+                {rankingOffline ? 'Modo offline — exibindo pontuações deste aparelho' : 'Dispute o topo com toda a comunidade 1Convite'}
+              </p>
+            </div>
+
+            <div className="tl-ranking-tabs">
+              {[
+                { id: 'global', label: 'Global' },
+                { id: 'weekly', label: 'Semanal' },
+                { id: 'duels', label: 'Meus Duelos' }
+              ].map((t) => (
                 <button
-                  key={n}
+                  key={t.id}
                   type="button"
-                  className={`tl-player-count-btn ${playerCount === n ? 'active' : ''}`}
-                  onClick={() => { playTap(); setPlayerCount(n); }}
+                  className={`tl-ranking-tab ${rankingTab === t.id ? 'active' : ''}`}
+                  onClick={() => { playTap(); setRankingTab(t.id); }}
                 >
-                  {n} {n === 1 ? 'Player' : 'Players'}
+                  {t.label}
                 </button>
               ))}
             </div>
 
-            <div className="tl-names-grid" style={{ gridTemplateColumns: playerCount === 1 ? '1fr' : 'repeat(2, 1fr)' }}>
-              {Array.from({ length: playerCount }, (_, idx) => (
-                <input
-                  key={idx}
-                  type="text"
-                  maxLength={16}
-                  className="tl-name-input"
-                  placeholder={`Nome do Jogador ${idx + 1}`}
-                  value={playerNames[idx]}
-                  onChange={(e) => {
-                    const copy = [...playerNames];
-                    copy[idx] = e.target.value;
-                    setPlayerNames(copy);
-                  }}
-                />
-              ))}
-            </div>
+            {rankingLoading ? (
+              <div style={{ textAlign: 'center', padding: '24px 8px', fontSize: '0.88rem', opacity: 0.8 }}>
+                Carregando placar online...
+              </div>
+            ) : rankingTab === 'duels' ? (
+              <>
+                <div className="tl-duel-stats-strip">
+                  <div className="tl-duel-stat-mini">
+                    <strong style={{ color: '#4ade80' }}>{duelStats.wins}</strong>
+                    <span>Vitórias</span>
+                  </div>
+                  <div className="tl-duel-stat-mini">
+                    <strong style={{ color: '#f87171' }}>{duelStats.losses}</strong>
+                    <span>Derrotas</span>
+                  </div>
+                  <div className="tl-duel-stat-mini">
+                    <strong>{duelStats.pending}</strong>
+                    <span>Aguardando</span>
+                  </div>
+                </div>
 
-            <button
-              type="button"
-              className="btn-primary"
-              style={{ width: '100%', padding: '14px 20px', fontSize: '1.05rem', borderRadius: 16, fontWeight: 900 }}
-              onClick={handleStartFromSplash}
-            >
-              {playerCount === 1 ? 'ENTRAR NO MAPA (5 FASES)' : `INICIAR DESAFIO (${playerCount} PLAYERS)`}
-            </button>
+                {myDuels.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '18px 8px', fontSize: '0.85rem', opacity: 0.85 }}>
+                    Você ainda não tem duelos registrados. Lance um Duelo 1x1 e compartilhe no WhatsApp!
+                  </div>
+                ) : (
+                  <div className="tl-ranking-list">
+                    {myDuels.map((d) => {
+                      const isWin = d.status === 'completed' && String(d.winner_email || '').toLowerCase() === String(userEmail || '').toLowerCase();
+                      const isDraw = d.status === 'completed' && (!d.winner_email || d.winner_email === 'draw');
+                      return (
+                        <div
+                          key={d.code}
+                          className="tl-ranking-row"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => { setDuelResultData(d); setScreen('duelResult'); }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 900, fontSize: '0.86rem' }}>
+                              {d.challenger_name} ({d.challenger_score}) vs {d.opponent_name || 'Aguardando...'} {d.status === 'completed' ? `(${d.opponent_score})` : ''}
+                            </div>
+                            <div style={{ fontSize: '0.7rem', opacity: 0.78 }}>
+                              Código {d.code} • Fase {d.level_id}
+                            </div>
+                          </div>
+                          <span className={`tl-duel-result-pill ${d.status !== 'completed' ? 'pending' : isWin ? 'win' : isDraw ? 'draw' : 'lose'}`}>
+                            {d.status !== 'completed' ? 'Aberto' : isWin ? 'Vitória' : isDraw ? 'Empate' : 'Derrota'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
-            <button
-              type="button"
-              className="arcade-secondary-btn"
-              style={{ width: '100%', color: '#fde047', borderColor: 'rgba(250,204,21,0.4)' }}
-              onClick={() => { playTap(); setScreen('ranking'); }}
-            >
-              Ver Ranking / Hall da Fama
-            </button>
-          </div>
-        </div>
-      )}
+                <button
+                  type="button"
+                  className="tl-mode-btn-duel"
+                  onClick={() => { playTap(); setScreen('duelHub'); }}
+                >
+                  Novo Duelo 1x1
+                </button>
+              </>
+            ) : displayList.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '18px 8px', fontSize: '0.88rem', opacity: 0.85 }}>
+                Nenhuma pontuação ainda neste período. Jogue uma partida para estrear o Ranking!
+              </div>
+            ) : (
+              <>
+                {/* Pódio Visual Top 3 */}
+                <div className="tl-podium-grid">
+                  {[top3[1], top3[0], top3[2]].map((entry, slotIdx) => {
+                    if (!entry) return <div key={slotIdx} />;
+                    const cls = slotIdx === 1 ? 'first' : slotIdx === 0 ? 'second' : 'third';
+                    const medalNum = slotIdx === 1 ? '1º' : slotIdx === 0 ? '2º' : '3º';
+                    return (
+                      <div key={entry.id || slotIdx} className={`tl-podium-slot ${cls}`}>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 900, color: slotIdx === 1 ? '#fde047' : '#cbd5e1' }}>
+                          {medalNum}
+                        </span>
+                        <div className="tl-podium-avatar">{initialsOf(entry.playerName)}</div>
+                        <div className="tl-podium-name">{entry.playerName}</div>
+                        <div className="tl-podium-score">{entry.score} pts</div>
+                        <div style={{ fontSize: '0.65rem', color: '#94a3b8', fontWeight: 700 }}>
+                          Fase {entry.levelReached}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
-      {/* ════════════ TELA 0B: RANKING / HALL DA FAMA ════════════ */}
-      {screen === 'ranking' && (
-        <div className="tl-briefing-card">
-          <div className="tl-briefing-header">
-            <span className="tl-briefing-kicker">HALL DA FAMA</span>
-            <h2 className="tl-briefing-title">Ranking da Luz</h2>
-            <p className="tl-briefing-verse">Maiores pontuações registradas neste dispositivo</p>
-          </div>
+                {restList.length > 0 && (
+                  <div className="tl-ranking-list">
+                    {restList.slice(0, 20).map((entry) => (
+                      <div key={entry.id} className={`tl-ranking-row ${entry.isMe ? 'me' : ''}`}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                          <span style={{ fontWeight: 900, fontSize: '0.92rem', color: '#94a3b8', width: 28 }}>
+                            #{entry.rank}
+                          </span>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 900, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {entry.playerName} {entry.isMe ? '(Você)' : ''}
+                            </div>
+                            <div style={{ fontSize: '0.7rem', opacity: 0.78 }}>
+                              Fase {entry.levelReached} • {entry.date}
+                            </div>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                          <span style={{ fontWeight: 900, fontSize: '0.92rem', color: '#fde047' }}>{entry.score}</span>
+                          {!entry.isMe && (
+                            <button
+                              type="button"
+                              className="tl-challenge-mini-btn"
+                              onClick={() => handleLaunchNewDuelRun(entry, entry.levelReached || 1)}
+                            >
+                              Desafiar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-          {ranking.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '18px 8px', fontSize: '0.88rem', opacity: 0.85 }}>
-              Nenhuma pontuação ainda. Jogue uma partida para estrear o Ranking!
-            </div>
-          ) : (
-            <div className="tl-ranking-list">
-              {ranking.map((entry, idx) => (
-                <div key={entry.id} className={`tl-ranking-row ${idx === 0 ? 'top1' : ''}`}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontWeight: 900, fontSize: '1rem', color: idx === 0 ? '#fde047' : '#94a3b8', width: 24 }}>
-                      #{idx + 1}
-                    </span>
+                {myRank && (
+                  <div className="tl-my-rank-bar">
                     <div>
-                      <div style={{ fontWeight: 900, fontSize: '0.92rem' }}>{entry.playerName}</div>
-                      <div style={{ fontSize: '0.7rem', opacity: 0.78 }}>
-                        Fase {entry.levelReached} • {entry.date}
+                      <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#fde047', letterSpacing: '0.04em' }}>SUA POSIÇÃO</div>
+                      <div style={{ fontSize: '0.92rem', fontWeight: 900 }}>
+                        #{myRank.rank} • {myRank.playerName}
                       </div>
                     </div>
+                    <span style={{ fontSize: '1.05rem', fontWeight: 900, color: '#fde047' }}>{myRank.score} pts</span>
                   </div>
-                  <span style={{ fontWeight: 900, fontSize: '1rem', color: '#fde047' }}>{entry.score} pts</span>
+                )}
+              </>
+            )}
+
+            <button type="button" className="btn-primary" style={{ width: '100%', padding: 13, borderRadius: 14 }} onClick={() => setScreen('splash')}>
+              Voltar ao Início
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* ════════════ TELA 0E: CENTRAL DE DUELO 1x1 ════════════ */}
+      {screen === 'duelHub' && (
+        <div className="tl-briefing-card">
+          <div className="tl-briefing-header">
+            <span className="tl-briefing-kicker">DESAFIO 1x1 ONLINE</span>
+            <h2 className="tl-briefing-title">Duelo da Luz</h2>
+            <p className="tl-briefing-verse">
+              Jogue uma partida, gere seu código e desafie um amigo a superar sua pontuação!
+            </p>
+          </div>
+
+          {activeDuel?.type === 'accept' && activeDuel.duel ? (
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="tl-duel-vs-card">
+                <div className="tl-duel-player-col">
+                  <span style={{ fontSize: '0.68rem', color: '#fde047', fontWeight: 800 }}>DESAFIANTE</span>
+                  <strong style={{ fontSize: '0.95rem' }}>{activeDuel.duel.challenger_name}</strong>
+                  <span style={{ fontSize: '1.05rem', fontWeight: 900, color: '#fde047' }}>
+                    {activeDuel.duel.challenger_score} pts
+                  </span>
                 </div>
-              ))}
+                <div className="tl-duel-vs-badge">VS</div>
+                <div className="tl-duel-player-col">
+                  <span style={{ fontSize: '0.68rem', color: '#6ee7b7', fontWeight: 800 }}>VOCÊ</span>
+                  <strong style={{ fontSize: '0.95rem' }}>{getPlayerDisplayName()}</strong>
+                  <span style={{ fontSize: '0.82rem', color: '#cbd5e1', fontWeight: 700 }}>
+                    Fase {activeDuel.duel.level_id}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ width: '100%', padding: '14px 18px', borderRadius: 14, fontWeight: 900, fontSize: '1rem' }}
+                onClick={handleAcceptActiveDuel}
+              >
+                ACEITAR DUELO ({activeDuel.duel.code})
+              </button>
+              <button
+                type="button"
+                className="arcade-secondary-btn"
+                style={{ width: '100%', color: '#e2e8f0', borderColor: 'rgba(255,255,255,0.22)' }}
+                onClick={() => setActiveDuel(null)}
+              >
+                Cancelar / Digitar Outro Código
+              </button>
+            </div>
+          ) : (
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ width: '100%', padding: '14px 18px', borderRadius: 15, fontWeight: 900, fontSize: '0.98rem' }}
+                onClick={() => handleLaunchNewDuelRun(null, 1)}
+              >
+                JOGAR E CRIAR NOVO DESAFIO
+              </button>
+
+              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left' }}>
+                <label style={{ fontSize: '0.76rem', fontWeight: 800, color: '#cbd5e1' }}>
+                  Recebeu um código de amigo? Digite aqui:
+                </label>
+                <div className="tl-duel-code-box">
+                  <input
+                    type="text"
+                    className="tl-name-input"
+                    placeholder="Ex.: TRL-4821"
+                    value={duelCodeInput}
+                    onChange={(e) => setDuelCodeInput(e.target.value.toUpperCase())}
+                    maxLength={12}
+                  />
+                  <button
+                    type="button"
+                    className="tl-buy-btn"
+                    style={{ padding: '10px 16px' }}
+                    disabled={duelLoading}
+                    onClick={handleLookupDuelCode}
+                  >
+                    {duelLoading ? '...' : 'Entrar'}
+                  </button>
+                </div>
+                {duelFeedback && (
+                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#fca5a5' }}>{duelFeedback}</div>
+                )}
+              </div>
+
+              {myDuels.length > 0 && (
+                <div style={{ width: '100%', textAlign: 'left' }}>
+                  <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#94a3b8', marginBottom: 6 }}>
+                    SEUS DUELOS RECENTES
+                  </div>
+                  <div className="tl-ranking-list">
+                    {myDuels.slice(0, 4).map((d) => (
+                      <div
+                        key={d.code}
+                        className="tl-ranking-row"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => { setDuelResultData(d); setScreen('duelResult'); }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 800, fontSize: '0.84rem' }}>
+                            {d.code} • {d.challenger_name} ({d.challenger_score})
+                          </div>
+                          <div style={{ fontSize: '0.7rem', opacity: 0.78 }}>
+                            {d.status === 'completed'
+                              ? `vs ${d.opponent_name} (${d.opponent_score} pts)`
+                              : 'Aguardando amigo aceitar'}
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#fde047' }}>Ver</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          <button type="button" className="btn-primary" style={{ width: '100%', padding: 13, borderRadius: 14 }} onClick={() => setScreen('splash')}>
-            Voltar à Apresentação
+          <button type="button" className="arcade-secondary-btn" style={{ width: '100%', color: '#e2e8f0', borderColor: 'rgba(255,255,255,0.2)' }} onClick={() => setScreen('splash')}>
+            Voltar ao Início
           </button>
         </div>
       )}
+
+      {/* ════════════ TELA 0F: RESULTADO DO DUELO 1x1 & COMPARTILHAR ════════════ */}
+      {screen === 'duelResult' && duelResultData && (() => {
+        const d = duelResultData;
+        const myEmailClean = String(userEmail || '').trim().toLowerCase();
+        const isCompleted = d.status === 'completed';
+        const isDraw = isCompleted && (!d.winner_email || d.winner_email === 'draw');
+        const iWon = isCompleted && !isDraw && String(d.winner_email || '').toLowerCase() === myEmailClean;
+
+        return (
+          <div className="tl-briefing-card">
+            <div className="tl-briefing-header">
+              <span className="tl-briefing-kicker">DUELO DA LUZ • {d.code}</span>
+              <h2 className="tl-briefing-title">
+                {!isCompleted ? 'Desafio Criado!' : isDraw ? 'Empate Épico!' : iWon ? 'Vitória no Duelo!' : 'Duelo Concluído!'}
+              </h2>
+              <span className={`tl-duel-result-pill ${!isCompleted ? 'pending' : iWon ? 'win' : isDraw ? 'draw' : 'lose'}`}>
+                {!isCompleted
+                  ? 'Aguardando adversário'
+                  : isDraw
+                  ? 'Placar Empatado'
+                  : `Vencedor: ${d.winner_name}`}
+              </span>
+            </div>
+
+            <div className="tl-duel-vs-card">
+              <div className="tl-duel-player-col">
+                <span style={{ fontSize: '0.68rem', color: '#fde047', fontWeight: 800 }}>DESAFIANTE</span>
+                <strong style={{ fontSize: '0.94rem' }}>{d.challenger_name}</strong>
+                <span style={{ fontSize: '1.12rem', fontWeight: 900, color: '#fde047' }}>{d.challenger_score} pts</span>
+                <span style={{ fontSize: '0.7rem', opacity: 0.78 }}>Fase {d.challenger_level}</span>
+              </div>
+              <div className="tl-duel-vs-badge">VS</div>
+              <div className="tl-duel-player-col">
+                <span style={{ fontSize: '0.68rem', color: '#6ee7b7', fontWeight: 800 }}>DESAFIADO</span>
+                <strong style={{ fontSize: '0.94rem' }}>{d.opponent_name || 'Aguardando...'}</strong>
+                <span style={{ fontSize: '1.12rem', fontWeight: 900, color: '#6ee7b7' }}>
+                  {isCompleted ? `${d.opponent_score} pts` : '---'}
+                </span>
+                <span style={{ fontSize: '0.7rem', opacity: 0.78 }}>
+                  {isCompleted ? `Fase ${d.opponent_level}` : `Código ${d.code}`}
+                </span>
+              </div>
+            </div>
+
+            <div className="tl-mode-stack">
+              <button type="button" className="tl-whatsapp-btn" onClick={() => handleShareDuelWhatsapp(d)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                </svg>
+                {isCompleted ? 'Compartilhar Placar no WhatsApp' : 'Enviar Desafio no WhatsApp'}
+              </button>
+
+              <button
+                type="button"
+                className="tl-mode-btn-glass"
+                onClick={() => handleCopyDuelCode(d)}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                {copiedCode ? 'Código e Link Copiados!' : `Copiar Código (${d.code})`}
+              </button>
+
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ width: '100%', padding: 13, borderRadius: 14, fontWeight: 900 }}
+                onClick={() => handleLaunchNewDuelRun(null, d.level_id || 1)}
+              >
+                Revanche / Novo Duelo
+              </button>
+
+              <button
+                type="button"
+                className="arcade-secondary-btn"
+                style={{ width: '100%', color: '#fde047', borderColor: 'rgba(250,204,21,0.4)' }}
+                onClick={() => { setRankingTab('global'); setScreen('ranking'); }}
+              >
+                Ver Ranking Global
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ════════════ TELA 0C: VEZ DO JOGADOR (MODO 2-4 PLAYERS) ════════════ */}
       {screen === 'turn' && currentPartyPlayer && (
@@ -1376,7 +2208,7 @@ export default function TrilhaDaLuzGame({
                 </div>
               ))}
           </div>
-          <button type="button" className="btn-primary" style={{ width: '100%', padding: 14, borderRadius: 14 }} onClick={handleStartFromSplash}>
+          <button type="button" className="btn-primary" style={{ width: '100%', padding: 14, borderRadius: 14 }} onClick={handleStartPassPlay}>
             Jogar Nova Rodada
           </button>
           <button
@@ -1571,8 +2403,50 @@ export default function TrilhaDaLuzGame({
               {hud.powerLeft > 0 && <span className="tl-hud-badge power">Palavra {hud.powerLeft}s</span>}
               {hud.shields > 0 && <span className="tl-hud-badge" style={{ color: '#93c5fd' }}>Escudo {hud.shields}</span>}
               <span className="tl-hud-badge" style={{ color: '#fde047' }}>{hud.score}</span>
+              <button
+                type="button"
+                className="arcade-icon-btn"
+                style={{ width: 32, height: 32, background: !muted ? 'rgba(16,185,129,0.22)' : 'rgba(255,255,255,0.1)', color: !muted ? '#6ee7b7' : '#cbd5e1', border: 'none' }}
+                onClick={toggleMute}
+                aria-label={muted ? 'Ativar Música' : 'Silenciar Música'}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+              </button>
             </div>
           </div>
+
+          {/* Barra Competitiva Fina: Meta do Duelo 1x1 ou Recorde Global */}
+          {(() => {
+            const targetScore =
+              activeDuel?.type === 'accept' && activeDuel.duel
+                ? Number(activeDuel.duel.challenger_score || 0)
+                : activeDuel?.targetPlayer
+                ? Number(activeDuel.targetPlayer.score || 0)
+                : topGlobalScore;
+            if (!targetScore || targetScore <= 0) return null;
+            const targetLabel =
+              activeDuel?.type === 'accept' && activeDuel.duel
+                ? `Duelo vs. ${activeDuel.duel.challenger_name}`
+                : activeDuel?.targetPlayer
+                ? `Meta vs. ${activeDuel.targetPlayer.playerName}`
+                : 'Recorde Global';
+            const pct = Math.min(100, Math.round((hud.score / targetScore) * 100));
+            const beaten = hud.score > targetScore;
+            return (
+              <div className={`tl-duel-ticker ${beaten ? 'beaten' : ''}`}>
+                <span>
+                  {beaten ? `Você superou ${targetLabel}!` : `${targetLabel}: ${targetScore} pts`}
+                </span>
+                <div className="tl-duel-ticker-bar">
+                  <div className="tl-duel-ticker-fill" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })()}
 
           <div
             className="tl-stage-wrap"
@@ -1637,61 +2511,117 @@ export default function TrilhaDaLuzGame({
           </div>
 
           <div className="tl-console-deck">
-            <div className="tl-companion-panel">
-              <div className="tl-companion-row">
-                <div className={`tl-companion-avatar ${hud.powerLeft > 0 ? 'power' : ''}`}>
-                  <img src="/mascote-chaminha.png" alt="Chaminha" />
-                </div>
-                <div>
-                  <div className="tl-companion-status">
-                    {hud.liveMsg
-                      ? hud.liveMsg
-                      : hud.powerLeft > 0
-                      ? `PALAVRA VIVA! (${hud.powerLeft}s)`
-                      : hud.shields > 0
-                      ? 'Escudo de Fé ativo!'
-                      : `${activeLevel.relicName} te espera!`}
-                  </div>
-                  <div className="tl-companion-hint">
-                    {hud.powerLeft > 0 ? 'Vença Medo, Ansiedade e Tristeza!' : 'Pegue a Bíblia nos cantos para vencer'}
-                  </div>
-                </div>
+            <div className="tl-console-header">
+              <div className={`tl-live-status-pill ${hud.powerLeft > 0 ? 'power' : ''}`}>
+                <img src="/mascote-chaminha.png" alt="Chaminha" />
+                <span>
+                  {hud.liveMsg
+                    ? hud.liveMsg
+                    : hud.powerLeft > 0
+                    ? `PALAVRA VIVA! (${hud.powerLeft}s)`
+                    : hud.shields > 0
+                    ? 'Escudo de Fé ativo!'
+                    : `${activeLevel.relicName} te espera!`}
+                </span>
               </div>
-              <button type="button" className={`tl-music-pill ${!muted ? 'on' : ''}`} onClick={toggleMute}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
-                  <path d="M9 18V5l12-2v13" />
-                  <circle cx="6" cy="18" r="3" />
-                  <circle cx="18" cy="16" r="3" />
-                </svg>
-                {muted ? 'Música: OFF' : 'Música: ON'}
-              </button>
+
+              <div className="tl-ctrl-toggle" role="group" aria-label="Modo de controle">
+                <button
+                  type="button"
+                  className={`tl-ctrl-toggle-btn ${controlMode === 'dpad' ? 'active' : ''}`}
+                  onClick={() => switchControlMode('dpad')}
+                >
+                  D-Pad
+                </button>
+                <button
+                  type="button"
+                  className={`tl-ctrl-toggle-btn ${controlMode === 'joystick' ? 'active' : ''}`}
+                  onClick={() => switchControlMode('joystick')}
+                >
+                  Joystick
+                </button>
+              </div>
             </div>
 
-            <div className="tl-dpad-cross">
-              <div />
-              <button type="button" className={`tl-dpad-btn ${hud.dir === 'up' ? 'active' : ''}`} onPointerDown={() => queueDirection('up')} aria-label="Cima">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="18 15 12 9 6 15" /></svg>
-              </button>
-              <div />
+            {controlMode === 'dpad' ? (
+              <div className="tl-dpad-pad">
+                <div
+                  ref={dpadRef}
+                  className="tl-dpad-cross"
+                  onPointerDown={handleDpadPointerDown}
+                  onPointerMove={handleDpadPointerMove}
+                  onPointerUp={handleDpadPointerUp}
+                  onPointerCancel={handleDpadPointerUp}
+                  aria-label="Controle Direcional Grande"
+                >
+                  <div />
+                  <div className={`tl-dpad-btn ${hud.dir === 'up' ? 'active' : ''}`}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                      <polyline points="18 15 12 9 6 15" />
+                    </svg>
+                  </div>
+                  <div />
 
-              <button type="button" className={`tl-dpad-btn ${hud.dir === 'left' ? 'active' : ''}`} onPointerDown={() => queueDirection('left')} aria-label="Esquerda">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="15 18 9 12 15 6" /></svg>
-              </button>
-              <div className="tl-dpad-center">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="#fde047">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
+                  <div className={`tl-dpad-btn ${hud.dir === 'left' ? 'active' : ''}`}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                      <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                  </div>
+                  <div className="tl-dpad-center">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#fde047">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                  </div>
+                  <div className={`tl-dpad-btn ${hud.dir === 'right' ? 'active' : ''}`}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </div>
+
+                  <div />
+                  <div className={`tl-dpad-btn ${hud.dir === 'down' ? 'active' : ''}`}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </div>
+                  <div />
+                </div>
               </div>
-              <button type="button" className={`tl-dpad-btn ${hud.dir === 'right' ? 'active' : ''}`} onPointerDown={() => queueDirection('right')} aria-label="Direita">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="9 18 15 12 9 6" /></svg>
-              </button>
-
-              <div />
-              <button type="button" className={`tl-dpad-btn ${hud.dir === 'down' ? 'active' : ''}`} onPointerDown={() => queueDirection('down')} aria-label="Baixo">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="6 9 12 15 18 9" /></svg>
-              </button>
-              <div />
-            </div>
+            ) : (
+              <div className="tl-joystick-wrap">
+                <div
+                  ref={joyRef}
+                  className="tl-joystick-base"
+                  onPointerDown={handleJoyPointerDown}
+                  onPointerMove={handleJoyPointerMove}
+                  onPointerUp={handleJoyPointerUp}
+                  onPointerCancel={handleJoyPointerUp}
+                  aria-label="Joystick Virtual"
+                >
+                  <span className={`tl-joystick-dir-hint up ${hud.dir === 'up' ? 'active' : ''}`}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="18 15 12 9 6 15" /></svg>
+                  </span>
+                  <span className={`tl-joystick-dir-hint down ${hud.dir === 'down' ? 'active' : ''}`}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="6 9 12 15 18 9" /></svg>
+                  </span>
+                  <span className={`tl-joystick-dir-hint left ${hud.dir === 'left' ? 'active' : ''}`}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="15 18 9 12 15 6" /></svg>
+                  </span>
+                  <span className={`tl-joystick-dir-hint right ${hud.dir === 'right' ? 'active' : ''}`}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="9 18 15 12 9 6" /></svg>
+                  </span>
+                  <div
+                    className="tl-joystick-knob"
+                    style={{ transform: `translate3d(${joyOffset.x}px, ${joyOffset.y}px, 0)` }}
+                  >
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="#ffffff">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                  </div>
+                </div>
+                <span className="tl-joystick-hint-text">Arraste o polegar em qualquer direção</span>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -1735,11 +2665,19 @@ export default function TrilhaDaLuzGame({
                 Avançar: {victoryInfo.nextLevel.name}
               </button>
             )}
+            <button
+              type="button"
+              className="tl-whatsapp-btn"
+              disabled={duelLoading}
+              onClick={() => handleCreateDuelFromScore(victoryInfo.score, victoryInfo.level.id)}
+            >
+              {duelLoading ? 'Gerando Desafio...' : 'Desafiar Amigo com esta Pontuação'}
+            </button>
             <button type="button" className="arcade-secondary-btn" onClick={() => { setMapTab('upgrades'); setScreen('map'); }}>
               Evoluir Chaminha
             </button>
-            <button type="button" className="arcade-secondary-btn" onClick={() => setScreen('ranking')}>
-              Ver Ranking
+            <button type="button" className="arcade-secondary-btn" onClick={() => { setRankingTab('global'); setScreen('ranking'); }}>
+              Ver Ranking Global
             </button>
             <button type="button" className="arcade-secondary-btn" onClick={() => setScreen('map')}>
               Ver Mapa das Fases
@@ -1781,6 +2719,16 @@ export default function TrilhaDaLuzGame({
               >
                 TENTAR DE NOVO
               </button>
+              {gameoverInfo.score > 0 && (
+                <button
+                  type="button"
+                  className="tl-whatsapp-btn"
+                  disabled={duelLoading}
+                  onClick={() => handleCreateDuelFromScore(gameoverInfo.score, activeLevel.id)}
+                >
+                  {duelLoading ? 'Gerando Desafio...' : 'Desafiar Amigo a Bater meu Placar'}
+                </button>
+              )}
               <button
                 type="button"
                 className="arcade-secondary-btn"

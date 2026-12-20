@@ -89,6 +89,7 @@ const createRateLimiter = (windowMs, maxHits) => (req, res, next) => {
 app.use('/api/v1/auth', createRateLimiter(60_000, 60));
 app.use('/api/v1/pagamentos/checkout', createRateLimiter(60_000, 30));
 app.use('/api/v1/admin', createRateLimiter(60_000, 120));
+app.use('/api/v1/arcade/trilha-luz', createRateLimiter(60_000, 90));
 
 const allowedOrigins = [
   'http://localhost:5173',
@@ -506,6 +507,45 @@ async function ensureTables() {
           created_at TEXT NOT NULL
         )
       `);
+
+      // Tabelas competitivas do Arcade — Chaminha: Trilha da Luz (Ranking Global/Semanal & Duelos 1x1)
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_trilha_luz_scores (
+          id TEXT PRIMARY KEY,
+          user_email TEXT NOT NULL,
+          player_name TEXT NOT NULL,
+          score INTEGER NOT NULL,
+          level_reached INTEGER DEFAULT 1,
+          stars INTEGER DEFAULT 1,
+          mode TEXT DEFAULT 'solo',
+          created_at TEXT NOT NULL
+        )
+      `);
+      await client.query(`CREATE INDEX IF NOT EXISTS idx_trilha_scores_score ON tb_trilha_luz_scores (score DESC)`);
+      await client.query(`CREATE INDEX IF NOT EXISTS idx_trilha_scores_email ON tb_trilha_luz_scores (user_email)`);
+      await client.query(`CREATE INDEX IF NOT EXISTS idx_trilha_scores_created ON tb_trilha_luz_scores (created_at)`);
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_trilha_luz_duels (
+          code TEXT PRIMARY KEY,
+          challenger_email TEXT NOT NULL,
+          challenger_name TEXT NOT NULL,
+          challenger_score INTEGER NOT NULL,
+          challenger_level INTEGER DEFAULT 1,
+          opponent_email TEXT DEFAULT '',
+          opponent_name TEXT DEFAULT '',
+          opponent_score INTEGER DEFAULT 0,
+          opponent_level INTEGER DEFAULT 1,
+          level_id INTEGER DEFAULT 1,
+          status TEXT NOT NULL DEFAULT 'pending',
+          winner_email TEXT DEFAULT '',
+          winner_name TEXT DEFAULT '',
+          created_at TEXT NOT NULL,
+          completed_at TEXT DEFAULT ''
+        )
+      `);
+      await client.query(`CREATE INDEX IF NOT EXISTS idx_trilha_duels_challenger ON tb_trilha_luz_duels (challenger_email)`);
+      await client.query(`CREATE INDEX IF NOT EXISTS idx_trilha_duels_opponent ON tb_trilha_luz_duels (opponent_email)`);
 
       // Tabela estruturada dos 365 Devocionais vinculados ao calendário (12 Trilhas Mensais)
       await client.query(`
@@ -4378,6 +4418,311 @@ app.post('/api/v1/usuario/progresso', async (req, res) => {
   } catch (err) {
     console.error('Erro em POST /usuario/progresso:', err);
     res.status(500).json({ success: false, message: 'Erro ao salvar progresso do usuário.' });
+  }
+});
+
+// ── ARCADE COMPETITIVO: CHAMINHA TRILHA DA LUZ (RANKING GLOBAL/SEMANAL + DUELO 1x1) ──
+function sanitizeTrilhaName(raw, fallback = 'Jogador') {
+  const cleaned = String(raw || '').replace(/[<>]/g, '').trim().slice(0, 24);
+  return cleaned || fallback;
+}
+
+function normalizeTrilhaEmail(raw) {
+  return String(raw || '').trim().toLowerCase().slice(0, 120);
+}
+
+function generateDuelCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 4; i++) {
+    suffix += chars[crypto.randomInt(0, chars.length)];
+  }
+  return `TRL-${suffix}`;
+}
+
+function formatPtBrShortDate(iso) {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+app.post('/api/v1/arcade/trilha-luz/score', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const score = Math.floor(Number(body.score || 0));
+    const levelReached = Math.max(1, Math.min(5, Math.floor(Number(body.levelReached || 1))));
+    const stars = Math.max(0, Math.min(3, Math.floor(Number(body.stars || 0))));
+    const mode = ['solo', 'duelo', 'party'].includes(String(body.mode || '').toLowerCase())
+      ? String(body.mode).toLowerCase()
+      : 'solo';
+
+    if (!Number.isFinite(score) || score <= 0 || score > 250000) {
+      return res.status(400).json({ success: false, message: 'Pontuação inválida.' });
+    }
+
+    const rawEmail = normalizeTrilhaEmail(body.userEmail || req.headers['x-user-email']);
+    const playerName = sanitizeTrilhaName(body.playerName, rawEmail ? rawEmail.split('@')[0] : 'Jogador');
+    const identityEmail = rawEmail || `guest:${playerName.toLowerCase()}`;
+    const id = `tls_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const nowIso = new Date().toISOString();
+
+    await dbRun(
+      `INSERT INTO tb_trilha_luz_scores (id, user_email, player_name, score, level_reached, stars, mode, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [id, identityEmail, playerName, score, levelReached, stars, mode, nowIso]
+    );
+
+    const bestRow = await dbGet(
+      'SELECT MAX(score) as best_score FROM tb_trilha_luz_scores WHERE LOWER(user_email) = $1',
+      [identityEmail]
+    );
+
+    res.json({
+      success: true,
+      entry: {
+        id,
+        userEmail: identityEmail,
+        playerName,
+        score,
+        levelReached,
+        stars,
+        mode,
+        date: formatPtBrShortDate(nowIso),
+        createdAt: nowIso
+      },
+      bestScore: Number(bestRow?.best_score || score)
+    });
+  } catch (err) {
+    console.error('Erro em POST /arcade/trilha-luz/score:', err);
+    res.status(500).json({ success: false, message: 'Erro ao gravar pontuação.' });
+  }
+});
+
+app.get('/api/v1/arcade/trilha-luz/ranking', async (req, res) => {
+  try {
+    const period = String(req.query.period || 'global').toLowerCase() === 'weekly' ? 'weekly' : 'global';
+    const userEmail = normalizeTrilhaEmail(req.query.email || req.headers['x-user-email']);
+    const limit = Math.max(5, Math.min(100, Math.floor(Number(req.query.limit || 50))));
+
+    let rows = [];
+    if (period === 'weekly') {
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      rows = await dbAll(
+        `SELECT id, user_email, player_name, score, level_reached, stars, created_at
+         FROM tb_trilha_luz_scores
+         WHERE created_at >= $1
+         ORDER BY score DESC, created_at ASC`,
+        [weekAgo]
+      );
+    } else {
+      rows = await dbAll(
+        `SELECT id, user_email, player_name, score, level_reached, stars, created_at
+         FROM tb_trilha_luz_scores
+         ORDER BY score DESC, created_at ASC
+         LIMIT 500`
+      );
+    }
+
+    // Agrega melhor pontuação por jogador (mantendo o recorde mais alto de cada conta)
+    const bestByPlayer = new Map();
+    const matchCountByPlayer = new Map();
+    for (const r of rows || []) {
+      const key = String(r.user_email || r.player_name || '').toLowerCase();
+      matchCountByPlayer.set(key, (matchCountByPlayer.get(key) || 0) + 1);
+      if (!bestByPlayer.has(key)) {
+        bestByPlayer.set(key, r);
+      }
+    }
+
+    const fullBoard = Array.from(bestByPlayer.entries()).map(([key, r], idx) => ({
+      rank: idx + 1,
+      id: r.id,
+      userEmail: r.user_email,
+      playerName: r.player_name,
+      score: Number(r.score || 0),
+      levelReached: Number(r.level_reached || 1),
+      stars: Number(r.stars || 0),
+      matches: matchCountByPlayer.get(key) || 1,
+      date: formatPtBrShortDate(r.created_at),
+      createdAt: r.created_at,
+      isMe: Boolean(userEmail && key === userEmail)
+    }));
+
+    const myRank = userEmail ? fullBoard.find((entry) => entry.isMe) || null : null;
+
+    res.json({
+      success: true,
+      period,
+      totalPlayers: fullBoard.length,
+      topScore: fullBoard[0]?.score || 0,
+      ranking: fullBoard.slice(0, limit),
+      myRank
+    });
+  } catch (err) {
+    console.error('Erro em GET /arcade/trilha-luz/ranking:', err);
+    res.status(500).json({ success: false, message: 'Erro ao carregar ranking.' });
+  }
+});
+
+app.post('/api/v1/arcade/trilha-luz/duels', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const challengerEmail = normalizeTrilhaEmail(body.challengerEmail || req.headers['x-user-email']);
+    const challengerName = sanitizeTrilhaName(body.challengerName, challengerEmail ? challengerEmail.split('@')[0] : 'Jogador');
+    const challengerScore = Math.floor(Number(body.score || 0));
+    const challengerLevel = Math.max(1, Math.min(5, Math.floor(Number(body.levelReached || 1))));
+    const levelId = Math.max(1, Math.min(5, Math.floor(Number(body.levelId || challengerLevel || 1))));
+    const opponentEmail = normalizeTrilhaEmail(body.opponentEmail || '');
+    const opponentName = body.opponentName ? sanitizeTrilhaName(body.opponentName, '') : '';
+
+    if (!challengerEmail || challengerEmail === 'guest') {
+      return res.status(400).json({ success: false, message: 'Faça login para criar um Duelo 1x1.' });
+    }
+    if (!Number.isFinite(challengerScore) || challengerScore <= 0 || challengerScore > 250000) {
+      return res.status(400).json({ success: false, message: 'Jogue uma partida válida para lançar o desafio.' });
+    }
+
+    let code = generateDuelCode();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const exists = await dbGet('SELECT code FROM tb_trilha_luz_duels WHERE code = $1', [code]);
+      if (!exists) break;
+      code = generateDuelCode();
+    }
+
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `INSERT INTO tb_trilha_luz_duels
+       (code, challenger_email, challenger_name, challenger_score, challenger_level, opponent_email, opponent_name, opponent_score, opponent_level, level_id, status, winner_email, winner_name, created_at, completed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 1, $8, 'pending', '', '', $9, '')`,
+      [code, challengerEmail, challengerName, challengerScore, challengerLevel, opponentEmail, opponentName, levelId, nowIso]
+    );
+
+    const duel = await dbGet('SELECT * FROM tb_trilha_luz_duels WHERE code = $1', [code]);
+    res.json({ success: true, duel });
+  } catch (err) {
+    console.error('Erro em POST /arcade/trilha-luz/duels:', err);
+    res.status(500).json({ success: false, message: 'Erro ao criar desafio 1x1.' });
+  }
+});
+
+app.get('/api/v1/arcade/trilha-luz/duels/mine', async (req, res) => {
+  try {
+    const email = normalizeTrilhaEmail(req.query.email || req.headers['x-user-email']);
+    if (!email || email === 'guest') {
+      return res.json({ success: true, duels: [], stats: { wins: 0, losses: 0, draws: 0, pending: 0 } });
+    }
+
+    const duels = await dbAll(
+      `SELECT * FROM tb_trilha_luz_duels
+       WHERE LOWER(challenger_email) = $1 OR LOWER(opponent_email) = $2
+       ORDER BY created_at DESC
+       LIMIT 30`,
+      [email, email]
+    );
+
+    let wins = 0;
+    let losses = 0;
+    let draws = 0;
+    let pending = 0;
+    for (const d of duels || []) {
+      if (d.status !== 'completed') {
+        pending++;
+      } else if (!d.winner_email || d.winner_email === 'draw') {
+        draws++;
+      } else if (String(d.winner_email).toLowerCase() === email) {
+        wins++;
+      } else {
+        losses++;
+      }
+    }
+
+    res.json({
+      success: true,
+      duels: duels || [],
+      stats: { wins, losses, draws, pending }
+    });
+  } catch (err) {
+    console.error('Erro em GET /arcade/trilha-luz/duels/mine:', err);
+    res.status(500).json({ success: false, message: 'Erro ao carregar seus duelos.' });
+  }
+});
+
+app.get('/api/v1/arcade/trilha-luz/duels/:code', async (req, res) => {
+  try {
+    let rawCode = String(req.params.code || '').trim().toUpperCase();
+    if (rawCode && !rawCode.startsWith('TRL-')) {
+      rawCode = `TRL-${rawCode}`;
+    }
+    const duel = await dbGet('SELECT * FROM tb_trilha_luz_duels WHERE UPPER(code) = $1', [rawCode]);
+    if (!duel) {
+      return res.status(404).json({ success: false, message: 'Desafio não encontrado. Verifique o código.' });
+    }
+    res.json({ success: true, duel });
+  } catch (err) {
+    console.error('Erro em GET /arcade/trilha-luz/duels/:code:', err);
+    res.status(500).json({ success: false, message: 'Erro ao buscar desafio.' });
+  }
+});
+
+app.post('/api/v1/arcade/trilha-luz/duels/:code/complete', async (req, res) => {
+  try {
+    let rawCode = String(req.params.code || '').trim().toUpperCase();
+    if (rawCode && !rawCode.startsWith('TRL-')) {
+      rawCode = `TRL-${rawCode}`;
+    }
+    const duel = await dbGet('SELECT * FROM tb_trilha_luz_duels WHERE UPPER(code) = $1', [rawCode]);
+    if (!duel) {
+      return res.status(404).json({ success: false, message: 'Desafio não encontrado.' });
+    }
+    if (duel.status === 'completed') {
+      return res.json({ success: true, alreadyCompleted: true, duel });
+    }
+
+    const body = req.body || {};
+    const opponentEmail = normalizeTrilhaEmail(body.opponentEmail || req.headers['x-user-email']) || `guest:${Date.now()}`;
+    const opponentName = sanitizeTrilhaName(body.opponentName, opponentEmail.includes('@') ? opponentEmail.split('@')[0] : 'Desafiado');
+    const opponentScore = Math.max(0, Math.min(250000, Math.floor(Number(body.score || 0))));
+    const opponentLevel = Math.max(1, Math.min(5, Math.floor(Number(body.levelReached || 1))));
+    const nowIso = new Date().toISOString();
+
+    const challengerScore = Number(duel.challenger_score || 0);
+    let winnerEmail = 'draw';
+    let winnerName = 'Empate';
+    if (opponentScore > challengerScore) {
+      winnerEmail = opponentEmail;
+      winnerName = opponentName;
+    } else if (challengerScore > opponentScore) {
+      winnerEmail = duel.challenger_email;
+      winnerName = duel.challenger_name;
+    }
+
+    await dbRun(
+      `UPDATE tb_trilha_luz_duels
+       SET opponent_email = $1, opponent_name = $2, opponent_score = $3, opponent_level = $4,
+           status = 'completed', winner_email = $5, winner_name = $6, completed_at = $7
+       WHERE code = $8`,
+      [opponentEmail, opponentName, opponentScore, opponentLevel, winnerEmail, winnerName, nowIso, duel.code]
+    );
+
+    // Registra a pontuação do desafiado também no ranking geral
+    if (opponentScore > 0) {
+      const scoreId = `tls_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      await dbRun(
+        `INSERT INTO tb_trilha_luz_scores (id, user_email, player_name, score, level_reached, stars, mode, created_at)
+         VALUES ($1, $2, $3, $4, $5, 1, 'duelo', $6)`,
+        [scoreId, opponentEmail, opponentName, opponentScore, opponentLevel, nowIso]
+      );
+    }
+
+    const updated = await dbGet('SELECT * FROM tb_trilha_luz_duels WHERE code = $1', [duel.code]);
+    res.json({ success: true, duel: updated });
+  } catch (err) {
+    console.error('Erro em POST /arcade/trilha-luz/duels/:code/complete:', err);
+    res.status(500).json({ success: false, message: 'Erro ao concluir desafio.' });
   }
 });
 

@@ -312,77 +312,94 @@ body.dark-mode .tl-upgrade-dot {
   animation: arcadePop 0.22s ease;
 }
 
-/* Console Arcade Colorido & Divertido (Controles Mobile) */
+/* Console Arcade Full-Width (Novo D-Pad Gigante + Joystick Virtual) */
 .tl-console-deck {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px 16px;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #1e1b4b 0%, #0f172a 100%);
+  border: 2px solid rgba(250, 204, 21, 0.34);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tl-console-header {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 22px;
-  background: linear-gradient(145deg, #1e1b4b, #0f172a);
-  border: 2px solid rgba(250, 204, 21, 0.32);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-.tl-companion-panel {
-  display: flex;
-  flex-direction: column;
   gap: 8px;
-  flex: 1;
+}
+
+.tl-live-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   min-width: 0;
+  flex: 1;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tl-companion-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.tl-live-status-pill.power {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: rgba(250, 204, 21, 0.65);
+  color: #fde047;
 }
 
-.tl-companion-avatar {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  background: radial-gradient(circle, rgba(251, 146, 60, 0.35), rgba(15, 23, 42, 0.6));
-  border: 2px solid rgba(251, 146, 60, 0.65);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: transform 0.2s ease, border-color 0.2s ease;
-}
-
-.tl-companion-avatar.power {
-  border-color: #fde047;
-  box-shadow: 0 0 16px rgba(250, 204, 21, 0.65);
-  animation: tlNodePulse 0.8s infinite ease-in-out;
-}
-
-.tl-companion-avatar img {
-  width: 34px;
-  height: 34px;
+.tl-live-status-pill img {
+  width: 20px;
+  height: 20px;
   object-fit: contain;
+  flex-shrink: 0;
 }
 
-.tl-companion-status {
-  font-size: 0.8rem;
-  font-weight: 900;
+.tl-ctrl-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tl-ctrl-toggle-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.tl-ctrl-toggle-btn.active {
+  background: linear-gradient(135deg, #f97316, #f59e0b);
   color: #ffffff;
-  line-height: 1.2;
-}
-
-.tl-companion-hint {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: rgba(226, 232, 240, 0.78);
-  margin-top: 2px;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.45);
 }
 
 .tl-music-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  align-self: flex-start;
   padding: 6px 11px;
   border-radius: 999px;
   border: 1.5px solid rgba(255, 255, 255, 0.2);
@@ -399,48 +416,172 @@ body.dark-mode .tl-upgrade-dot {
   color: #6ee7b7;
 }
 
+/* D-Pad Gigante Ergonômico com toque deslizante contínuo */
+.tl-dpad-pad {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 0 2px;
+  touch-action: none;
+}
+
 .tl-dpad-cross {
   display: grid;
-  grid-template-columns: repeat(3, 46px);
-  grid-template-rows: repeat(3, 42px);
-  gap: 5px;
+  grid-template-columns: repeat(3, 74px);
+  grid-template-rows: repeat(3, 62px);
+  gap: 8px;
   flex-shrink: 0;
+  touch-action: none;
+}
+
+@media (max-width: 360px) {
+  .tl-dpad-cross {
+    grid-template-columns: repeat(3, 66px);
+    grid-template-rows: repeat(3, 56px);
+    gap: 6px;
+  }
 }
 
 .tl-dpad-center {
-  border-radius: 12px;
-  background: radial-gradient(circle, rgba(250, 204, 21, 0.3), rgba(255, 255, 255, 0.05));
-  border: 1.5px solid rgba(250, 204, 21, 0.35);
+  border-radius: 18px;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.34), rgba(255, 255, 255, 0.06));
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none;
 }
 
 .tl-dpad-btn {
-  border-radius: 14px;
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  border-bottom: 4px solid #c2410c;
-  background: linear-gradient(180deg, #fb923c, #ea580c);
+  border-radius: 18px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-bottom: 5px solid #c2410c;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 5px 12px rgba(234, 88, 12, 0.38);
-  touch-action: manipulation;
-  transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 0 7px 16px rgba(234, 88, 12, 0.42);
+  touch-action: none;
+  pointer-events: none;
+  transition: transform 0.08s ease, filter 0.1s ease, box-shadow 0.1s ease;
 }
 
 .tl-dpad-btn.active {
-  background: linear-gradient(180deg, #fde047, #f59e0b);
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
   border-bottom-color: #b45309;
   color: #1e1b4b;
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.7);
+  box-shadow: 0 0 20px rgba(250, 204, 21, 0.78);
+  transform: translateY(2px) scale(0.96);
+  border-bottom-width: 3px;
 }
 
-.tl-dpad-btn:active {
-  transform: translateY(2px) scale(0.94);
-  border-bottom-width: 2px;
+/* Joystick Virtual Analógico 360->4 direções */
+.tl-joystick-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 2px;
+  width: 100%;
+  touch-action: none;
+}
+
+.tl-joystick-base {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.14) 0%, rgba(15, 23, 42, 0.85) 72%);
+  border: 2.5px solid rgba(250, 204, 21, 0.45);
+  box-shadow: inset 0 0 26px rgba(249, 115, 22, 0.2), 0 8px 24px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.tl-joystick-dir-hint {
+  position: absolute;
+  color: rgba(253, 224, 71, 0.42);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.12s ease, transform 0.12s ease;
+}
+
+.tl-joystick-dir-hint.active {
+  color: #fde047;
+  transform: scale(1.22);
+}
+
+.tl-joystick-dir-hint.up { top: 10px; left: 50%; margin-left: -9px; }
+.tl-joystick-dir-hint.down { bottom: 10px; left: 50%; margin-left: -9px; }
+.tl-joystick-dir-hint.left { left: 10px; top: 50%; margin-top: -9px; }
+.tl-joystick-dir-hint.right { right: 10px; top: 50%; margin-top: -9px; }
+
+.tl-joystick-knob {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fde047 0%, #f97316 62%, #c2410c 100%);
+  border: 3px solid #fef08a;
+  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.65), 0 0 18px rgba(250, 204, 21, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: transform 0.05s linear;
+}
+
+.tl-joystick-hint-text {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.75);
+}
+
+/* Barra Competitiva de Duelo / Recorde acima do labirinto */
+.tl-duel-ticker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(249, 115, 22, 0.18), rgba(250, 204, 21, 0.14));
+  border: 1.5px solid rgba(250, 204, 21, 0.4);
+  color: #fef08a;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.tl-duel-ticker.beaten {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.25), rgba(52, 211, 153, 0.18));
+  border-color: rgba(52, 211, 153, 0.6);
+  color: #6ee7b7;
+}
+
+.tl-duel-ticker-bar {
+  width: 84px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.tl-duel-ticker-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f97316, #fde047);
+  transition: width 0.25s ease;
+}
+
+.tl-duel-ticker.beaten .tl-duel-ticker-fill {
+  background: linear-gradient(90deg, #10b981, #34d399);
 }
 
 /* Tela de Elenco da Fase (estilo apresentação clássica Pac-Man 1Convite) */
@@ -888,4 +1029,337 @@ body.dark-mode .tl-upgrade-dot {
 @keyframes tlNodePulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.07); }
+}
+
+/* ════════════ NOVAS TELAS COMPETITIVAS (LOBBY, RANKING GLOBAL E DUELO 1x1) ════════════ */
+.tl-online-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.tl-online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px #34d399;
+}
+
+.tl-mode-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.tl-mode-btn-duel {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(249, 115, 22, 0.22));
+  color: #fef08a;
+  font-size: 0.96rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  box-shadow: 0 6px 18px rgba(250, 204, 21, 0.18);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.tl-mode-btn-duel:active {
+  transform: scale(0.98);
+}
+
+.tl-mode-btn-glass {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 15px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.65);
+  color: #e2e8f0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tl-passplay-box {
+  width: 100%;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Abas do Ranking Global / Semanal / Duelos */
+.tl-ranking-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 100%;
+  background: rgba(15, 23, 42, 0.72);
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tl-ranking-tab {
+  padding: 9px 6px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tl-ranking-tab.active {
+  background: linear-gradient(135deg, #f97316, #f59e0b);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(249, 115, 22, 0.4);
+}
+
+/* Pódio Top 3 */
+.tl-podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+  margin: 6px 0 4px;
+}
+
+.tl-podium-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+
+.tl-podium-slot.first {
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.25), rgba(249, 115, 22, 0.15));
+  border-color: rgba(250, 204, 21, 0.7);
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.tl-podium-slot.second {
+  border-color: rgba(203, 213, 225, 0.5);
+}
+
+.tl-podium-slot.third {
+  border-color: rgba(217, 119, 6, 0.55);
+}
+
+.tl-podium-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 0.95rem;
+  color: #0f172a;
+  background: linear-gradient(135deg, #fde047, #f97316);
+  border: 2px solid #ffffff;
+}
+
+.tl-podium-slot.second .tl-podium-avatar {
+  background: linear-gradient(135deg, #f1f5f9, #94a3b8);
+}
+
+.tl-podium-slot.third .tl-podium-avatar {
+  background: linear-gradient(135deg, #fdba74, #b45309);
+  color: #ffffff;
+}
+
+.tl-podium-name {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #ffffff;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-podium-score {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.tl-ranking-row.me {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 165, 233, 0.16);
+}
+
+.tl-challenge-mini-btn {
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  background: rgba(250, 204, 21, 0.14);
+  color: #fde047;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tl-my-rank-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.25), rgba(30, 27, 75, 0.92));
+  border: 1.5px solid rgba(251, 146, 60, 0.65);
+  color: #ffffff;
+  box-sizing: border-box;
+}
+
+/* Duelo 1x1 & VS Card */
+.tl-duel-code-box {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.tl-duel-vs-card {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid rgba(250, 204, 21, 0.35);
+  box-sizing: border-box;
+}
+
+.tl-duel-player-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  min-width: 0;
+}
+
+.tl-duel-vs-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f97316, #facc15);
+  color: #1e1b4b;
+  font-weight: 900;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tl-duel-result-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.tl-duel-result-pill.win {
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  color: #6ee7b7;
+}
+
+.tl-duel-result-pill.lose {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+.tl-duel-result-pill.pending,
+.tl-duel-result-pill.draw {
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+.tl-whatsapp-btn {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.35);
+}
+
+.tl-duel-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.tl-duel-stat-mini {
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  text-align: center;
+}
+
+.tl-duel-stat-mini strong {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.tl-duel-stat-mini span {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  font-weight: 700;
 }

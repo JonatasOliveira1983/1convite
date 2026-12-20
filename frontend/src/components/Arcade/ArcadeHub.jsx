@@ -251,13 +251,15 @@ export default function ArcadeHub({
   userCoins = 0,
   setUserCoins,
   userEmail = '',
+  userName = '',
+  initialDuelCode = '',
   initialGame = 'lobby',
   onExit,
   ChaminhaCoin,
   ChaminhaVideo,
   ChaminhaFixo
 }) {
-  const [activeGame, setActiveGame] = useState(initialGame || 'lobby');
+  const [activeGame, setActiveGame] = useState(initialDuelCode ? 'trilha-luz' : (initialGame || 'lobby'));
   const [selectedGame, setSelectedGame] = useState(null);
   const [difficulty, setDifficulty] = useState('facil');
   const [muted, setMuted] = useState(() => isArcadeMuted());
@@ -732,6 +734,8 @@ export default function ArcadeHub({
           userCoins={userCoins}
           setUserCoins={setUserCoins}
           userEmail={userEmail}
+          userName={userName}
+          initialDuelCode={initialDuelCode}
           ChaminhaCoin={ChaminhaCoin}
         />
       )}

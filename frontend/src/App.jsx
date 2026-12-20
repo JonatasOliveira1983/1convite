@@ -118,7 +118,14 @@ function compressAvatarImage(file, maxSize = 360, quality = 0.88) {
   });
 }
 function App() {
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [pendingDuelCode] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('duelo')?.trim().toUpperCase() || '';
+    } catch {
+      return '';
+    }
+  });
+  const [activeTab, setActiveTab] = useState(() => (pendingDuelCode ? 'arcade' : 'dashboard'));
   const [cafeInitialStep, setCafeInitialStep] = useState(1);
   const [feedFilter, setFeedFilter] = useState('todos'); // 'todos', 'palavra', 'treino', 'mentores', 'desafios'
 
@@ -8825,6 +8832,8 @@ Em nome de Jesus, Amém.`;
             userCoins={userCoins}
             setUserCoins={setUserCoins}
             userEmail={profileEmail}
+            userName={profileName}
+            initialDuelCode={pendingDuelCode}
             ChaminhaCoin={ChaminhaCoin}
             ChaminhaVideo={ChaminhaVideo}
             ChaminhaFixo={ChaminhaFixo}
