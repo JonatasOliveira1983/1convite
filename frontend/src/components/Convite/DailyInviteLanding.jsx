@@ -9,6 +9,7 @@ import {
 } from '../../services/neuralAudioPlayer';
 import cafeData from '../../data/cafe_com_deus_365.json';
 import appLogoDark from '../../assets/logomarca_dark.png';
+import CafeImmersiveDisplay from '../CafeComDeus/CafeImmersiveDisplay';
 
 const QUICK_RESPONSES = [
   { id: 'amem', short: 'Amém! Obrigado por lembrar', full: 'Amém! Obrigado por lembrar de mim' },
@@ -232,7 +233,51 @@ export default function DailyInviteLanding({ code, onEnterApp }) {
 
         {!loading && invite && (
           <>
-            {/* ── CARD PRINCIPAL EDITORIAL ── */}
+            {/* ── DISPLAY IMERSIVO UNIFICADO (MESMO PLAYER DO CAFÉ COM DEUS) ── */}
+            <CafeImmersiveDisplay
+              title={meditation?.title || invite.quote_text || 'Reflexão Diária'}
+              subtitle={
+                recipientDisplay
+                  ? `Para ${recipientDisplay} • ${cleanedRef || `Dia ${invite.day_number}`}`
+                  : cleanedRef || `De ${senderDisplay} • Dia ${invite.day_number}`
+              }
+              kicker={`De ${senderDisplay}`}
+              audioPhase={audioPhase}
+              audioProgress={audioProgress}
+              audioCurrentTime={audioCurrentTime}
+              audioDuration={audioDuration}
+              onTogglePlay={handleToggleListen}
+              onSeekBarClick={handleSeek}
+              onSkipSeconds={(delta) => {
+                if (!audioDuration) return;
+                const nextSec = Math.max(0, Math.min(audioDuration, audioCurrentTime + delta));
+                const pct = (nextSec / audioDuration) * 100;
+                seekNeuralSpeech(pct);
+                setAudioCurrentTime(nextSec);
+                setAudioProgress(pct);
+              }}
+              showReadText={showFullReading}
+              onToggleReadText={() => setShowFullReading((v) => !v)}
+              readLabel="Ler Mensagem"
+              extraFooter={
+                invite.quote_text ? (
+                  <div style={{
+                    padding: '10px 14px',
+                    borderRadius: '14px',
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: '0.84rem',
+                    lineHeight: 1.5,
+                    color: '#E2E8F0',
+                    fontStyle: 'italic',
+                    textAlign: 'center',
+                  }}>
+                    “{invite.quote_text}”
+                  </div>
+                ) : null
+              }
+            />
+
             <article style={{
               background: '#12151F',
               border: '1px solid rgba(255, 255, 255, 0.1)',
@@ -240,183 +285,10 @@ export default function DailyInviteLanding({ code, onEnterApp }) {
               overflow: 'hidden',
               boxShadow: '0 24px 60px rgba(0,0,0,0.55)',
             }}>
-              {/* Hero Fotográfico Luminoso */}
-              <div style={{
-                position: 'relative',
-                padding: '24px 22px 26px',
-                minHeight: '290px',
-                backgroundImage: invite.bg_url
-                  ? `linear-gradient(180deg, rgba(8,10,16,0.18) 0%, rgba(8,10,16,0.42) 48%, rgba(12,15,24,0.92) 100%), url(${invite.bg_url})`
-                  : 'linear-gradient(145deg, #D97706 0%, #451A03 100%)',
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '18px',
-              }}>
-                {/* Linha superior: Pílula compacta + remetente */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                  <span style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 12px',
-                    borderRadius: '999px',
-                    background: 'rgba(15, 20, 32, 0.72)',
-                    border: '1px solid rgba(249, 115, 22, 0.65)',
-                    backdropFilter: 'blur(8px)',
-                    color: '#FED7AA',
-                    fontSize: '0.7rem',
-                    fontWeight: 800,
-                    letterSpacing: '0.07em',
-                    textTransform: 'uppercase',
-                  }}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                    </svg>
-                    <span>{invite.tag || '1CONVITE ESPECIAL'}</span>
-                  </span>
-
-                  <span style={{
-                    padding: '5px 11px',
-                    borderRadius: '999px',
-                    background: 'rgba(15, 20, 32, 0.66)',
-                    backdropFilter: 'blur(8px)',
-                    color: '#F1F5F9',
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                  }}>
-                    De <strong>{senderDisplay}</strong>
-                  </span>
-                </div>
-
-                {/* Frase em destaque nobre */}
-                <div>
-                  {recipientDisplay && (
-                    <div style={{ fontSize: '0.84rem', color: '#FED7AA', fontWeight: 700, marginBottom: '8px' }}>
-                      Especialmente para {recipientDisplay}
-                    </div>
-                  )}
-
-                  <blockquote style={{
-                    margin: '0 0 12px',
-                    fontFamily: 'Georgia, "Playfair Display", serif',
-                    fontSize: '1.34rem',
-                    fontWeight: 500,
-                    lineHeight: 1.44,
-                    color: '#FFFFFF',
-                    textShadow: '0 2px 14px rgba(0,0,0,0.85)',
-                  }}>
-                    “{invite.quote_text}”
-                  </blockquote>
-
-                  {cleanedRef && (
-                    <div style={{
-                      fontSize: '0.78rem',
-                      fontWeight: 800,
-                      color: '#FDBA74',
-                      letterSpacing: '0.04em',
-                      textTransform: 'uppercase',
-                      lineHeight: 1.4,
-                    }}>
-                      {cleanedRef}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* ── MINI-PLAYER DE ESTÚDIO (ESTRELA DA PÁGINA) ── */}
-              <div style={{ padding: '18px 20px 16px', background: 'linear-gradient(180deg, #151926 0%, #11141E 100%)', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <button
-                    type="button"
-                    onClick={handleToggleListen}
-                    aria-label={isPlayingOrIntro ? 'Pausar meditação' : 'Ouvir meditação de hoje'}
-                    style={{
-                      width: '56px',
-                      height: '56px',
-                      flexShrink: 0,
-                      borderRadius: '50%',
-                      border: 'none',
-                      background: 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)',
-                      color: '#FFFFFF',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      boxShadow: '0 10px 26px rgba(249, 115, 22, 0.42)',
-                    }}
-                  >
-                    {audioPhase === 'loading' ? (
-                      <span style={{
-                        width: '22px',
-                        height: '22px',
-                        border: '3px solid rgba(255,255,255,0.35)',
-                        borderTopColor: '#FFFFFF',
-                        borderRadius: '50%',
-                        display: 'inline-block',
-                        animation: 'spin 0.8s linear infinite',
-                      }} />
-                    ) : isPlayingOrIntro ? (
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                        <rect x="6" y="4" width="4" height="16" rx="1.2" />
-                        <rect x="14" y="4" width="4" height="16" rx="1.2" />
-                      </svg>
-                    ) : (
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style={{ marginLeft: '3px' }}>
-                        <polygon points="6 3 20 12 6 21 6 3" />
-                      </svg>
-                    )}
-                  </button>
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.25 }}>
-                      {audioPhase === 'loading' && 'Preparando reflexão narrada...'}
-                      {audioPhase === 'intro' && 'Piano suave • A voz já vai começar'}
-                      {audioPhase === 'playing' && 'Ouvindo a Meditação de Hoje'}
-                      {audioPhase === 'paused' && 'Meditação pausada'}
-                      {audioPhase === 'error' && 'Toque para tentar ouvir novamente'}
-                      {audioPhase === 'idle' && 'Ouvir a Meditação de Hoje'}
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: '#94A3B8', marginTop: '3px' }}>
-                      Áudio narrado (~2 min) com piano suave ao fundo
-                    </div>
-
-                    {/* Barra de progresso clicável */}
-                    <div
-                      onClick={handleSeek}
-                      role="progressbar"
-                      aria-valuenow={Math.round(audioProgress)}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      style={{
-                        marginTop: '10px',
-                        height: '6px',
-                        borderRadius: '999px',
-                        background: 'rgba(255,255,255,0.1)',
-                        overflow: 'hidden',
-                        cursor: audioDuration ? 'pointer' : 'default',
-                      }}
-                    >
-                      <div style={{
-                        width: `${audioProgress}%`,
-                        height: '100%',
-                        borderRadius: '999px',
-                        background: 'linear-gradient(90deg, #F97316, #FBBF24)',
-                        transition: 'width 0.2s linear',
-                      }} />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: '#64748B', marginTop: '4px' }}>
-                      <span>{formatAudioTime(audioCurrentTime)}</span>
-                      <span>{audioDuration ? formatAudioTime(audioDuration) : '~02:00'}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Opção discreta para ler a meditação caso esteja sem fone */}
+              <div style={{ padding: '4px 20px 14px', background: 'linear-gradient(180deg, #151926 0%, #11141E 100%)', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+                {/* Leitura completa controlada pelo botão "Ler" do Display */}
                 {meditation && (
-                  <div style={{ marginTop: '12px' }}>
+                  <div style={{ marginTop: '4px' }}>
                     <button
                       type="button"
                       onClick={() => setShowFullReading((v) => !v)}
