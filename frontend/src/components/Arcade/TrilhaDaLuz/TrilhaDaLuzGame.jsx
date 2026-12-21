@@ -472,7 +472,7 @@ export default function TrilhaDaLuzGame({
       const dx = clientX - cx;
       const dy = clientY - cy;
       const dist = Math.hypot(dx, dy);
-      const maxRadius = 46;
+      const maxRadius = 58;
       const clampedDist = Math.min(dist, maxRadius);
       const angle = Math.atan2(dy, dx);
       setJoyOffset({
@@ -2556,31 +2556,31 @@ export default function TrilhaDaLuzGame({
                 >
                   <div />
                   <div className={`tl-dpad-btn ${hud.dir === 'up' ? 'active' : ''}`}>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
                       <polyline points="18 15 12 9 6 15" />
                     </svg>
                   </div>
                   <div />
 
                   <div className={`tl-dpad-btn ${hud.dir === 'left' ? 'active' : ''}`}>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
                       <polyline points="15 18 9 12 15 6" />
                     </svg>
                   </div>
                   <div className="tl-dpad-center">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#fde047">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="#fde047">
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                     </svg>
                   </div>
                   <div className={`tl-dpad-btn ${hud.dir === 'right' ? 'active' : ''}`}>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
                       <polyline points="9 18 15 12 9 6" />
                     </svg>
                   </div>
 
                   <div />
                   <div className={`tl-dpad-btn ${hud.dir === 'down' ? 'active' : ''}`}>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
                       <polyline points="6 9 12 15 18 9" />
                     </svg>
                   </div>
