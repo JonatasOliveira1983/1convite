@@ -244,13 +244,16 @@ export default function TrilhaDaLuzGame({
   const [ranking, setRanking] = useState(() => loadTrilhaRanking(userEmail));
   const [muted, setMuted] = useState(() => isArcadeMuted());
 
-  // Controle ergonômico: 'dpad' (D-Pad Gigante) | 'joystick' (Joystick Virtual)
+  // Controle moderno: 'dpad' (Disco Contínuo Slide-Ring + Swipe) | 'joystick' (Joystick Flutuante Dinâmico)
   const [controlMode, setControlMode] = useState(() => loadControlMode());
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
+  const [floatOrigin, setFloatOrigin] = useState(null); // { x, y } em px dentro da zona touch
   const dpadRef = useRef(null);
   const joyRef = useRef(null);
   const dpadActiveRef = useRef(false);
+  const dpadSwipeRef = useRef(null);
   const joyActiveRef = useRef(false);
+  const joyOriginClientRef = useRef(null);
 
   // Estado Competitivo Online (Ranking Global/Semanal + Duelos 1x1)
   const [rankingTab, setRankingTab] = useState('global'); // 'global' | 'weekly' | 'duels'
@@ -419,8 +422,8 @@ export default function TrilhaDaLuzGame({
     saveControlMode(nextMode);
   }, []);
 
-  // Controle D-Pad Gigante com toque deslizante contínuo (sem precisar tirar o polegar)
-  const resolveDpadPoint = useCallback(
+  // Controle Disco Contínuo Slide-Ring + Swipe Livre na área toda
+  const resolveRingPoint = useCallback(
     (clientX, clientY) => {
       const el = dpadRef.current;
       if (!el) return;
@@ -429,11 +432,26 @@ export default function TrilhaDaLuzGame({
       const cy = rect.top + rect.height / 2;
       const dx = clientX - cx;
       const dy = clientY - cy;
-      if (Math.hypot(dx, dy) < 12) return;
-      if (Math.abs(dx) > Math.abs(dy)) {
-        queueDirection(dx > 0 ? 'right' : 'left');
-      } else {
-        queueDirection(dy > 0 ? 'down' : 'up');
+      const dist = Math.hypot(dx, dy);
+      // Dentro do disco: lê o setor angular diretamente; fora do disco: usa delta de swipe livre
+      if (dist <= rect.width / 2 + 12) {
+        if (dist < 16) return;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          queueDirection(dx > 0 ? 'right' : 'left');
+        } else {
+          queueDirection(dy > 0 ? 'down' : 'up');
+        }
+      } else if (dpadSwipeRef.current) {
+        const sdx = clientX - dpadSwipeRef.current.x;
+        const sdy = clientY - dpadSwipeRef.current.y;
+        if (Math.hypot(sdx, sdy) >= 14) {
+          if (Math.abs(sdx) > Math.abs(sdy)) {
+            queueDirection(sdx > 0 ? 'right' : 'left');
+          } else {
+            queueDirection(sdy > 0 ? 'down' : 'up');
+          }
+          dpadSwipeRef.current = { x: clientX, y: clientY };
+        }
       }
     },
     [queueDirection]
@@ -442,71 +460,71 @@ export default function TrilhaDaLuzGame({
   const handleDpadPointerDown = (e) => {
     e.preventDefault();
     dpadActiveRef.current = true;
+    dpadSwipeRef.current = { x: e.clientX, y: e.clientY };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
-    resolveDpadPoint(e.clientX, e.clientY);
+    resolveRingPoint(e.clientX, e.clientY);
   };
 
   const handleDpadPointerMove = (e) => {
     if (!dpadActiveRef.current) return;
     e.preventDefault();
-    resolveDpadPoint(e.clientX, e.clientY);
+    resolveRingPoint(e.clientX, e.clientY);
   };
 
   const handleDpadPointerUp = (e) => {
     dpadActiveRef.current = false;
+    dpadSwipeRef.current = null;
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {}
   };
 
-  // Controle Joystick Virtual Analógico (360° -> 4 direções com zona morta inteligente)
-  const resolveJoyPoint = useCallback(
-    (clientX, clientY) => {
-      const el = joyRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dx = clientX - cx;
-      const dy = clientY - cy;
-      const dist = Math.hypot(dx, dy);
-      const maxRadius = 58;
-      const clampedDist = Math.min(dist, maxRadius);
-      const angle = Math.atan2(dy, dx);
-      setJoyOffset({
-        x: Math.cos(angle) * clampedDist,
-        y: Math.sin(angle) * clampedDist
-      });
-      if (dist >= 14) {
-        if (Math.abs(dx) > Math.abs(dy)) {
-          queueDirection(dx > 0 ? 'right' : 'left');
-        } else {
-          queueDirection(dy > 0 ? 'down' : 'up');
-        }
-      }
-    },
-    [queueDirection]
-  );
-
+  // Controle Joystick Flutuante Dinâmico (nasce exatamente onde o polegar encosta)
   const handleJoyPointerDown = (e) => {
     e.preventDefault();
+    const zone = joyRef.current;
+    if (!zone) return;
+    const rect = zone.getBoundingClientRect();
+    const pad = 74;
+    const relX = Math.max(pad, Math.min(rect.width - pad, e.clientX - rect.left));
+    const relY = Math.max(pad, Math.min(rect.height - pad, e.clientY - rect.top));
     joyActiveRef.current = true;
+    joyOriginClientRef.current = { x: rect.left + relX, y: rect.top + relY };
+    setFloatOrigin({ x: relX, y: relY });
+    setJoyOffset({ x: 0, y: 0 });
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
-    resolveJoyPoint(e.clientX, e.clientY);
   };
 
   const handleJoyPointerMove = (e) => {
-    if (!joyActiveRef.current) return;
+    if (!joyActiveRef.current || !joyOriginClientRef.current) return;
     e.preventDefault();
-    resolveJoyPoint(e.clientX, e.clientY);
+    const dx = e.clientX - joyOriginClientRef.current.x;
+    const dy = e.clientY - joyOriginClientRef.current.y;
+    const dist = Math.hypot(dx, dy);
+    const maxRadius = 46;
+    const clampedDist = Math.min(dist, maxRadius);
+    const angle = Math.atan2(dy, dx);
+    setJoyOffset({
+      x: Math.cos(angle) * clampedDist,
+      y: Math.sin(angle) * clampedDist
+    });
+    if (dist >= 12) {
+      if (Math.abs(dx) > Math.abs(dy)) {
+        queueDirection(dx > 0 ? 'right' : 'left');
+      } else {
+        queueDirection(dy > 0 ? 'down' : 'up');
+      }
+    }
   };
 
   const handleJoyPointerUp = (e) => {
     joyActiveRef.current = false;
+    joyOriginClientRef.current = null;
+    setFloatOrigin(null);
     setJoyOffset({ x: 0, y: 0 });
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -2406,6 +2424,26 @@ export default function TrilhaDaLuzGame({
               <button
                 type="button"
                 className="arcade-icon-btn"
+                style={{ width: 32, height: 32, background: 'rgba(250,204,21,0.16)', color: '#fde047', border: '1px solid rgba(250,204,21,0.35)' }}
+                onClick={() => switchControlMode(controlMode === 'dpad' ? 'joystick' : 'dpad')}
+                title={controlMode === 'dpad' ? 'Trocar para Joystick Flutuante' : 'Trocar para Disco Direcional'}
+                aria-label={controlMode === 'dpad' ? 'Trocar para Joystick Flutuante' : 'Trocar para Disco Direcional'}
+              >
+                {controlMode === 'dpad' ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <circle cx="12" cy="12" r="9" />
+                    <circle cx="12" cy="12" r="3" fill="currentColor" />
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                )}
+              </button>
+              <button
+                type="button"
+                className="arcade-icon-btn"
                 style={{ width: 32, height: 32, background: !muted ? 'rgba(16,185,129,0.22)' : 'rgba(255,255,255,0.1)', color: !muted ? '#6ee7b7' : '#cbd5e1', border: 'none' }}
                 onClick={toggleMute}
                 aria-label={muted ? 'Ativar Música' : 'Silenciar Música'}
@@ -2510,105 +2548,102 @@ export default function TrilhaDaLuzGame({
             )}
           </div>
 
+          {/* Rodapé 100% Limpo: Disco Contínuo Slide-Ring + Swipe OU Joystick Flutuante */}
           <div className="tl-console-deck">
-            <div className="tl-console-header">
-              <div className={`tl-live-status-pill ${hud.powerLeft > 0 ? 'power' : ''}`}>
-                <img src="/mascote-chaminha.png" alt="Chaminha" />
-                <span>
-                  {hud.liveMsg
-                    ? hud.liveMsg
-                    : hud.powerLeft > 0
-                    ? `PALAVRA VIVA! (${hud.powerLeft}s)`
-                    : hud.shields > 0
-                    ? 'Escudo de Fé ativo!'
-                    : `${activeLevel.relicName} te espera!`}
-                </span>
-              </div>
-
-              <div className="tl-ctrl-toggle" role="group" aria-label="Modo de controle">
-                <button
-                  type="button"
-                  className={`tl-ctrl-toggle-btn ${controlMode === 'dpad' ? 'active' : ''}`}
-                  onClick={() => switchControlMode('dpad')}
-                >
-                  D-Pad
-                </button>
-                <button
-                  type="button"
-                  className={`tl-ctrl-toggle-btn ${controlMode === 'joystick' ? 'active' : ''}`}
-                  onClick={() => switchControlMode('joystick')}
-                >
-                  Joystick
-                </button>
-              </div>
-            </div>
-
             {controlMode === 'dpad' ? (
-              <div className="tl-dpad-pad">
-                <div
-                  ref={dpadRef}
-                  className="tl-dpad-cross"
-                  onPointerDown={handleDpadPointerDown}
-                  onPointerMove={handleDpadPointerMove}
-                  onPointerUp={handleDpadPointerUp}
-                  onPointerCancel={handleDpadPointerUp}
-                  aria-label="Controle Direcional Grande"
-                >
-                  <div />
-                  <div className={`tl-dpad-btn ${hud.dir === 'up' ? 'active' : ''}`}>
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
-                      <polyline points="18 15 12 9 6 15" />
-                    </svg>
-                  </div>
-                  <div />
+              <div
+                className="tl-ring-zone"
+                onPointerDown={handleDpadPointerDown}
+                onPointerMove={handleDpadPointerMove}
+                onPointerUp={handleDpadPointerUp}
+                onPointerCancel={handleDpadPointerUp}
+                aria-label="Disco Direcional Contínuo"
+              >
+                <svg className="tl-ring-swipe-arc left" viewBox="0 0 28 76" fill="none">
+                  <path d="M22 10C10 22 10 54 22 66" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M12 20C5 29 5 47 12 56" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+                </svg>
+                <svg className="tl-ring-swipe-arc right" viewBox="0 0 28 76" fill="none">
+                  <path d="M22 10C10 22 10 54 22 66" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M12 20C5 29 5 47 12 56" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+                </svg>
 
-                  <div className={`tl-dpad-btn ${hud.dir === 'left' ? 'active' : ''}`}>
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
-                      <polyline points="15 18 9 12 15 6" />
-                    </svg>
-                  </div>
-                  <div className="tl-dpad-center">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="#fde047">
-                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                    </svg>
-                  </div>
-                  <div className={`tl-dpad-btn ${hud.dir === 'right' ? 'active' : ''}`}>
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
-                      <polyline points="9 18 15 12 9 6" />
-                    </svg>
-                  </div>
+                <div ref={dpadRef} className="tl-ring-disc">
+                  <svg className="tl-ring-svg" viewBox="0 0 200 200">
+                    <defs>
+                      <linearGradient id="tlWedgeActiveGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#fde047" />
+                        <stop offset="100%" stopColor="#f97316" />
+                      </linearGradient>
+                      <radialGradient id="tlCoreGrad" cx="38%" cy="32%" r="70%">
+                        <stop offset="0%" stopColor="#fef08a" />
+                        <stop offset="55%" stopColor="#f97316" />
+                        <stop offset="100%" stopColor="#c2410c" />
+                      </radialGradient>
+                    </defs>
 
-                  <div />
-                  <div className={`tl-dpad-btn ${hud.dir === 'down' ? 'active' : ''}`}>
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                  </div>
-                  <div />
+                    {/* Setor CIMA */}
+                    <path
+                      d="M 100 100 L 32.1 32.1 A 96 96 0 0 1 167.9 32.1 Z"
+                      className={`tl-ring-wedge ${hud.dir === 'up' ? 'active' : ''}`}
+                    />
+                    {/* Setor DIREITA */}
+                    <path
+                      d="M 100 100 L 167.9 32.1 A 96 96 0 0 1 167.9 167.9 Z"
+                      className={`tl-ring-wedge ${hud.dir === 'right' ? 'active' : ''}`}
+                    />
+                    {/* Setor BAIXO */}
+                    <path
+                      d="M 100 100 L 167.9 167.9 A 96 96 0 0 1 32.1 167.9 Z"
+                      className={`tl-ring-wedge ${hud.dir === 'down' ? 'active' : ''}`}
+                    />
+                    {/* Setor ESQUERDA */}
+                    <path
+                      d="M 100 100 L 32.1 167.9 A 96 96 0 0 1 32.1 32.1 Z"
+                      className={`tl-ring-wedge ${hud.dir === 'left' ? 'active' : ''}`}
+                    />
+
+                    {/* Setas SVG nítidas */}
+                    <polyline points="88 44 100 31 112 44" className={`tl-ring-arrow ${hud.dir === 'up' ? 'active' : ''}`} />
+                    <polyline points="156 88 169 100 156 112" className={`tl-ring-arrow ${hud.dir === 'right' ? 'active' : ''}`} />
+                    <polyline points="88 156 100 169 112 156" className={`tl-ring-arrow ${hud.dir === 'down' ? 'active' : ''}`} />
+                    <polyline points="44 88 31 100 44 112" className={`tl-ring-arrow ${hud.dir === 'left' ? 'active' : ''}`} />
+
+                    {/* Núcleo Central Dourado */}
+                    <circle cx="100" cy="100" r="28" fill="#0f172a" stroke="rgba(250,204,21,0.55)" strokeWidth="2.5" />
+                    <circle cx="100" cy="100" r="22" fill="url(#tlCoreGrad)" />
+                    <path
+                      d="M100 88c2.8 4.4 7 6.8 7 12.2a7 7 0 1 1-14 0c0-2.6 1.1-4.8 2.4-6.4.4 2 1.6 3.1 2.8 3.1-.5-3.4.3-6.4 1.8-8.9z"
+                      fill="#ffffff"
+                    />
+                  </svg>
                 </div>
               </div>
             ) : (
-              <div className="tl-joystick-wrap">
+              <div
+                ref={joyRef}
+                className="tl-float-zone"
+                onPointerDown={handleJoyPointerDown}
+                onPointerMove={handleJoyPointerMove}
+                onPointerUp={handleJoyPointerUp}
+                onPointerCancel={handleJoyPointerUp}
+                aria-label="Joystick Flutuante"
+              >
                 <div
-                  ref={joyRef}
-                  className="tl-joystick-base"
-                  onPointerDown={handleJoyPointerDown}
-                  onPointerMove={handleJoyPointerMove}
-                  onPointerUp={handleJoyPointerUp}
-                  onPointerCancel={handleJoyPointerUp}
-                  aria-label="Joystick Virtual"
+                  className={`tl-float-base ${floatOrigin ? 'active' : 'idle'}`}
+                  style={floatOrigin ? { left: `${floatOrigin.x}px`, top: `${floatOrigin.y}px` } : undefined}
                 >
                   <span className={`tl-joystick-dir-hint up ${hud.dir === 'up' ? 'active' : ''}`}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="18 15 12 9 6 15" /></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="18 15 12 9 6 15" /></svg>
                   </span>
                   <span className={`tl-joystick-dir-hint down ${hud.dir === 'down' ? 'active' : ''}`}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="6 9 12 15 18 9" /></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="6 9 12 15 18 9" /></svg>
                   </span>
                   <span className={`tl-joystick-dir-hint left ${hud.dir === 'left' ? 'active' : ''}`}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="15 18 9 12 15 6" /></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="15 18 9 12 15 6" /></svg>
                   </span>
                   <span className={`tl-joystick-dir-hint right ${hud.dir === 'right' ? 'active' : ''}`}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="9 18 15 12 9 6" /></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="9 18 15 12 9 6" /></svg>
                   </span>
                   <div
                     className="tl-joystick-knob"
@@ -2619,7 +2654,6 @@ export default function TrilhaDaLuzGame({
                     </svg>
                   </div>
                 </div>
-                <span className="tl-joystick-hint-text">Arraste o polegar em qualquer direção</span>
               </div>
             )}
           </div>
