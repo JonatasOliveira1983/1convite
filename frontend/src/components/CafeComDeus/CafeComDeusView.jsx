@@ -674,58 +674,86 @@ export default function CafeComDeusView({
         </div>
       )}
 
-      {/* ── STEPPER DE 3 PASSOS UNIFICADOS ── */}
-      <nav className="cafe-steps-3" aria-label="Etapas da Reflexão Diária">
-        {[
-          {
-            step: 1,
-            label: 'Meditação',
-            sub: 'Palavra & Oração',
-            icon: (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-              </svg>
-            ),
-          },
-          {
-            step: 2,
-            label: '1Convite',
-            sub: 'Criar & Enviar',
-            icon: (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <circle cx="8.5" cy="8.5" r="1.5" />
-                <polyline points="21 15 16 10 5 21" />
-              </svg>
-            ),
-          },
-          {
-            step: 3,
-            label: 'Minha Meta',
-            sub: 'Alcançar o Próximo',
-            icon: (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="9" />
-                <circle cx="12" cy="12" r="5" />
-                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-              </svg>
-            ),
-          },
-        ].map((item) => (
-          <button
-            key={item.step}
-            type="button"
-            className={`cafe-step3-btn ${currentStep === item.step ? 'active' : ''}`}
-            onClick={() => setCurrentStep(item.step)}
-          >
-            <span className="cafe-step3-num">{item.step}</span>
-            <span className="cafe-step3-icon">{item.icon}</span>
-            <span className="cafe-step3-title">{item.label}</span>
-            <span className="cafe-step3-sub">{item.sub}</span>
-          </button>
-        ))}
-      </nav>
+      {/* ── JORNADA DIDÁTICA EM 3 ETAPAS (BOTÕES TÁTEIS) ── */}
+      <div className="cafe-journey-shell">
+        <div className="cafe-journey-meta">
+          <span className="cafe-journey-kicker">
+            JORNADA DE HOJE • PASSO {currentStep} DE 3
+          </span>
+          <span className="cafe-journey-pct">
+            {completedDays.includes(selectedDay) ? 'Concluído' : `${Math.round((currentStep / 3) * 100)}%`}
+          </span>
+        </div>
+        <div className="cafe-journey-track" aria-hidden="true">
+          <div
+            className="cafe-journey-fill"
+            style={{ width: `${completedDays.includes(selectedDay) ? 100 : Math.round((currentStep / 3) * 100)}%` }}
+          />
+        </div>
+
+        <nav className="cafe-steps-3" aria-label="Etapas da Reflexão Diária">
+          {[
+            {
+              step: 1,
+              label: 'Ouvir',
+              sub: 'Palavra & Oração',
+              icon: (
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+              ),
+            },
+            {
+              step: 2,
+              label: 'Enviar',
+              sub: 'Criar 1Convite',
+              icon: (
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+              ),
+            },
+            {
+              step: 3,
+              label: 'Meta',
+              sub: 'Ver Alcance',
+              icon: (
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="5" />
+                  <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                </svg>
+              ),
+            },
+          ].map((item) => {
+            const isActive = currentStep === item.step;
+            const isDone = completedDays.includes(selectedDay) || item.step < currentStep;
+            return (
+              <button
+                key={item.step}
+                type="button"
+                className={`cafe-step3-btn ${isActive ? 'active' : ''} ${isDone && !isActive ? 'done' : ''}`}
+                onClick={() => setCurrentStep(item.step)}
+              >
+                <span className={`cafe-step3-badge ${isDone ? 'done' : ''} ${isActive ? 'active' : ''}`}>
+                  {isDone && !isActive ? (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : (
+                    item.step
+                  )}
+                </span>
+                <span className="cafe-step3-icon">{item.icon}</span>
+                <span className="cafe-step3-title">{item.label}</span>
+                <span className="cafe-step3-sub">{item.sub}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
       {/* PASSO 1: MEDITAÇÃO COMPLETA + PENSAMENTO PRÁTICO + ORAÇÃO      */}

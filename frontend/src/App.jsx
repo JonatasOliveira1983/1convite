@@ -30,6 +30,7 @@ const BibliotecaPregadorView = lazyWithRetry(() => import('./components/Bibliote
 const BibliotecaEbooksView = lazyWithRetry(() => import('./components/BibliotecaEbooks/BibliotecaEbooksView'));
 const ConvitesVipView = lazyWithRetry(() => import('./components/Convites/ConvitesVipView'));
 const UpgradeVoucherModal = lazyWithRetry(() => import('./components/Upgrade/UpgradeVoucherModal'));
+import EstudosHubView from './components/Common/EstudosHubView';
 import cafeData from './data/cafe_com_deus_365.json';
 import cafeSinteseData from './data/cafeComDeusSintese365.json';
 import { playNeuralSpeech, stopNeuralSpeech, isNeuralSpeaking } from './services/neuralAudioPlayer';
@@ -128,6 +129,8 @@ function App() {
   const [activeTab, setActiveTab] = useState(() => (pendingDuelCode ? 'arcade' : 'dashboard'));
   const [cafeInitialStep, setCafeInitialStep] = useState(1);
   const [feedFilter, setFeedFilter] = useState('todos'); // 'todos', 'palavra', 'treino', 'mentores', 'desafios'
+  const [sidebarEstudosOpen, setSidebarEstudosOpen] = useState(false);
+  const [sidebarSistemaOpen, setSidebarSistemaOpen] = useState(false);
 
   const openCafeStep = (step = 1) => {
     setCafeInitialStep(step);
@@ -3064,154 +3067,145 @@ Em nome de Jesus, Amém.`;
         </div>
 
         <nav className="desktop-sidebar-nav">
+            <div className="sidebar-section-caption">PRINCIPAL</div>
             {[
               {
                 id: 'dashboard',
                 label: 'Início',
+                isActive: activeTab === 'dashboard',
                 icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-              },
-              {
-                id: 'biblia',
-                label: 'Bíblia Sagrada',
-                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
               },
               {
                 id: 'cafe-com-deus',
                 label: 'Café com Deus',
+                isActive: activeTab === 'cafe-com-deus' || activeTab === 'convites-vip',
                 icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
               },
               {
-                id: 'ide-estudos',
-                label: 'I.D.E. Boas Notícias',
-                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                id: 'estudos-hub',
+                label: 'Bíblia & Estudos',
+                isActive: ['estudos-hub', 'biblia', 'chat', 'ide-estudos', 'ebooks-premium', 'mulher-virtuosa', 'biblioteca-pregador'].includes(activeTab),
+                hasSubs: true,
+                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
               },
               {
                 id: 'treino-templo',
                 label: 'Corpo & Treino',
+                isActive: activeTab === 'treino-templo',
                 icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4v16M18 4v16M2 8h4M18 8h4M2 16h4M18 16h4M6 12h12"/></svg>
-              },
-              {
-                id: 'chat',
-                label: 'Mentores Bíblicos',
-                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               },
               {
                 id: 'arcade',
                 label: 'Jogos do Reino',
+                isActive: activeTab === 'arcade',
                 icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>
-              },
-              {
-                id: 'ebooks-premium',
-                label: 'Ebooks & Estudos',
-                entitlementKey: 'ebooks',
-                offerId: 'order_bump_ebooks',
-                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-              },
-              {
-                id: 'mulher-virtuosa',
-                label: 'Mulher Virtuosa',
-                entitlementKey: 'mulher_virtuosa',
-                offerId: 'downsell_mulher',
-                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-              },
-              {
-                id: 'biblioteca-pregador',
-                label: 'Bib. do Pregador',
-                entitlementKey: 'pregador',
-                offerId: 'downsell_pregador',
-                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-              },
-              {
-                id: 'convites-vip',
-                label: 'Convites VIP',
-                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
-              },
-              {
-                id: 'conta',
-                label: 'Minha Conta',
-                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               }
             ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`desktop-nav-item ${activeTab === item.id ? 'active' : ''}`}
-                onClick={() => {
-                  if (item.entitlementKey && !hasModuleAccess(item.entitlementKey)) {
-                    setUnlockOfferId(item.offerId);
+              <React.Fragment key={item.id}>
+                <button
+                  type="button"
+                  className={`desktop-nav-item ${item.isActive ? 'active' : ''}`}
+                  onClick={() => {
+                    if (item.hasSubs) {
+                      setSidebarEstudosOpen((v) => !v);
+                    }
+                    setActiveTab(item.id);
                     setIsSidebarOpen(false);
-                    return;
-                  }
-                  setActiveTab(item.id);
-                  setIsSidebarOpen(false);
-                  if (item.id === 'biblia') {
-                    setBibleViewMode('reading');
-                    setBibleSelectedVerse(null);
-                  }
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                title={item.label}
-              >
-                <span className="desktop-nav-icon">{item.icon}</span>
-                <span className="desktop-nav-label">{item.label}</span>
-              </button>
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  title={item.label}
+                >
+                  <span className="desktop-nav-icon">{item.icon}</span>
+                  <span className="desktop-nav-label">{item.label}</span>
+                  {item.hasSubs && (
+                    <svg className={`sidebar-chevron ${sidebarEstudosOpen || item.isActive ? 'open' : ''}`} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  )}
+                </button>
+
+                {item.id === 'estudos-hub' && (sidebarEstudosOpen || item.isActive) && (
+                  <div className="sidebar-sublist">
+                    {[
+                      { id: 'biblia', label: 'Bíblia Narrada' },
+                      { id: 'chat', label: 'Mentores Bíblicos' },
+                      { id: 'ide-estudos', label: 'I.D.E. Boas Notícias' },
+                      { id: 'mulher-virtuosa', label: 'Mulher Virtuosa', entitlementKey: 'mulher_virtuosa', offerId: 'downsell_mulher' },
+                      { id: 'ebooks-premium', label: 'Ebooks & Estudos', entitlementKey: 'ebooks', offerId: 'order_bump_ebooks' },
+                      { id: 'biblioteca-pregador', label: 'Bib. do Pregador', entitlementKey: 'pregador', offerId: 'downsell_pregador' },
+                      { id: 'convites-vip', label: 'Convites VIP' }
+                    ].map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        className={`sidebar-subitem ${activeTab === sub.id ? 'active' : ''}`}
+                        onClick={() => {
+                          if (sub.entitlementKey && !hasModuleAccess(sub.entitlementKey)) {
+                            setUnlockOfferId(sub.offerId);
+                            setIsSidebarOpen(false);
+                            return;
+                          }
+                          setActiveTab(sub.id);
+                          setIsSidebarOpen(false);
+                          if (sub.id === 'biblia') {
+                            setBibleViewMode('reading');
+                            setBibleSelectedVerse(null);
+                          }
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                      >
+                        <span>{sub.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </React.Fragment>
             ))}
 
             <div className="desktop-sidebar-divider" />
 
-            <a href="/blog/" className="desktop-nav-item" onClick={() => setIsSidebarOpen(false)} title="Blog 1Convite">
-              <span className="desktop-nav-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
-              </span>
-              <span className="desktop-nav-label">Blog 1Convite</span>
-            </a>
             <button
               type="button"
-              className="desktop-nav-item"
-              onClick={() => { setIsSidebarOpen(false); navigateAppRoute(false); }}
-              title="Página Oficial & Planos"
+              className={`desktop-nav-item ${activeTab === 'conta' || activeTab === 'admin-panel' ? 'active' : ''}`}
+              onClick={() => setSidebarSistemaOpen((v) => !v)}
+              title="Mais & Sistema"
             >
               <span className="desktop-nav-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
               </span>
-              <span className="desktop-nav-label">Página Oficial & Planos</span>
+              <span className="desktop-nav-label">Mais &amp; Sistema</span>
+              <svg className={`sidebar-chevron ${sidebarSistemaOpen ? 'open' : ''}`} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </button>
-            {!detectInstallPlatform().isStandalone && (
-              <button
-                type="button"
-                className="desktop-nav-item"
-                onClick={() => { setIsSidebarOpen(false); setInstallAppModalOpen(true); }}
-                style={{ color: '#34d399' }}
-                title="Instalar Aplicativo"
-              >
-                <span className="desktop-nav-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="7 10 12 15 17 10" />
-                    <line x1="12" y1="15" x2="12" y2="3" />
-                  </svg>
-                </span>
-                <span className="desktop-nav-label">Instalar Aplicativo</span>
-              </button>
+
+            {sidebarSistemaOpen && (
+              <div className="sidebar-sublist">
+                <button type="button" className={`sidebar-subitem ${activeTab === 'conta' ? 'active' : ''}`} onClick={() => { setActiveTab('conta'); setIsSidebarOpen(false); }}>
+                  Minha Conta
+                </button>
+                <a href="/blog/" className="sidebar-subitem" style={{ textDecoration: 'none' }} onClick={() => setIsSidebarOpen(false)}>
+                  Blog 1Convite
+                </a>
+                <button type="button" className="sidebar-subitem" onClick={() => { setIsSidebarOpen(false); navigateAppRoute(false); }}>
+                  Página Oficial &amp; Planos
+                </button>
+                {!detectInstallPlatform().isStandalone && (
+                  <button type="button" className="sidebar-subitem" style={{ color: '#34d399' }} onClick={() => { setIsSidebarOpen(false); setInstallAppModalOpen(true); }}>
+                    Instalar Aplicativo
+                  </button>
+                )}
+                {(isAdmin || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
+                  <button type="button" className={`sidebar-subitem ${activeTab === 'admin-panel' ? 'active' : ''}`} style={{ color: '#fbbf24' }} onClick={() => { setActiveTab('admin-panel'); setIsSidebarOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                    Painel ADM
+                  </button>
+                )}
+              </div>
             )}
-            {(isAdmin || adminAuthService.isCurrentSessionAdmin() || (profileEmail || '').trim().toLowerCase() === 'jonatasprojetos2013@gmail.com') && (
-              <button
-                type="button"
-                className={`desktop-nav-item ${activeTab === 'admin-panel' ? 'active' : ''}`}
-                onClick={() => {
-                  setActiveTab('admin-panel');
-                  setIsSidebarOpen(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                style={{ color: '#fbbf24', marginTop: '4px' }}
-                title="Painel ADM"
-              >
-                <span className="desktop-nav-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                </span>
-                <span className="desktop-nav-label">Painel ADM</span>
-              </button>
-            )}
+
             <button
               type="button"
               className="desktop-nav-item"
@@ -3231,7 +3225,7 @@ Em nome de Jesus, Amém.`;
               type="button"
               className="desktop-nav-item"
               onClick={() => { setIsSidebarOpen(false); handleLogout(); }}
-              style={{ color: '#f87171', marginTop: '4px' }}
+              style={{ color: '#f87171', marginTop: '2px' }}
               title="Sair da Conta"
             >
               <span className="desktop-nav-icon">
@@ -8825,6 +8819,22 @@ Em nome de Jesus, Amém.`;
           );
         })()}
 
+        {/* ════════════ HUB BÍBLIA & ESTUDOS ════════════ */}
+        {activeTab === 'estudos-hub' && (
+          <EstudosHubView
+            onSelectTab={(tabId) => {
+              setActiveTab(tabId);
+              if (tabId === 'biblia') {
+                setBibleViewMode('reading');
+                setBibleSelectedVerse(null);
+              }
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            hasModuleAccess={hasModuleAccess}
+            onUnlockOffer={(offerId) => setUnlockOfferId(offerId)}
+          />
+        )}
+
         {/* ════════════ ABA ARCADE BÍBLICO ════════════ */}
         {activeTab === 'arcade' && (
           <ArcadeHub
@@ -9160,6 +9170,56 @@ Em nome de Jesus, Amém.`;
           </div>
         </div>
       )}
+      {/* Barra Inferior Fixa Mobile — 5 Pilares Principais */}
+      <nav className="mobile-bottom-nav" aria-label="Navegação principal mobile">
+        {[
+          {
+            id: 'dashboard',
+            label: 'Início',
+            isActive: activeTab === 'dashboard',
+            icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          },
+          {
+            id: 'cafe-com-deus',
+            label: 'Café',
+            isActive: activeTab === 'cafe-com-deus' || activeTab === 'convites-vip',
+            icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+          },
+          {
+            id: 'estudos-hub',
+            label: 'Bíblia',
+            isActive: ['estudos-hub', 'biblia', 'chat', 'ide-estudos', 'ebooks-premium', 'mulher-virtuosa', 'biblioteca-pregador'].includes(activeTab),
+            icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          },
+          {
+            id: 'treino-templo',
+            label: 'Treino',
+            isActive: activeTab === 'treino-templo',
+            icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4v16M18 4v16M2 8h4M18 8h4M2 16h4M18 16h4M6 12h12"/></svg>
+          },
+          {
+            id: 'arcade',
+            label: 'Jogos',
+            isActive: activeTab === 'arcade',
+            icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>
+          }
+        ].map((navItem) => (
+          <button
+            key={navItem.id}
+            type="button"
+            className={`mobile-bnav-btn ${navItem.isActive ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab(navItem.id);
+              setIsSidebarOpen(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
+            {navItem.icon}
+            <span>{navItem.label}</span>
+          </button>
+        ))}
+      </nav>
+
       <InstallAppModal
         isOpen={installAppModalOpen}
         onClose={() => setInstallAppModalOpen(false)}
