@@ -198,8 +198,9 @@ function buildInitialGameState(level, upgrades, carryScore = 0) {
       x: playerSpawn.c,
       y: playerSpawn.r,
       dir: 'right',
-      bufferedDir: 'right',
+      bufferedDir: null,
       bufferTimer: 0,
+      moving: false,
       speed: level.baseSpeed * speedMult,
       squash: 1,
       invuln: 0
@@ -413,6 +414,14 @@ export default function TrilhaDaLuzGame({
     }
     st.player.bufferedDir = dir;
     st.player.bufferTimer = 0.55;
+    if (!st.player.moving) {
+      const cx = Math.round(st.player.x);
+      const cy = Math.round(st.player.y);
+      if (isWalkable(st.walls, cx + DIRS[dir].dx, cy + DIRS[dir].dy, st.doors, false)) {
+        st.player.dir = dir;
+        st.player.moving = true;
+      }
+    }
     setHud((prev) => (prev.dir === dir ? prev : { ...prev, dir }));
   }, []);
 
@@ -579,7 +588,7 @@ export default function TrilhaDaLuzGame({
         powerLeft: 0,
         progressPct: 0,
         paused: false,
-        dir: 'right',
+        dir: '',
         liveMsg: ''
       });
       setVictoryInfo(null);
@@ -900,7 +909,9 @@ export default function TrilhaDaLuzGame({
       st.player.x = st.playerSpawn.c;
       st.player.y = st.playerSpawn.r;
       st.player.dir = 'right';
-      st.player.bufferedDir = 'right';
+      st.player.bufferedDir = null;
+      st.player.bufferTimer = 0;
+      st.player.moving = false;
       st.player.invuln = 2.0;
       const houseSlots = [
         { c: st.ghostHome.c, r: st.ghostHome.r },
@@ -1112,43 +1123,46 @@ export default function TrilhaDaLuzGame({
 
       const p = st.player;
       if (p.bufferTimer > 0) p.bufferTimer = Math.max(0, p.bufferTimer - dt);
-      const desired = p.bufferTimer > 0 ? p.bufferedDir : p.dir;
 
-      const cx = Math.round(p.x);
-      const cy = Math.round(p.y);
-      const alignedX = Math.abs(p.x - cx) < 0.28;
-      const alignedY = Math.abs(p.y - cy) < 0.28;
+      if (p.moving) {
+        const desired = p.bufferTimer > 0 && p.bufferedDir ? p.bufferedDir : p.dir;
 
-      if (desired === DIRS[p.dir].opp) {
-        p.dir = desired;
-        p.squash = 1.12;
-      } else if (desired !== p.dir && alignedX && alignedY) {
-        if (isWalkable(st.walls, cx + DIRS[desired].dx, cy + DIRS[desired].dy, st.doors, false)) {
-          p.x = cx;
-          p.y = cy;
+        const cx = Math.round(p.x);
+        const cy = Math.round(p.y);
+        const alignedX = Math.abs(p.x - cx) < 0.28;
+        const alignedY = Math.abs(p.y - cy) < 0.28;
+
+        if (desired === DIRS[p.dir].opp) {
           p.dir = desired;
-          p.squash = 1.14;
+          p.squash = 1.12;
+        } else if (desired !== p.dir && alignedX && alignedY) {
+          if (isWalkable(st.walls, cx + DIRS[desired].dx, cy + DIRS[desired].dy, st.doors, false)) {
+            p.x = cx;
+            p.y = cy;
+            p.dir = desired;
+            p.squash = 1.14;
+          }
         }
+
+        const dVec = DIRS[p.dir];
+        const nextX = p.x + dVec.dx * p.speed * dt;
+        const nextY = p.y + dVec.dy * p.speed * dt;
+        const aheadC = dVec.dx > 0 ? Math.ceil(nextX - 0.01) : dVec.dx < 0 ? Math.floor(nextX + 0.01) : Math.round(nextX);
+        const aheadR = dVec.dy > 0 ? Math.ceil(nextY - 0.01) : dVec.dy < 0 ? Math.floor(nextY + 0.01) : Math.round(nextY);
+
+        if (isWalkable(st.walls, aheadC, aheadR, st.doors, false)) {
+          p.x = nextX;
+          p.y = nextY;
+          if (dVec.dx !== 0) p.y = Math.round(p.y);
+          if (dVec.dy !== 0) p.x = Math.round(p.x);
+        } else {
+          p.x = Math.round(p.x);
+          p.y = Math.round(p.y);
+        }
+
+        if (p.x < -0.45) p.x = COLS - 0.55;
+        if (p.x > COLS - 0.55) p.x = -0.45;
       }
-
-      const dVec = DIRS[p.dir];
-      const nextX = p.x + dVec.dx * p.speed * dt;
-      const nextY = p.y + dVec.dy * p.speed * dt;
-      const aheadC = dVec.dx > 0 ? Math.ceil(nextX - 0.01) : dVec.dx < 0 ? Math.floor(nextX + 0.01) : Math.round(nextX);
-      const aheadR = dVec.dy > 0 ? Math.ceil(nextY - 0.01) : dVec.dy < 0 ? Math.floor(nextY + 0.01) : Math.round(nextY);
-
-      if (isWalkable(st.walls, aheadC, aheadR, st.doors, false)) {
-        p.x = nextX;
-        p.y = nextY;
-        if (dVec.dx !== 0) p.y = Math.round(p.y);
-        if (dVec.dy !== 0) p.x = Math.round(p.x);
-      } else {
-        p.x = Math.round(p.x);
-        p.y = Math.round(p.y);
-      }
-
-      if (p.x < -0.45) p.x = COLS - 0.55;
-      if (p.x > COLS - 0.55) p.x = -0.45;
 
       const tileC = ((Math.round(p.x) % COLS) + COLS) % COLS;
       const tileR = Math.round(p.y);
@@ -1553,7 +1567,7 @@ export default function TrilhaDaLuzGame({
             powerLeft: Math.ceil(st.powerTimer),
             progressPct: Math.round((st.collectedCount / Math.max(1, st.totalCollectibles)) * 100),
             paused: false,
-            dir: st.player.dir,
+            dir: st.player.moving ? st.player.dir : '',
             liveMsg: st.liveMsg
           });
         }
