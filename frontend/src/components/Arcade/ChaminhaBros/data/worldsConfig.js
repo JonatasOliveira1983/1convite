@@ -28,14 +28,15 @@ export const WORLDS_CATALOG = [
   { id: 8, slug: 'sombra', name: 'Vale da Sombra', subtitle: 'Fortaleza final e resgate', bossName: 'Sombra Suprema', available: false, accent: '#EF4444' }
 ];
 
-// Mapa de Tabuleiro do Mundo 1 — Jardim do Éden (coordenadas em % para responsividade perfeita)
+// Mapa de Tabuleiro do Mundo 1 — Jardim do Éden
+// Coordenadas calibradas sobre a arte ilustrada (chaminha-bros-mapa-m1.jpg)
 export const WORLD1_MAP_NODES = [
   {
     id: 'start',
     label: 'INÍCIO',
     type: 'start',
-    x: 10,
-    y: 78,
+    x: 8.5,
+    y: 84,
     neighbors: ['1-1']
   },
   {
@@ -45,7 +46,7 @@ export const WORLD1_MAP_NODES = [
     type: 'level',
     levelId: '1-1',
     x: 24,
-    y: 78,
+    y: 74,
     neighbors: ['start', 'tent-1', '1-2']
   },
   {
@@ -53,8 +54,8 @@ export const WORLD1_MAP_NODES = [
     label: 'TENDA',
     title: 'Tenda da Sabedoria',
     type: 'tent',
-    x: 24,
-    y: 44,
+    x: 25.5,
+    y: 34,
     neighbors: ['1-1'],
     requires: ['1-1']
   },
@@ -64,8 +65,8 @@ export const WORLD1_MAP_NODES = [
     title: 'Riacho das Águas',
     type: 'level',
     levelId: '1-2',
-    x: 43,
-    y: 66,
+    x: 45,
+    y: 55,
     neighbors: ['1-1', 'panel-1', '1-3'],
     requires: ['1-1']
   },
@@ -74,8 +75,8 @@ export const WORLD1_MAP_NODES = [
     label: 'BÔNUS',
     title: 'Painel de Talentos',
     type: 'bonus',
-    x: 43,
-    y: 35,
+    x: 54.5,
+    y: 67,
     neighbors: ['1-2'],
     requires: ['1-2']
   },
@@ -85,8 +86,8 @@ export const WORLD1_MAP_NODES = [
     title: 'Pomar Dourado',
     type: 'level',
     levelId: '1-3',
-    x: 59,
-    y: 76,
+    x: 54.5,
+    y: 80,
     neighbors: ['1-2', 'fort-1'],
     requires: ['1-2']
   },
@@ -96,8 +97,8 @@ export const WORLD1_MAP_NODES = [
     title: 'Muro do Sentinela',
     type: 'fortress',
     levelId: 'fort-1',
-    x: 62,
-    y: 44,
+    x: 58,
+    y: 25,
     neighbors: ['1-3', '1-4'],
     requires: ['1-3']
   },
@@ -107,8 +108,8 @@ export const WORLD1_MAP_NODES = [
     title: 'Fronteira da Luz',
     type: 'level',
     levelId: '1-4',
-    x: 78,
-    y: 64,
+    x: 69.5,
+    y: 74,
     neighbors: ['fort-1', 'boss-1'],
     requires: ['fort-1']
   },
@@ -118,8 +119,8 @@ export const WORLD1_MAP_NODES = [
     title: 'Barca do Medo',
     type: 'airship',
     levelId: 'boss-1',
-    x: 88,
-    y: 34,
+    x: 86,
+    y: 24,
     neighbors: ['1-4'],
     requires: ['1-4']
   }

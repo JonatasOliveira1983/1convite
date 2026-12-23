@@ -38,12 +38,16 @@ export function createLevelSession(levelSpec, heroCfg, initialForm = 'small', pW
   const enemies = levelSpec.enemies.map((e) => {
     const isBoss = Boolean(e.isBoss);
     const w = e.type === 'sentinela' ? 46 : e.type === 'medo' ? 46 : e.type === 'pedra' ? 38 : 30;
-    const h = e.type === 'sentinela' ? 48 : e.type === 'medo' ? 50 : e.type === 'pedra' ? 40 : 30;
+    const h = e.type === 'sentinela' ? 48 : e.type === 'medo' ? 50 : e.type === 'pedra' ? 40 : e.type === 'planta' ? 38 : 30;
+    const pipeTopY = e.type === 'planta' ? e.y * TILE : null;
+    const startY = e.type === 'planta' ? pipeTopY + 4 : e.y * TILE + (TILE - h);
     return {
       ...e,
       x: e.x * TILE,
-      y: e.y * TILE + (TILE - h),
-      baseY: e.y * TILE + (TILE - h),
+      y: startY,
+      baseY: startY,
+      pipeTopY,
+      plantState: e.type === 'planta' ? 'hidden' : null,
       w,
       h,
       vx: e.type === 'planta' || e.type === 'pedra' ? 0 : -65,
@@ -56,7 +60,7 @@ export function createLevelSession(levelSpec, heroCfg, initialForm = 'small', pW
       hp: e.hp || 1,
       maxHp: e.hp || 1,
       hurtTimer: 0,
-      aiTimer: 0,
+      aiTimer: e.type === 'planta' ? 0.6 : 0,
       slamState: 'idle'
     };
   });
@@ -420,7 +424,23 @@ export function stepLevelSession(state, input, dtRaw, viewWidth = 640) {
     }
   }
 
+  const wasOnGround = p.onGround;
   moveAndCollide(state, p, dt, true);
+
+  // Poeira/faíscas nos pés ao aterrissar ou correr (dá peso e vida à animação!)
+  if (!wasOnGround && p.onGround) {
+    addParticle(state, p.x + p.w / 2, p.y + p.h, '#fef3c7', 5);
+  } else if (p.onGround && Math.abs(p.vx) > 130 && Math.random() < dt * 14) {
+    state.particles.push({
+      x: p.x + (p.facing > 0 ? 4 : p.w - 4),
+      y: p.y + p.h - 2,
+      vx: -p.facing * (35 + Math.random() * 30),
+      vy: -25 - Math.random() * 25,
+      life: 0.28,
+      color: '#fef08a',
+      size: 2.8
+    });
+  }
 
   // Checa tiles especiais (Moedas, Trampolins, Portal da Luz)
   const pTilesL = Math.floor(p.x / TILE);
@@ -566,8 +586,39 @@ export function stepLevelSession(state, input, dtRaw, viewWidth = 640) {
     if (Math.abs(en.x - p.x) > viewWidth * 1.15 && !en.isBoss) continue;
 
     if (en.type === 'planta') {
-      en.aiTimer += dt;
-      en.y = en.baseY + Math.sin(en.aiTimer * 2.2) * 20;
+      // Ciclo real estilo SMB3: escondida dentro do cano -> sobe -> pausa no topo -> desce e some!
+      const topY = en.pipeTopY - en.h + 2;
+      const hiddenY = en.pipeTopY + 4;
+      const playerTooClose = Math.abs(p.x + p.w / 2 - (en.x + en.w / 2)) < 48;
+
+      if (en.plantState === 'hidden') {
+        en.y = hiddenY;
+        en.aiTimer -= dt;
+        if (en.aiTimer <= 0 && !playerTooClose) {
+          en.plantState = 'rising';
+        }
+      } else if (en.plantState === 'rising') {
+        en.y -= 52 * dt;
+        if (en.y <= topY) {
+          en.y = topY;
+          en.plantState = 'shown';
+          en.aiTimer = 1.15;
+        }
+      } else if (en.plantState === 'shown') {
+        en.aiTimer -= dt;
+        if (en.aiTimer <= 0) {
+          en.plantState = 'lowering';
+        }
+      } else if (en.plantState === 'lowering') {
+        en.y += 52 * dt;
+        if (en.y >= hiddenY) {
+          en.y = hiddenY;
+          en.plantState = 'hidden';
+          en.aiTimer = 1.5;
+        }
+      }
+      // Sem hitbox quando 100% escondida dentro do cano
+      if (en.plantState === 'hidden') continue;
     } else if (en.type === 'pedra') {
       if (en.slamState === 'idle' && Math.abs(p.x - en.x) < 75 && p.y > en.y) {
         en.slamState = 'falling';
@@ -749,13 +800,30 @@ export function renderLevelSession(ctx, state, viewW, viewH) {
   ctx.save();
   ctx.translate(-Math.floor(state.camX), 0);
 
-  // Frustum culling: desenha apenas tiles visíveis na câmera
+  // Frustum culling: 1) tiles de fundo (exceto tubos) -> 2) Plantas de Espinho (com clip na boca) -> 3) Tubos na frente!
+  const PIPE_CHARS = new Set(['T', 't', 'p', 'q']);
   const startCol = Math.max(0, Math.floor(state.camX / TILE) - 1);
   const endCol = Math.min(state.spec.width - 1, Math.ceil((state.camX + viewW) / TILE) + 1);
+
   for (let ty = 0; ty < state.spec.height; ty++) {
     for (let tx = startCol; tx <= endCol; tx++) {
       const ch = state.grid[ty][tx];
-      if (ch !== '.') {
+      if (ch !== '.' && !PIPE_CHARS.has(ch)) {
+        drawTile(ctx, ch, tx * TILE, ty * TILE, state.spec.theme, state.time);
+      }
+    }
+  }
+
+  // Plantas de Espinho atrás da boca dos tubos (somem 100% dentro do cano!)
+  for (const en of state.enemies) {
+    if (en.type === 'planta') drawEnemy(ctx, en, state.time);
+  }
+
+  // Tubos desenhados na frente das Plantas
+  for (let ty = 0; ty < state.spec.height; ty++) {
+    for (let tx = startCol; tx <= endCol; tx++) {
+      const ch = state.grid[ty][tx];
+      if (PIPE_CHARS.has(ch)) {
         drawTile(ctx, ch, tx * TILE, ty * TILE, state.spec.theme, state.time);
       }
     }
@@ -766,9 +834,9 @@ export function renderLevelSession(ctx, state, viewW, viewH) {
     drawPickup(ctx, item, state.time);
   }
 
-  // Inimigos e Chefes
+  // Demais Inimigos e Chefes
   for (const en of state.enemies) {
-    drawEnemy(ctx, en, state.time);
+    if (en.type !== 'planta') drawEnemy(ctx, en, state.time);
   }
 
   // Herói

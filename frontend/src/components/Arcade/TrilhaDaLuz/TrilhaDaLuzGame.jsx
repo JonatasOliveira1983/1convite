@@ -32,6 +32,7 @@ import {
 } from './trilhaAudio';
 import { drawChaminhaHD, drawChaminhaDefeat, drawGhostHD, drawBiblePowerUpHD, drawFruitHD } from './trilhaSprites';
 import { playTap, isArcadeMuted, setArcadeMuted } from '../arcadeSounds';
+import { ReinoGamesLogo } from '../ReinoGamesLogo';
 import trophyArcadeImg from '../../../assets/arcade/trophy-arcade.jpg';
 import trilhaLuzBannerImg from '../../../assets/arcade/trilha-luz-banner.jpg';
 import trilhaLuzPosterImg from '../../../assets/arcade/trilha-luz-poster.jpg';
@@ -2562,8 +2563,11 @@ export default function TrilhaDaLuzGame({
             )}
           </div>
 
-          {/* Rodapé 100% Limpo: Disco Contínuo Slide-Ring + Swipe OU Joystick Flutuante */}
-          <div className="tl-console-deck">
+          {/* Rodapé 100% Limpo: Disco Contínuo Slide-Ring + Selo REINO GAMES no topo central */}
+          <div className="tl-console-deck" style={{ paddingTop: 32 }}>
+            <div style={{ position: 'absolute', top: 6, left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none', opacity: 0.92, zIndex: 2 }}>
+              <ReinoGamesLogo size={52} />
+            </div>
             {controlMode === 'dpad' ? (
               <div
                 className="tl-ring-zone"

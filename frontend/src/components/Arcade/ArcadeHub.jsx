@@ -39,6 +39,7 @@ import trilhaLuzBannerImg from '../../assets/arcade/trilha-luz-banner.jpg';
 import chaminhaBrosBannerImg from '../../assets/arcade/chaminha-bros-banner.jpg';
 import TrilhaDaLuzGame from './TrilhaDaLuz/TrilhaDaLuzGame';
 import ChaminhaBrosGame from './ChaminhaBros/ChaminhaBrosGame';
+import { ReinoGamesLogo } from './ReinoGamesLogo';
 
 // ── Ícones SVG padronizados (100% SVG, sem emojis) ──
 function StarIcon({ filled = true, size = 16 }) {
@@ -654,6 +655,11 @@ export default function ArcadeHub({
               </div>
             </div>
             <span className="arcade-daily-tag">{dailyDone ? 'FEITO' : '+20'}</span>
+          </div>
+
+          {/* Cabeçalho Oficial REINO GAMES (todos os jogos do 1Convite) */}
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+            <ReinoGamesLogo size={96} />
           </div>
 
           {/* Jogo Destaque NOVO: CHAMINHA BROS. */}

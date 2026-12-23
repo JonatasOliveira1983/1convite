@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { HEROES, HERO_LIST, HERO_FORMS, ITEMS_CATALOG, TENT_REWARD_POOL } from './data/itemsConfig';
-import { WORLDS_CATALOG, WORLD1_MAP_NODES, WORLD1_MAP_EDGES } from './data/worldsConfig';
+import { WORLDS_CATALOG, WORLD1_MAP_NODES } from './data/worldsConfig';
 import { WORLD1_LEVELS } from './data/world1Levels';
 import { createLevelSession, stepLevelSession, renderLevelSession } from './engine/levelEngine';
+import { preloadAllSprites } from './engine/spriteBank';
 import {
   loadBrosSave,
   persistBrosSave,
@@ -12,7 +13,18 @@ import {
 } from './chaminhaBrosProgress';
 import { startBrosMusic, stopBrosMusic, sfxChestOpen, sfxCoin, sfxPowerUpGet } from './chaminhaBrosAudio';
 import { isArcadeMuted, setArcadeMuted, playTap } from '../arcadeSounds';
+import { ReinoGamesLogo } from '../ReinoGamesLogo';
+import mapWorld1Img from '../../../assets/arcade/chaminha-bros-mapa-m1.jpg';
+import avatarChaminhaImg from '../../../assets/arcade/cb-avatar-chaminha.jpg';
+import avatarBrasinhaImg from '../../../assets/arcade/cb-avatar-brasinha.jpg';
+import avatarLiviaImg from '../../../assets/arcade/cb-avatar-livia.jpg';
 import './ChaminhaBros.css';
+
+const HERO_AVATARS = {
+  chaminha: avatarChaminhaImg,
+  brasinha: avatarBrasinhaImg,
+  livia: avatarLiviaImg
+};
 
 // ── Ícones 100% SVG (zero emojis na UI) ──
 const BackIcon = () => (
@@ -33,7 +45,7 @@ const SoundIcon = ({ muted }) => (
 );
 
 const TrophyIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
     <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
     <path d="M4 22h16" />
@@ -58,6 +70,19 @@ const HeartIcon = () => (
   </svg>
 );
 
+const LockIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
+
 const BONUS_SYMBOLS = ['Pão da Vida', 'Asas de Águia', 'Coroa da Luz'];
 
 export default function ChaminhaBrosGame({
@@ -76,8 +101,10 @@ export default function ChaminhaBrosGame({
   const [muted, setMuted] = useState(() => isArcadeMuted());
   const [toastMsg, setToastMsg] = useState('');
 
-  // Estados do Gameplay HUD
+  // Estados do Gameplay HUD & Controles Visuais (Slide-Ring + A/B)
   const [hud, setHud] = useState({ score: 0, coins: 0, timeLeft: 240, form: 'small', pMeter: 0, status: 'playing' });
+  const [activeDir, setActiveDir] = useState(null); // 'left' | 'right' | 'down' | 'up' | null
+  const [btnPressed, setBtnPressed] = useState({ jump: false, action: false });
   const [stageReward, setStageReward] = useState(null);
 
   // Estados da Tenda & Minigame & Ranking
@@ -88,6 +115,7 @@ export default function ChaminhaBrosGame({
   const [rankingLoading, setRankingLoading] = useState(false);
 
   const canvasRef = useRef(null);
+  const ringZoneRef = useRef(null);
   const sessionRef = useRef(null);
   const inputRef = useRef({ left: false, right: false, down: false, jump: false, action: false });
   const rafRef = useRef(null);
@@ -108,8 +136,9 @@ export default function ChaminhaBrosGame({
     [userEmail]
   );
 
-  // Sincroniza save da nuvem ao abrir o jogo
+  // Sincroniza save da nuvem e pré-carrega os 35 sprites reais ao abrir o jogo
   useEffect(() => {
+    preloadAllSprites();
     let active = true;
     syncBrosSaveFromCloud(userEmail).then((merged) => {
       if (active && merged) {
@@ -248,7 +277,85 @@ export default function ChaminhaBrosGame({
     setScreen('playing');
   };
 
-  // Loop 60 FPS do Canvas durante 'playing'
+  // ── Disco Direcional Contínuo Slide-Ring (padrão Trilha da Luz!) ──
+  const updateRingDirection = (clientX, clientY) => {
+    const el = ringZoneRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 14) {
+      inputRef.current.left = false;
+      inputRef.current.right = false;
+      inputRef.current.down = false;
+      setActiveDir(null);
+      return;
+    }
+
+    if (Math.abs(dx) >= Math.abs(dy) * 0.85) {
+      const isRight = dx > 0;
+      inputRef.current.left = !isRight;
+      inputRef.current.right = isRight;
+      inputRef.current.down = false;
+      setActiveDir(isRight ? 'right' : 'left');
+    } else if (dy > 0) {
+      inputRef.current.left = false;
+      inputRef.current.right = false;
+      inputRef.current.down = true;
+      setActiveDir('down');
+    } else {
+      // Cima no disco também auxilia em pulo suave
+      inputRef.current.left = dx < -18;
+      inputRef.current.right = dx > 18;
+      inputRef.current.down = false;
+      setActiveDir('up');
+    }
+  };
+
+  const handleRingDown = (e) => {
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+    updateRingDirection(e.clientX, e.clientY);
+  };
+
+  const handleRingMove = (e) => {
+    if (e.buttons === 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    updateRingDirection(e.clientX, e.clientY);
+  };
+
+  const handleRingUp = (e) => {
+    e.preventDefault();
+    inputRef.current.left = false;
+    inputRef.current.right = false;
+    inputRef.current.down = false;
+    setActiveDir(null);
+  };
+
+  const bindActionBtn = (key) => ({
+    onPointerDown: (e) => {
+      e.preventDefault();
+      inputRef.current[key] = true;
+      setBtnPressed((prev) => ({ ...prev, [key]: true }));
+    },
+    onPointerUp: (e) => {
+      e.preventDefault();
+      inputRef.current[key] = false;
+      setBtnPressed((prev) => ({ ...prev, [key]: false }));
+    },
+    onPointerLeave: () => {
+      inputRef.current[key] = false;
+      setBtnPressed((prev) => ({ ...prev, [key]: false }));
+    },
+    onPointerCancel: () => {
+      inputRef.current[key] = false;
+      setBtnPressed((prev) => ({ ...prev, [key]: false }));
+    }
+  });
+
+  // Loop 60 FPS do Canvas durante 'playing' (com viewport ampliado no mobile!)
   useEffect(() => {
     if (screen !== 'playing') return;
 
@@ -268,6 +375,8 @@ export default function ChaminhaBrosGame({
     const upFn = handleKey(false);
     const clearInputs = () => {
       inputRef.current = { left: false, right: false, down: false, jump: false, action: false };
+      setActiveDir(null);
+      setBtnPressed({ jump: false, action: false });
     };
 
     window.addEventListener('keydown', downFn, { passive: false });
@@ -284,8 +393,13 @@ export default function ChaminhaBrosGame({
       const canvas = canvasRef.current;
       const session = sessionRef.current;
       if (canvas && session) {
-        const viewW = 640;
-        const viewH = 504;
+        // Sincroniza exatamente com o tamanho real da moldura -> ZERO faixa preta!
+        const parent = canvas.parentElement;
+        const rect = parent ? parent.getBoundingClientRect() : canvas.getBoundingClientRect();
+        const viewH = 504; // 14 tiles * 36px exatos
+        const aspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1.0;
+        const viewW = Math.max(280, Math.min(820, Math.round(viewH * aspect)));
+
         if (canvas.width !== viewW || canvas.height !== viewH) {
           canvas.width = viewW;
           canvas.height = viewH;
@@ -338,8 +452,8 @@ export default function ChaminhaBrosGame({
       }
 
       const isWorld1Boss = levelId === 'boss-1';
-      let nextTotalScore = save.totalScore + session.score;
-      let nextCleared = Array.from(new Set([...(save.clearedNodes || []), levelId]));
+      const nextTotalScore = save.totalScore + session.score;
+      const nextCleared = Array.from(new Set([...(save.clearedNodes || []), levelId]));
 
       updateSave((prev) => ({
         ...prev,
@@ -398,7 +512,7 @@ export default function ChaminhaBrosGame({
     }));
   };
 
-  // Jogar Painel de Talentos (3 rolos estilo Spade Panel)
+  // Jogar Painel de Talentos
   const handleStopReel = (idx) => {
     if (bonusReels[idx] !== null) return;
     sfxCoin();
@@ -434,78 +548,64 @@ export default function ChaminhaBrosGame({
     setRankingLoading(false);
   };
 
-  const bindTouch = (key) => ({
-    onPointerDown: (e) => {
-      e.preventDefault();
-      inputRef.current[key] = true;
-    },
-    onPointerUp: (e) => {
-      e.preventDefault();
-      inputRef.current[key] = false;
-    },
-    onPointerLeave: () => {
-      inputRef.current[key] = false;
-    },
-    onPointerCancel: () => {
-      inputRef.current[key] = false;
-    }
-  });
-
   const selectedNode = WORLD1_MAP_NODES.find((n) => n.id === selectedNodeId) || WORLD1_MAP_NODES[1];
   const currentHero = HEROES[save.selectedHero] || HEROES.chaminha;
+  const currentHeroAvatar = HERO_AVATARS[currentHero.id] || avatarChaminhaImg;
 
   return (
-    <div className={`cb-shell ${darkMode ? 'dark' : ''}`}>
-      {/* Barra Superior */}
-      <div className="cb-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            className="cb-btn-ghost"
-            onClick={() => {
-              playTap();
-              if (screen === 'playing' || screen === 'tent' || screen === 'bonus' || screen === 'letter' || screen === 'ranking') {
-                setScreen('overworld');
-              } else if (onBack) {
-                stopBrosMusic();
-                onBack();
-              }
-            }}
-          >
-            <BackIcon />
-            {screen === 'overworld' ? 'Arcade' : 'Mapa'}
-          </button>
-          <strong style={{ fontSize: '0.96rem', letterSpacing: '-0.01em' }}>Chaminha Bros.</strong>
-        </div>
+    <div className={`cb-shell ${darkMode ? 'dark' : ''} ${screen === 'playing' ? 'playing-mode' : ''}`}>
+      {/* Barra Superior (oculta durante o gameplay para dar 100% de espaço à tela!) */}
+      {screen !== 'playing' && (
+        <div className="cb-topbar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="cb-btn-ghost"
+              onClick={() => {
+                playTap();
+                if (screen !== 'overworld') {
+                  setScreen('overworld');
+                } else if (onBack) {
+                  stopBrosMusic();
+                  onBack();
+                }
+              }}
+            >
+              <BackIcon />
+              {screen === 'overworld' ? 'Arcade' : 'Mapa'}
+            </button>
+            <strong style={{ fontSize: '0.94rem', letterSpacing: '-0.01em' }}>Chaminha Bros.</strong>
+          </div>
 
-        <div className="cb-stats-strip">
-          <span className="cb-pill">
-            <HeartIcon /> {save.lives}
-          </span>
-          <span className="cb-pill emerald">
-            {ChaminhaCoin ? <ChaminhaCoin size={16} /> : null}
-            {userCoins}
-          </span>
-          <button type="button" className="cb-btn-ghost" onClick={openRanking} title="Ranking Online">
-            <TrophyIcon />
-            Ranking
-          </button>
-          <button type="button" className="cb-btn-ghost" onClick={toggleMute} aria-label="Alternar som">
-            <SoundIcon muted={muted} />
-          </button>
+          <div className="cb-stats-strip">
+            <span className="cb-pill">
+              <HeartIcon /> {save.lives}
+            </span>
+            <span className="cb-pill emerald">
+              {ChaminhaCoin ? <ChaminhaCoin size={15} /> : null}
+              {userCoins}
+            </span>
+            <button type="button" className="cb-btn-ghost" onClick={openRanking} title="Ranking Online">
+              <TrophyIcon />
+              Ranking
+            </button>
+            <button type="button" className="cb-btn-ghost" onClick={toggleMute} aria-label="Alternar som">
+              <SoundIcon muted={muted} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {toastMsg && (
         <div
           style={{
-            marginBottom: 10,
-            padding: '9px 14px',
+            marginBottom: 8,
+            padding: '8px 12px',
             borderRadius: 12,
             background: '#10b981',
             color: '#fff',
             fontWeight: 800,
-            fontSize: '0.82rem',
+            fontSize: '0.8rem',
             textAlign: 'center'
           }}
         >
@@ -513,10 +613,10 @@ export default function ChaminhaBrosGame({
         </div>
       )}
 
-      {/* ════════════ TELA 1: MAPA DE TABULEIRO (OVERWORLD MUNDO 1) ════════════ */}
+      {/* ════════════ TELA 1: MAPA ILUSTRADO DO MUNDO 1 ════════════ */}
       {screen === 'overworld' && (
         <>
-          {/* Seleção dos 3 Heróis Jogáveis */}
+          {/* Seletor Compacto dos 3 Heróis com Avatares Oficiais */}
           <div className="cb-hero-selector">
             {HERO_LIST.map((h) => (
               <button
@@ -528,70 +628,66 @@ export default function ChaminhaBrosGame({
                   updateSave((prev) => ({ ...prev, selectedHero: h.id }));
                 }}
               >
-                <span className="cb-hero-name">
-                  <span className="cb-hero-dot" style={{ background: h.color }} />
-                  {h.name}
-                </span>
+                <img src={HERO_AVATARS[h.id]} alt={h.name} className="cb-hero-avatar" />
+                <span className="cb-hero-name">{h.name}</span>
                 <span className="cb-hero-trait">{h.trait}</span>
               </button>
             ))}
           </div>
 
-          {/* Tabuleiro do Mundo 1 — Jardim do Éden */}
+          {/* Mapa Ilustrado do Jardim do Éden */}
           <div className="cb-board-card">
             <div className="cb-board-header">
               <div>
-                <div style={{ fontSize: '0.72rem', opacity: 0.85, fontWeight: 700 }}>MUNDO 1 DE 8</div>
-                <strong style={{ fontSize: '1.02rem' }}>Jardim do Éden</strong>
+                <div style={{ fontSize: '0.68rem', opacity: 0.82, fontWeight: 700, letterSpacing: '0.04em' }}>MUNDO 1 DE 8</div>
+                <strong style={{ fontSize: '0.98rem' }}>Jardim do Éden</strong>
               </div>
-              <div style={{ textAlign: 'right', fontSize: '0.76rem' }}>
+              <div style={{ textAlign: 'right', fontSize: '0.74rem' }}>
                 <div>Pontos: <strong>{save.totalScore}</strong></div>
                 <div>Forma: <strong>{HERO_FORMS[save.equippedStartForm || 'small']?.name}</strong></div>
               </div>
             </div>
 
             <div className="cb-board-stage">
-              {/* Caminhos SVG conectando os nós */}
-              <svg className="cb-board-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-                {WORLD1_MAP_EDGES.map(([aId, bId]) => {
-                  const a = WORLD1_MAP_NODES.find((n) => n.id === aId);
-                  const b = WORLD1_MAP_NODES.find((n) => n.id === bId);
-                  if (!a || !b) return null;
-                  const unlocked = isNodeUnlocked(b);
-                  return (
-                    <line
-                      key={`${aId}-${bId}`}
-                      x1={a.x}
-                      y1={a.y}
-                      x2={b.x}
-                      y2={b.y}
-                      stroke={unlocked ? '#fef08a' : 'rgba(15,23,42,0.35)'}
-                      strokeWidth="2.4"
-                      strokeDasharray={unlocked ? undefined : '2.5 2.5'}
-                      strokeLinecap="round"
-                    />
-                  );
-                })}
-              </svg>
+              <img src={mapWorld1Img} alt="Mapa do Mundo 1 — Jardim do Éden" className="cb-map-bg-img" />
 
-              {/* Nós interativos do mapa */}
-              {WORLD1_MAP_NODES.map((node) => {
+              {WORLD1_MAP_NODES.filter((n) => n.type !== 'start').map((node) => {
                 const unlocked = isNodeUnlocked(node);
-                const cleared = (save.clearedNodes || []).includes(node.id) || (save.usedTents || []).includes(node.id) || (save.usedPanels || []).includes(node.id);
+                const cleared =
+                  (save.clearedNodes || []).includes(node.id) ||
+                  (save.usedTents || []).includes(node.id) ||
+                  (save.usedPanels || []).includes(node.id);
                 const isSelected = selectedNodeId === node.id;
+
                 return (
                   <button
                     key={node.id}
                     type="button"
-                    disabled={!unlocked || node.type === 'start'}
-                    className={`cb-node-btn ${node.type} ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''} ${isSelected ? 'selected' : ''}`}
+                    disabled={!unlocked}
+                    aria-label={node.title || node.label}
+                    title={node.title || node.label}
+                    className={`cb-map-pin ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''} ${isSelected ? 'selected' : ''}`}
                     style={{ left: `${node.x}%`, top: `${node.y}%` }}
                     onClick={() => {
                       playTap();
-                      setSelectedNodeId(node.id);
+                      if (isSelected) {
+                        handleEnterNode(node);
+                      } else {
+                        setSelectedNodeId(node.id);
+                      }
                     }}
                   >
-                    <span>{node.label}</span>
+                    {isSelected ? (
+                      <img src={currentHeroAvatar} alt={currentHero.name} className="cb-map-pin-avatar" />
+                    ) : !unlocked ? (
+                      <LockIcon />
+                    ) : cleared ? (
+                      <CheckIcon />
+                    ) : (
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                        <polygon points="6 4 20 12 6 20 6 4" />
+                      </svg>
+                    )}
                   </button>
                 );
               })}
@@ -599,10 +695,10 @@ export default function ChaminhaBrosGame({
 
             <div className="cb-node-actionbar">
               <div>
-                <div style={{ fontSize: '0.72rem', opacity: 0.78 }}>
-                  Jogando com {currentHero.name} {save.pWingActive ? '• Asa Plena Ativa' : ''}
+                <div style={{ fontSize: '0.7rem', opacity: 0.78 }}>
+                  {currentHero.name} {save.pWingActive ? '• Asa Plena Ativa' : ''}
                 </div>
-                <strong style={{ fontSize: '0.96rem' }}>{selectedNode?.title || 'Colinas da Manhã'}</strong>
+                <strong style={{ fontSize: '0.94rem' }}>{selectedNode?.title || 'Colinas da Manhã'}</strong>
               </div>
               <button
                 type="button"
@@ -610,7 +706,7 @@ export default function ChaminhaBrosGame({
                 disabled={!selectedNode || !isNodeUnlocked(selectedNode) || selectedNode.type === 'start'}
                 onClick={() => handleEnterNode(selectedNode)}
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
                   <polygon points="5 3 19 12 5 21 5 3" />
                 </svg>
                 JOGAR {selectedNode?.label}
@@ -618,15 +714,15 @@ export default function ChaminhaBrosGame({
             </div>
           </div>
 
-          {/* Inventário do Mapa (Power-Ups & Itens) */}
+          {/* Inventário do Mapa */}
           <div className="cb-inventory-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: '0.86rem' }}>Inventário de Poderes (clique para equipar)</strong>
-              <span style={{ fontSize: '0.74rem', opacity: 0.75 }}>{save.inventory.length} item(ns)</span>
+              <strong style={{ fontSize: '0.82rem' }}>Inventário de Poderes (toque para equipar)</strong>
+              <span style={{ fontSize: '0.72rem', opacity: 0.75 }}>{save.inventory.length} item(ns)</span>
             </div>
             <div className="cb-inventory-grid">
               {save.inventory.length === 0 ? (
-                <span style={{ fontSize: '0.78rem', opacity: 0.7 }}>
+                <span style={{ fontSize: '0.76rem', opacity: 0.7 }}>
                   Visite a Tenda da Sabedoria no mapa para ganhar novos poderes!
                 </span>
               ) : (
@@ -661,26 +757,45 @@ export default function ChaminhaBrosGame({
         </>
       )}
 
-      {/* ════════════ TELA 2: GAMEPLAY CANVAS 2D HD ════════════ */}
+      {/* ════════════ TELA 2: GAMEPLAY IMERSIVO + CONSOLE ARCADE DECK ════════════ */}
       {screen === 'playing' && (
         <div className="cb-play-wrap">
+          {/* HUD Único Compacto */}
           <div className="cb-hud">
-            <span>{currentHero.name} • {HERO_FORMS[hud.form]?.name || 'Pequeno'}</span>
-            <span className="cb-pmeter">
-              FÉ
-              <span className="cb-pmeter-bar">
-                <span className="cb-pmeter-fill" style={{ width: `${Math.round(hud.pMeter * 100)}%` }} />
+            <div className="cb-hud-left">
+              <button
+                type="button"
+                className="cb-hud-iconbtn"
+                aria-label="Voltar ao Mapa"
+                onClick={() => {
+                  playTap();
+                  setScreen('overworld');
+                }}
+              >
+                <BackIcon />
+              </button>
+              <span>{currentHero.name} • {HERO_FORMS[hud.form]?.name || 'Pequeno'}</span>
+            </div>
+
+            <div className="cb-hud-right">
+              <span className="cb-pmeter">
+                FÉ
+                <span className="cb-pmeter-bar">
+                  <span className="cb-pmeter-fill" style={{ width: `${Math.round(hud.pMeter * 100)}%` }} />
+                </span>
               </span>
-            </span>
-            <span>MOEDAS: {hud.coins}</span>
-            <span>PTS: {hud.score}</span>
-            <span>TEMPO: {hud.timeLeft}s</span>
+              <span style={{ color: '#fde047' }}>{hud.score}</span>
+              <span>{hud.timeLeft}s</span>
+              <button type="button" className="cb-hud-iconbtn" onClick={toggleMute} aria-label="Alternar som">
+                <SoundIcon muted={muted} />
+              </button>
+            </div>
           </div>
 
+          {/* Canvas Grande & Responsivo */}
           <div className="cb-canvas-frame">
             <canvas ref={canvasRef} className="cb-canvas" />
 
-            {/* Overlay de Vitória ou Derrota */}
             {stageReward && (
               <div className="cb-overlay">
                 <div className="cb-modal-card">
@@ -723,45 +838,83 @@ export default function ChaminhaBrosGame({
             )}
           </div>
 
-          {/* Controles Mobile-First (Touch) + Dica Teclado */}
-          <div className="cb-touch-controls">
-            <div className="cb-dpad">
-              <button type="button" className="cb-pad-btn" aria-label="Esquerda" {...bindTouch('left')}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8">
-                  <path d="m15 18-6-6 6-6" />
+          {/* Console Arcade Deck (Disco Slide-Ring Trilha da Luz + Botões A/B Ergonômicos) */}
+          <div className="cb-console-deck">
+            <div
+              ref={ringZoneRef}
+              className="cb-ring-zone"
+              onPointerDown={handleRingDown}
+              onPointerMove={handleRingMove}
+              onPointerUp={handleRingUp}
+              onPointerCancel={handleRingUp}
+              aria-label="Disco Direcional Contínuo"
+            >
+              <div className="cb-ring-disc">
+                <svg viewBox="0 0 200 200" width="100%" height="100%">
+                  <defs>
+                    <linearGradient id="cbWedgeGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#fde047" />
+                      <stop offset="100%" stopColor="#f97316" />
+                    </linearGradient>
+                    <radialGradient id="cbCoreGrad" cx="38%" cy="32%" r="70%">
+                      <stop offset="0%" stopColor="#fef08a" />
+                      <stop offset="55%" stopColor="#f97316" />
+                      <stop offset="100%" stopColor="#c2410c" />
+                    </radialGradient>
+                  </defs>
+
+                  <path d="M 100 100 L 32.1 32.1 A 96 96 0 0 1 167.9 32.1 Z" className={`cb-ring-wedge ${activeDir === 'up' ? 'active' : ''}`} />
+                  <path d="M 100 100 L 167.9 32.1 A 96 96 0 0 1 167.9 167.9 Z" className={`cb-ring-wedge ${activeDir === 'right' ? 'active' : ''}`} />
+                  <path d="M 100 100 L 167.9 167.9 A 96 96 0 0 1 32.1 167.9 Z" className={`cb-ring-wedge ${activeDir === 'down' ? 'active' : ''}`} />
+                  <path d="M 100 100 L 32.1 167.9 A 96 96 0 0 1 32.1 32.1 Z" className={`cb-ring-wedge ${activeDir === 'left' ? 'active' : ''}`} />
+
+                  <polyline points="88 44 100 31 112 44" className="cb-ring-arrow" />
+                  <polyline points="156 88 169 100 156 112" className="cb-ring-arrow" />
+                  <polyline points="88 156 100 169 112 156" className="cb-ring-arrow" />
+                  <polyline points="44 88 31 100 44 112" className="cb-ring-arrow" />
+
+                  <circle cx="100" cy="100" r="28" fill="#0f172a" stroke="rgba(250,204,21,0.55)" strokeWidth="2.5" />
+                  <circle cx="100" cy="100" r="22" fill="url(#cbCoreGrad)" />
+                  <path
+                    d="M100 88c2.8 4.4 7 6.8 7 12.2a7 7 0 1 1-14 0c0-2.6 1.1-4.8 2.4-6.4.4 2 1.6 3.1 2.8 3.1-.5-3.4.3-6.4 1.8-8.9z"
+                    fill="#ffffff"
+                  />
                 </svg>
-              </button>
-              <button type="button" className="cb-pad-btn" aria-label="Agachar" {...bindTouch('down')}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-              <button type="button" className="cb-pad-btn" aria-label="Direita" {...bindTouch('right')}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </button>
+              </div>
             </div>
 
-            <div className="cb-action-btns">
-              <button type="button" className="cb-act-btn power" {...bindTouch('action')}>
+            {/* Logomarca REINO GAMES centralizada na parte superior do Console */}
+            <div className="cb-deck-brand">
+              <ReinoGamesLogo size={54} />
+            </div>
+
+            <div className="cb-action-cluster">
+              <button
+                type="button"
+                className={`cb-act-btn power ${btnPressed.action ? 'pressed' : ''}`}
+                {...bindActionBtn('action')}
+              >
                 <span>B</span>
-                <span style={{ fontSize: '0.62rem' }}>PODER</span>
+                <span style={{ fontSize: '0.62rem', opacity: 0.92 }}>PODER</span>
               </button>
-              <button type="button" className="cb-act-btn jump" {...bindTouch('jump')}>
+              <button
+                type="button"
+                className={`cb-act-btn jump ${btnPressed.jump ? 'pressed' : ''}`}
+                {...bindActionBtn('jump')}
+              >
                 <span>A</span>
-                <span style={{ fontSize: '0.62rem' }}>PULAR</span>
+                <span style={{ fontSize: '0.62rem', opacity: 0.92 }}>PULAR</span>
               </button>
             </div>
           </div>
 
-          <div style={{ textAlign: 'center', fontSize: '0.72rem', opacity: 0.7 }}>
+          <div className="cb-pc-hint">
             PC: Setas/WASD movem • Espaço/Z pula ou voa • Shift/X corre, dispara ou gira asas
           </div>
         </div>
       )}
 
-      {/* ════════════ TELA 3: TENDA DA SABEDORIA (3 BAÚS) ════════════ */}
+      {/* ════════════ TELA 3: TENDA DA SABEDORIA ════════════ */}
       {screen === 'tent' && (
         <div className="cb-modal-card" style={{ margin: '12px auto' }}>
           <h3 style={{ margin: '0 0 6px', color: '#facc15' }}>Tenda da Sabedoria</h3>
@@ -788,7 +941,7 @@ export default function ChaminhaBrosGame({
         </div>
       )}
 
-      {/* ════════════ TELA 4: PAINEL DE TALENTOS (MINIGAME) ════════════ */}
+      {/* ════════════ TELA 4: PAINEL DE TALENTOS ════════════ */}
       {screen === 'bonus' && (
         <div className="cb-modal-card" style={{ margin: '12px auto' }}>
           <h3 style={{ margin: '0 0 6px', color: '#c4b5fd' }}>Painel de Talentos</h3>
