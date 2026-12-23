@@ -8,6 +8,27 @@ import { getSprite } from './spriteBank';
 
 export const TILE = 36;
 
+// Direção natural (+1 = olha para direita, -1 = olha para esquerda) de cada sprite oficial
+const SPRITE_NATURAL_DIR = {
+  'chaminha:idle34': -1,
+  'chaminha:fly': -1,
+  'chaminha:run': 1,
+  'chaminha:jump': 1,
+  'brasinha:idle34': 1,
+  'brasinha:run': 1,
+  'brasinha:jump': 1,
+  'brasinha:fly': 1,
+  'livia:idle34': 1,
+  'livia:run': 1,
+  'livia:jump': 1,
+  'enemy:fagulha': 1,
+  'enemy:carapaca': -1,
+  'enemy:sentinela': -1,
+  'enemy:sentinela_spin': -1,
+  'enemy:medo': -1,
+  'enemy:medo_attack': -1
+};
+
 export function drawBackground(ctx, w, h, camX, theme, time) {
   const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
   if (theme === 'fortress') {
@@ -482,7 +503,9 @@ export function drawHero(ctx, player, heroCfg, time) {
     ctx.stroke();
   }
 
-  if (facing < 0) ctx.scale(-1, 1);
+  const desiredDir = facing >= 0 ? 1 : -1;
+  const naturalDir = SPRITE_NATURAL_DIR[spriteKey] ?? 1;
+  if (desiredDir !== naturalDir) ctx.scale(-1, 1);
 
   // Respiração orgânica contínua parado + passada elástica correndo + squash & stretch no pulo
   const breathWave = Math.sin(time * 4.2);
@@ -557,8 +580,12 @@ export function drawEnemy(ctx, enemy, time) {
     ctx.fill();
   }
 
-  if (enemy.vx > 0 && enemy.type !== 'pedra' && enemy.type !== 'planta') {
-    ctx.scale(-1, 1);
+  if (enemy.type !== 'pedra' && enemy.type !== 'planta' && !(enemy.type === 'carapaca' && enemy.inShell)) {
+    const enemyDir = enemy.vx > 0 ? 1 : -1;
+    const natDir = SPRITE_NATURAL_DIR[key] ?? -1;
+    if (enemyDir !== natDir) {
+      ctx.scale(-1, 1);
+    }
   }
 
   if (enemy.hurtTimer > 0 && Math.floor(time * 20) % 2 === 0) {

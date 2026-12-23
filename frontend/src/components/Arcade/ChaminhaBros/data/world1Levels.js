@@ -149,9 +149,9 @@ export const WORLD1_LEVELS = {
       { x: 75, y: 9, w: 5, tile: '=' }
     ],
     blocks: [
-      { x: 9, y: 8, tile: '?' },
+      { x: 9, y: 8, tile: 'P' },
       { x: 11, y: 8, tile: 'B' },
-      { x: 12, y: 8, tile: 'P' },
+      { x: 12, y: 8, tile: '?' },
       { x: 13, y: 8, tile: 'B' },
       { x: 14, y: 8, tile: '?' },
       { x: 24, y: 8, tile: 'B', w: 3 },
@@ -174,12 +174,13 @@ export const WORLD1_LEVELS = {
       { x: 76, y: 7, count: 3 }
     ],
     enemies: [
-      { type: 'fagulha', x: 15, y: 11 },
-      { type: 'fagulha', x: 23, y: 11 },
-      { type: 'carapaca', x: 34, y: 11 },
+      { type: 'fagulha', x: 14, y: 11 },
+      { type: 'planta', x: 18.5, y: 10 },
+      { type: 'carapaca', x: 23, y: 11 },
+      { type: 'fagulha', x: 34, y: 11 },
       { type: 'planta', x: 38.5, y: 9 },
-      { type: 'fagulha', x: 48, y: 11 },
-      { type: 'fagulha', x: 52, y: 11 },
+      { type: 'carapaca', x: 48, y: 11 },
+      { type: 'fagulha', x: 53, y: 11 },
       { type: 'carapaca', x: 63, y: 11 },
       { type: 'fagulha', x: 74, y: 11 }
     ],

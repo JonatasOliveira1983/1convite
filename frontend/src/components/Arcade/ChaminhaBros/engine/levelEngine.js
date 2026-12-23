@@ -50,7 +50,7 @@ export function createLevelSession(levelSpec, heroCfg, initialForm = 'small', pW
       plantState: e.type === 'planta' ? 'hidden' : null,
       w,
       h,
-      vx: e.type === 'planta' || e.type === 'pedra' ? 0 : -65,
+      vx: e.type === 'planta' || e.type === 'pedra' ? 0 : -52,
       vy: 0,
       alive: true,
       squishTimer: 0,
@@ -754,9 +754,10 @@ export function stepLevelSession(state, input, dtRaw, viewWidth = 640) {
         continue;
       }
 
-      const stomping = p.vy > 0 && p.y + p.h - p.vy * dt <= en.y + en.h * 0.55;
+      const stomping = p.vy >= -25 && p.y + p.h - Math.max(0, p.vy) * dt <= en.y + en.h * 0.72;
       if (stomping && en.type !== 'planta' && en.type !== 'pedra') {
-        p.vy = -380;
+        p.vy = -415;
+        p.invulnTimer = Math.max(p.invulnTimer, 0.18);
         if (en.isBoss) {
           damageBoss(state, en, 1);
         } else if (en.type === 'carapaca' && !en.inShell) {
