@@ -36,7 +36,9 @@ import coverKidsImg from '../../assets/arcade/cover-kids.jpg';
 import memoriaCardBackImg from '../../assets/arcade/memoria-card-back.jpg';
 import trophyArcadeImg from '../../assets/arcade/trophy-arcade.jpg';
 import trilhaLuzBannerImg from '../../assets/arcade/trilha-luz-banner.jpg';
+import chaminhaBrosBannerImg from '../../assets/arcade/chaminha-bros-banner.jpg';
 import TrilhaDaLuzGame from './TrilhaDaLuz/TrilhaDaLuzGame';
+import ChaminhaBrosGame from './ChaminhaBros/ChaminhaBrosGame';
 
 // ── Ícones SVG padronizados (100% SVG, sem emojis) ──
 function StarIcon({ filled = true, size = 16 }) {
@@ -654,6 +656,32 @@ export default function ArcadeHub({
             <span className="arcade-daily-tag">{dailyDone ? 'FEITO' : '+20'}</span>
           </div>
 
+          {/* Jogo Destaque NOVO: CHAMINHA BROS. */}
+          <button
+            type="button"
+            className="arcade-featured-card"
+            style={{
+              marginBottom: 12,
+              backgroundImage: `linear-gradient(95deg, rgba(15, 23, 42, 0.86) 0%, rgba(15, 23, 42, 0.45) 52%, rgba(15, 23, 42, 0.08) 100%), url(${chaminhaBrosBannerImg})`
+            }}
+            onClick={() => {
+              playTap();
+              setActiveGame('chaminha-bros');
+            }}
+          >
+            <div className="arcade-featured-info">
+              <span className="arcade-featured-pill">NOVO • 3 HERÓIS • MUNDO 1</span>
+              <h3 className="arcade-featured-title">Chaminha Bros.</h3>
+              <p className="arcade-featured-sub">Aventura de plataforma 2D HD com Chaminha, Brasinha e Princesa Lívia!</p>
+            </div>
+            <div className="arcade-featured-cta">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              JOGAR AGORA
+            </div>
+          </button>
+
           {/* Jogo Destaque em largura total: CHAMINHA: TRILHA DA LUZ */}
           <button
             type="button"
@@ -725,6 +753,19 @@ export default function ArcadeHub({
             })}
           </div>
         </>
+      )}
+
+      {/* ════════════ JOGO DESTAQUE NOVO: CHAMINHA BROS. ════════════ */}
+      {activeGame === 'chaminha-bros' && (
+        <ChaminhaBrosGame
+          darkMode={darkMode}
+          onBack={handleBackToLobby}
+          userCoins={userCoins}
+          setUserCoins={setUserCoins}
+          userEmail={userEmail}
+          userName={userName}
+          ChaminhaCoin={ChaminhaCoin}
+        />
       )}
 
       {/* ════════════ JOGO DESTAQUE: CHAMINHA: TRILHA DA LUZ ════════════ */}

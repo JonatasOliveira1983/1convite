@@ -525,6 +525,22 @@ async function ensureTables() {
       await client.query(`CREATE INDEX IF NOT EXISTS idx_trilha_scores_email ON tb_trilha_luz_scores (user_email)`);
       await client.query(`CREATE INDEX IF NOT EXISTS idx_trilha_scores_created ON tb_trilha_luz_scores (created_at)`);
 
+      // Tabela de Ranking do Arcade — Chaminha Bros.
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS tb_chaminha_bros_scores (
+          id TEXT PRIMARY KEY,
+          user_email TEXT NOT NULL,
+          player_name TEXT NOT NULL,
+          score INTEGER NOT NULL,
+          worlds_cleared INTEGER DEFAULT 0,
+          stages_cleared INTEGER DEFAULT 1,
+          hero TEXT DEFAULT 'chaminha',
+          created_at TEXT NOT NULL
+        )
+      `);
+      await client.query(`CREATE INDEX IF NOT EXISTS idx_bros_scores_score ON tb_chaminha_bros_scores (score DESC)`);
+      await client.query(`CREATE INDEX IF NOT EXISTS idx_bros_scores_email ON tb_chaminha_bros_scores (user_email)`);
+
       await client.query(`
         CREATE TABLE IF NOT EXISTS tb_trilha_luz_duels (
           code TEXT PRIMARY KEY,
@@ -4564,6 +4580,98 @@ app.get('/api/v1/arcade/trilha-luz/ranking', async (req, res) => {
     });
   } catch (err) {
     console.error('Erro em GET /arcade/trilha-luz/ranking:', err);
+    res.status(500).json({ success: false, message: 'Erro ao carregar ranking.' });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// ARCADE — CHAMINHA BROS. (Ranking Online)
+// ═══════════════════════════════════════════════════════════════════
+app.post('/api/v1/arcade/chaminha-bros/score', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const score = Math.floor(Number(body.score || 0));
+    const worldsCleared = Math.max(0, Math.min(8, Math.floor(Number(body.worldsCleared || 0))));
+    const stagesCleared = Math.max(0, Math.min(64, Math.floor(Number(body.stagesCleared || 1))));
+    const hero = ['chaminha', 'brasinha', 'livia'].includes(String(body.hero || '').toLowerCase())
+      ? String(body.hero).toLowerCase()
+      : 'chaminha';
+
+    if (!Number.isFinite(score) || score <= 0 || score > 2000000) {
+      return res.status(400).json({ success: false, message: 'Pontuação inválida.' });
+    }
+
+    const rawEmail = normalizeTrilhaEmail(body.userEmail || req.headers['x-user-email']);
+    const playerName = sanitizeTrilhaName(body.playerName, rawEmail ? rawEmail.split('@')[0] : 'Jogador');
+    const identityEmail = rawEmail || `guest:${playerName.toLowerCase()}`;
+    const id = `cbs_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const nowIso = new Date().toISOString();
+
+    await dbRun(
+      `INSERT INTO tb_chaminha_bros_scores (id, user_email, player_name, score, worlds_cleared, stages_cleared, hero, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [id, identityEmail, playerName, score, worldsCleared, stagesCleared, hero, nowIso]
+    );
+
+    const bestRow = await dbGet(
+      'SELECT MAX(score) as best_score FROM tb_chaminha_bros_scores WHERE LOWER(user_email) = $1',
+      [identityEmail]
+    );
+
+    res.json({
+      success: true,
+      entry: { id, userEmail: identityEmail, playerName, score, worldsCleared, stagesCleared, hero, createdAt: nowIso },
+      bestScore: Number(bestRow?.best_score || score)
+    });
+  } catch (err) {
+    console.error('Erro em POST /arcade/chaminha-bros/score:', err);
+    res.status(500).json({ success: false, message: 'Erro ao gravar pontuação.' });
+  }
+});
+
+app.get('/api/v1/arcade/chaminha-bros/ranking', async (req, res) => {
+  try {
+    const userEmail = normalizeTrilhaEmail(req.query.email || req.headers['x-user-email']);
+    const limit = Math.max(5, Math.min(100, Math.floor(Number(req.query.limit || 30))));
+
+    const rows = await dbAll(
+      `SELECT id, user_email, player_name, score, worlds_cleared, stages_cleared, hero, created_at
+       FROM tb_chaminha_bros_scores
+       ORDER BY score DESC, created_at ASC
+       LIMIT 400`
+    );
+
+    const bestByPlayer = new Map();
+    for (const r of rows || []) {
+      const key = String(r.user_email || r.player_name || '').toLowerCase();
+      if (!bestByPlayer.has(key)) {
+        bestByPlayer.set(key, r);
+      }
+    }
+
+    const fullBoard = Array.from(bestByPlayer.entries()).map(([key, r], idx) => ({
+      rank: idx + 1,
+      id: r.id,
+      userEmail: r.user_email,
+      playerName: r.player_name,
+      score: Number(r.score || 0),
+      worldsCleared: Number(r.worlds_cleared || 0),
+      stagesCleared: Number(r.stages_cleared || 0),
+      hero: r.hero || 'chaminha',
+      date: formatPtBrShortDate(r.created_at),
+      isMe: Boolean(userEmail && key === userEmail)
+    }));
+
+    const myRank = userEmail ? fullBoard.find((entry) => entry.isMe) || null : null;
+
+    res.json({
+      success: true,
+      totalPlayers: fullBoard.length,
+      ranking: fullBoard.slice(0, limit),
+      myRank
+    });
+  } catch (err) {
+    console.error('Erro em GET /arcade/chaminha-bros/ranking:', err);
     res.status(500).json({ success: false, message: 'Erro ao carregar ranking.' });
   }
 });
