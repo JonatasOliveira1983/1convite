@@ -45,9 +45,12 @@ import fagulhaSquishSpr from '../../../../assets/arcade/chaminha-bros/sprites/fa
 import carapacaSpr from '../../../../assets/arcade/chaminha-bros/sprites/carapaca.png';
 import carapacaShellSpr from '../../../../assets/arcade/chaminha-bros/sprites/carapaca-shell.png';
 import plantaSpr from '../../../../assets/arcade/chaminha-bros/sprites/planta.png';
+import plantaChompSpr from '../../../../assets/arcade/chaminha-bros/sprites/planta-chomp.png';
 import pedraSpr from '../../../../assets/arcade/chaminha-bros/sprites/pedra.png';
 import sentinelaSpr from '../../../../assets/arcade/chaminha-bros/sprites/sentinela.png';
+import sentinelaSpinSpr from '../../../../assets/arcade/chaminha-bros/sprites/sentinela-spin.png';
 import medoSpr from '../../../../assets/arcade/chaminha-bros/sprites/medo.png';
+import medoAttackSpr from '../../../../assets/arcade/chaminha-bros/sprites/medo-attack.png';
 
 import itemPao from '../../../../assets/arcade/chaminha-bros/sprites/item-pao.png';
 import itemPalavra from '../../../../assets/arcade/chaminha-bros/sprites/item-palavra.png';
@@ -55,6 +58,14 @@ import itemAsas from '../../../../assets/arcade/chaminha-bros/sprites/item-asas.
 import itemArmadura from '../../../../assets/arcade/chaminha-bros/sprites/item-armadura.png';
 import itemMartelo from '../../../../assets/arcade/chaminha-bros/sprites/item-martelo.png';
 import itemColuna from '../../../../assets/arcade/chaminha-bros/sprites/item-coluna.png';
+import itemMoeda from '../../../../assets/arcade/chaminha-bros/sprites/item-moeda.png';
+
+import tileGrama from '../../../../assets/arcade/chaminha-bros/sprites/tile-grama.png';
+import tileTijolo from '../../../../assets/arcade/chaminha-bros/sprites/tile-tijolo.png';
+import tileBlocoQ from '../../../../assets/arcade/chaminha-bros/sprites/tile-bloco-q.png';
+import tileBlocoUsado from '../../../../assets/arcade/chaminha-bros/sprites/tile-bloco-usado.png';
+import tileTrampolim from '../../../../assets/arcade/chaminha-bros/sprites/tile-trampolim.png';
+import tilePonte from '../../../../assets/arcade/chaminha-bros/sprites/tile-ponte.png';
 
 const URL_MAP = {
   'chaminha:small': chaminhaSmall,
@@ -99,16 +110,27 @@ const URL_MAP = {
   'enemy:carapaca': carapacaSpr,
   'enemy:carapaca_shell': carapacaShellSpr,
   'enemy:planta': plantaSpr,
+  'enemy:planta_chomp': plantaChompSpr,
   'enemy:pedra': pedraSpr,
   'enemy:sentinela': sentinelaSpr,
+  'enemy:sentinela_spin': sentinelaSpinSpr,
   'enemy:medo': medoSpr,
+  'enemy:medo_attack': medoAttackSpr,
 
   'item:pao_vida': itemPao,
   'item:palavra_viva': itemPalavra,
   'item:asas_aguia': itemAsas,
   'item:armadura_deus': itemArmadura,
   'item:martelo_fe': itemMartelo,
-  'item:coluna_fogo': itemColuna
+  'item:coluna_fogo': itemColuna,
+  'item:moeda': itemMoeda,
+
+  'tile:grama': tileGrama,
+  'tile:tijolo': tileTijolo,
+  'tile:bloco_q': tileBlocoQ,
+  'tile:bloco_usado': tileBlocoUsado,
+  'tile:trampolim': tileTrampolim,
+  'tile:ponte': tilePonte
 };
 
 const CACHE = new Map();

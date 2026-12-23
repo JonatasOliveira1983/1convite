@@ -73,6 +73,44 @@ describe('Chaminha Bros. — Motor 2D HD e Mundo 1', () => {
     expect(wingSession.player.pMeter).toBe(1);
   });
 
+  it('correr antes de pular faz o Chaminha saltar mais alto e muito mais longe (física Mario Bros.)', () => {
+    const stand = createLevelSession(WORLD1_LEVELS['1-1'], HEROES.chaminha, 'super', false);
+    const run = createLevelSession(WORLD1_LEVELS['1-1'], HEROES.chaminha, 'super', false);
+    // Garante pista livre sem inimigos/blocos na área do teste de física pura
+    stand.enemies = [];
+    run.enemies = [];
+    stand.player.x = 36;
+    run.player.x = 36;
+
+    for (let i = 0; i < 20; i++) {
+      stepLevelSession(stand, {}, 1 / 60);
+      stepLevelSession(run, {}, 1 / 60);
+    }
+
+    // Corre continuamente por 0.6s sem precisar segurar B (auto-sprint + Barra de Fé!)
+    for (let i = 0; i < 36; i++) {
+      stepLevelSession(run, { right: true }, 1 / 60);
+    }
+    expect(run.player.pMeter).toBeGreaterThan(0.15);
+
+    // Reposiciona x inicial livre mantendo vx e pMeter da corrida para comparar distância pura
+    run.player.x = 36;
+    const standX0 = stand.player.x;
+    const runX0 = run.player.x;
+
+    stepLevelSession(stand, { jump: true }, 1 / 60);
+    stepLevelSession(run, { right: true, jump: true }, 1 / 60);
+
+    // Pulo em corrida tem impulso vertical maior (vy mais negativo)
+    expect(run.player.vy).toBeLessThan(stand.player.vy - 30);
+
+    for (let i = 0; i < 25; i++) {
+      stepLevelSession(stand, { right: true, jump: true }, 1 / 60);
+      stepLevelSession(run, { right: true, jump: true }, 1 / 60);
+    }
+    expect(run.player.x - runX0).toBeGreaterThan((stand.player.x - standX0) + 45);
+  });
+
   it('vence a fase ao alcançar o Portal da Luz', () => {
     const session = createLevelSession(WORLD1_LEVELS['1-1'], HEROES.chaminha, 'super', false);
     session.player.x = WORLD1_LEVELS['1-1'].goalX * 36;

@@ -319,36 +319,44 @@ export function stepLevelSession(state, input, dtRaw, viewWidth = 640) {
     addParticle(state, p.x + p.w / 2, p.y + p.h / 2, '#facc15', 8);
   }
 
-  // Aceleração horizontal + Corrida
-  const maxSpeed = (actionPressed ? 295 : 210) * hero.speedMult;
-  const accel = p.onGround ? 1550 : 980;
+  // Aceleração progressiva de corrida estilo Mario Bros. (Auto-Sprint no celular + boost com B!)
+  const walkSpeed = 225 * hero.speedMult;
+  const runSpeed = (actionPressed ? 330 : 300) * hero.speedMult;
+  const currentMaxSpeed = p.pMeter > 0.25 || actionPressed ? runSpeed : walkSpeed;
+  const accel = p.onGround ? (actionPressed ? 1650 : 1250) : 920;
 
   if (p.statueTimer > 0) {
     p.vx = 0;
   } else if (input.left && !input.right) {
-    p.vx = Math.max(-maxSpeed, p.vx - accel * dt);
+    if (p.vx > -currentMaxSpeed) {
+      p.vx = Math.max(-currentMaxSpeed, p.vx - accel * dt);
+    }
     p.facing = -1;
   } else if (input.right && !input.left) {
-    p.vx = Math.min(maxSpeed, p.vx + accel * dt);
+    if (p.vx < currentMaxSpeed) {
+      p.vx = Math.min(currentMaxSpeed, p.vx + accel * dt);
+    }
     p.facing = 1;
   } else {
-    const friction = p.onGround ? 1650 : 420;
+    // Menor desaceleração no ar preserva o impulso horizontal no pulo longo!
+    const friction = p.onGround ? 1550 : 210;
     if (Math.abs(p.vx) <= friction * dt) p.vx = 0;
     else p.vx -= Math.sign(p.vx) * friction * dt;
   }
 
-  // Barra de Impulso (P-Meter / Barra de Fé)
+  // Barra de Impulso (P-Meter / Barra de Fé): enche correndo continuamente mesmo sem segurar B!
   if (state.pWingActive) {
     p.pMeter = 1;
-  } else if (p.onGround && actionPressed && Math.abs(p.vx) > 225) {
-    p.pMeter = Math.min(1, p.pMeter + dt * 0.9);
-  } else if (p.flyTimer <= 0) {
-    p.pMeter = Math.max(0, p.pMeter - dt * 0.6);
+  } else if (p.onGround && (input.left || input.right) && Math.abs(p.vx) >= 185) {
+    const rate = actionPressed ? 1.15 : 0.72;
+    p.pMeter = Math.min(1, p.pMeter + dt * rate);
+  } else if (p.onGround && p.flyTimer <= 0) {
+    p.pMeter = Math.max(0, p.pMeter - dt * 0.75);
   }
 
-  // Coyote Time & Jump Buffer
+  // Coyote Time generoso (135ms na ponta da plataforma!) & Jump Buffer (120ms)
   if (p.onGround) {
-    p.coyoteTimer = 0.095;
+    p.coyoteTimer = 0.135;
     p.floatTimer = hero.floatDuration || 0;
     if (p.flyTimer > 0 && !state.pWingActive) p.flyTimer = 0;
   } else {
@@ -356,22 +364,27 @@ export function stepLevelSession(state, input, dtRaw, viewWidth = 640) {
   }
 
   if (jumpJustPressed) {
-    p.jumpBuffer = 0.11;
+    p.jumpBuffer = 0.12;
   } else {
     p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
   }
 
-  // Pulo principal
+  // Pulo clássico Mario Bros.: correr antes de pular dá pulo MAIS ALTO e MUITO MAIS LONGO!
   if (p.jumpBuffer > 0 && p.coyoteTimer > 0 && p.statueTimer <= 0) {
-    const pBoost = p.pMeter >= 0.95 ? 1.09 : 1.0;
-    p.vy = -525 * hero.jumpMult * pBoost;
+    const speedRatio = Math.min(1, Math.abs(p.vx) / (300 * hero.speedMult));
+    const momentumHeightBoost = 1 + speedRatio * 0.15 + (p.pMeter >= 0.9 ? 0.06 : 0);
+    p.vy = -515 * hero.jumpMult * momentumHeightBoost;
+    // Boost de impulso horizontal no salto em corrida (pula muito mais longe!)
+    if (Math.abs(p.vx) > 150) {
+      p.vx += Math.sign(p.vx) * (28 + speedRatio * 36);
+    }
     p.onGround = false;
     p.coyoteTimer = 0;
     p.jumpBuffer = 0;
-    if ((p.form === 'aguia' || p.form === 'armadura') && p.pMeter >= 0.95) {
+    if ((p.form === 'aguia' || p.form === 'armadura') && p.pMeter >= 0.9) {
       p.flyTimer = state.pWingActive ? 99 : 3.2;
     }
-    sfxJump(p.pMeter >= 0.95);
+    sfxJump(speedRatio > 0.75);
   }
 
   // Voo / Planagem (Asas de Águia & Armadura de Deus)
@@ -687,6 +700,19 @@ export function stepLevelSession(state, input, dtRaw, viewWidth = 640) {
       // Fagulha Apagada e Carapaça de Cinza
       en.vy = Math.min(580, en.vy + 1150 * dt);
       moveAndCollide(state, en, dt, false);
+
+      // Poeira viva nos pés dos vilões andando/deslizando
+      if (en.onGround && Math.abs(en.vx) > 35 && Math.random() < dt * (en.shellSliding ? 18 : 6)) {
+        state.particles.push({
+          x: en.x + en.w / 2,
+          y: en.y + en.h - 2,
+          vx: -Math.sign(en.vx) * 28,
+          vy: -18 - Math.random() * 14,
+          life: 0.25,
+          color: en.shellSliding ? '#6ee7b7' : '#e2e8f0',
+          size: 2.4
+        });
+      }
 
       // Casco deslizando derruba outros inimigos
       if (en.inShell && en.shellSliding) {

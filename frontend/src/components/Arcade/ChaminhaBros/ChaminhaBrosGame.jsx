@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { HEROES, HERO_LIST, HERO_FORMS, ITEMS_CATALOG, TENT_REWARD_POOL } from './data/itemsConfig';
 import { WORLDS_CATALOG, WORLD1_MAP_NODES } from './data/worldsConfig';
 import { WORLD1_LEVELS } from './data/world1Levels';
@@ -757,162 +758,165 @@ export default function ChaminhaBrosGame({
         </>
       )}
 
-      {/* ════════════ TELA 2: GAMEPLAY IMERSIVO + CONSOLE ARCADE DECK ════════════ */}
-      {screen === 'playing' && (
-        <div className="cb-play-wrap">
-          {/* HUD Único Compacto */}
-          <div className="cb-hud">
-            <div className="cb-hud-left">
-              <button
-                type="button"
-                className="cb-hud-iconbtn"
-                aria-label="Voltar ao Mapa"
-                onClick={() => {
-                  playTap();
-                  setScreen('overworld');
-                }}
-              >
-                <BackIcon />
-              </button>
-              <span>{currentHero.name} • {HERO_FORMS[hud.form]?.name || 'Pequeno'}</span>
-            </div>
+      {/* ════════════ TELA 2: GAMEPLAY 100% TELA CHEIA VIA PORTAL (ACIMA DE TODAS AS BARRAS DO APP!) ════════════ */}
+      {screen === 'playing' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="cb-play-wrap">
+            {/* HUD Único Compacto (apenas setinha no canto superior esquerdo para sair!) */}
+            <div className="cb-hud">
+              <div className="cb-hud-left">
+                <button
+                  type="button"
+                  className="cb-hud-iconbtn"
+                  aria-label="Voltar ao Mapa"
+                  onClick={() => {
+                    playTap();
+                    setScreen('overworld');
+                  }}
+                >
+                  <BackIcon />
+                </button>
+                <span>{currentHero.name} • {HERO_FORMS[hud.form]?.name || 'Pequeno'}</span>
+              </div>
 
-            <div className="cb-hud-right">
-              <span className="cb-pmeter">
-                FÉ
-                <span className="cb-pmeter-bar">
-                  <span className="cb-pmeter-fill" style={{ width: `${Math.round(hud.pMeter * 100)}%` }} />
+              <div className="cb-hud-right">
+                <span className="cb-pmeter">
+                  FÉ
+                  <span className="cb-pmeter-bar">
+                    <span className="cb-pmeter-fill" style={{ width: `${Math.round(hud.pMeter * 100)}%` }} />
+                  </span>
                 </span>
-              </span>
-              <span style={{ color: '#fde047' }}>{hud.score}</span>
-              <span>{hud.timeLeft}s</span>
-              <button type="button" className="cb-hud-iconbtn" onClick={toggleMute} aria-label="Alternar som">
-                <SoundIcon muted={muted} />
-              </button>
+                <span style={{ color: '#fde047' }}>{hud.score}</span>
+                <span>{hud.timeLeft}s</span>
+                <button type="button" className="cb-hud-iconbtn" onClick={toggleMute} aria-label="Alternar som">
+                  <SoundIcon muted={muted} />
+                </button>
+              </div>
             </div>
-          </div>
 
-          {/* Canvas Grande & Responsivo */}
-          <div className="cb-canvas-frame">
-            <canvas ref={canvasRef} className="cb-canvas" />
+            {/* Canvas Grande & Responsivo */}
+            <div className="cb-canvas-frame">
+              <canvas ref={canvasRef} className="cb-canvas" />
 
-            {stageReward && (
-              <div className="cb-overlay">
-                <div className="cb-modal-card">
-                  <h3 style={{ margin: '0 0 8px', color: stageReward.won ? '#4ade80' : '#fb923c' }}>
-                    {stageReward.won ? 'Fase Concluída!' : 'Não desanime!'}
-                  </h3>
-                  <p style={{ fontSize: '0.84rem', opacity: 0.9, margin: '0 0 12px' }}>
-                    {stageReward.won
-                      ? stageReward.verse
-                      : 'A luz sempre reacende! Respire fundo e tente novamente.'}
-                  </p>
-                  {stageReward.won && (
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-                      <span className="cb-pill">+{stageReward.score} pts</span>
-                      <span className="cb-pill emerald">+{stageReward.earnedChaminhaCoins} ChaminhaCoins</span>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    {!stageReward.won && (
-                      <button type="button" className="cb-btn-primary" onClick={() => startLevel(activeLevelId)}>
-                        Tentar Novamente
-                      </button>
+              {stageReward && (
+                <div className="cb-overlay">
+                  <div className="cb-modal-card">
+                    <h3 style={{ margin: '0 0 8px', color: stageReward.won ? '#4ade80' : '#fb923c' }}>
+                      {stageReward.won ? 'Fase Concluída!' : 'Não desanime!'}
+                    </h3>
+                    <p style={{ fontSize: '0.84rem', opacity: 0.9, margin: '0 0 12px' }}>
+                      {stageReward.won
+                        ? stageReward.verse
+                        : 'A luz sempre reacende! Respire fundo e tente novamente.'}
+                    </p>
+                    {stageReward.won && (
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+                        <span className="cb-pill">+{stageReward.score} pts</span>
+                        <span className="cb-pill emerald">+{stageReward.earnedChaminhaCoins} ChaminhaCoins</span>
+                      </div>
                     )}
-                    <button
-                      type="button"
-                      className="cb-btn-emerald"
-                      onClick={() => {
-                        if (stageReward.won && stageReward.isWorld1Boss) {
-                          setScreen('letter');
-                        } else {
-                          setScreen('overworld');
-                        }
-                      }}
-                    >
-                      {stageReward.won && stageReward.isWorld1Boss ? 'Ler Carta da Princesa Lívia' : 'Voltar ao Mapa'}
-                    </button>
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      {!stageReward.won && (
+                        <button type="button" className="cb-btn-primary" onClick={() => startLevel(activeLevelId)}>
+                          Tentar Novamente
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="cb-btn-emerald"
+                        onClick={() => {
+                          if (stageReward.won && stageReward.isWorld1Boss) {
+                            setScreen('letter');
+                          } else {
+                            setScreen('overworld');
+                          }
+                        }}
+                      >
+                        {stageReward.won && stageReward.isWorld1Boss ? 'Ler Carta da Princesa Lívia' : 'Voltar ao Mapa'}
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-
-          {/* Console Arcade Deck (Disco Slide-Ring Trilha da Luz + Botões A/B Ergonômicos) */}
-          <div className="cb-console-deck">
-            <div
-              ref={ringZoneRef}
-              className="cb-ring-zone"
-              onPointerDown={handleRingDown}
-              onPointerMove={handleRingMove}
-              onPointerUp={handleRingUp}
-              onPointerCancel={handleRingUp}
-              aria-label="Disco Direcional Contínuo"
-            >
-              <div className="cb-ring-disc">
-                <svg viewBox="0 0 200 200" width="100%" height="100%">
-                  <defs>
-                    <linearGradient id="cbWedgeGrad" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="#fde047" />
-                      <stop offset="100%" stopColor="#f97316" />
-                    </linearGradient>
-                    <radialGradient id="cbCoreGrad" cx="38%" cy="32%" r="70%">
-                      <stop offset="0%" stopColor="#fef08a" />
-                      <stop offset="55%" stopColor="#f97316" />
-                      <stop offset="100%" stopColor="#c2410c" />
-                    </radialGradient>
-                  </defs>
-
-                  <path d="M 100 100 L 32.1 32.1 A 96 96 0 0 1 167.9 32.1 Z" className={`cb-ring-wedge ${activeDir === 'up' ? 'active' : ''}`} />
-                  <path d="M 100 100 L 167.9 32.1 A 96 96 0 0 1 167.9 167.9 Z" className={`cb-ring-wedge ${activeDir === 'right' ? 'active' : ''}`} />
-                  <path d="M 100 100 L 167.9 167.9 A 96 96 0 0 1 32.1 167.9 Z" className={`cb-ring-wedge ${activeDir === 'down' ? 'active' : ''}`} />
-                  <path d="M 100 100 L 32.1 167.9 A 96 96 0 0 1 32.1 32.1 Z" className={`cb-ring-wedge ${activeDir === 'left' ? 'active' : ''}`} />
-
-                  <polyline points="88 44 100 31 112 44" className="cb-ring-arrow" />
-                  <polyline points="156 88 169 100 156 112" className="cb-ring-arrow" />
-                  <polyline points="88 156 100 169 112 156" className="cb-ring-arrow" />
-                  <polyline points="44 88 31 100 44 112" className="cb-ring-arrow" />
-
-                  <circle cx="100" cy="100" r="28" fill="#0f172a" stroke="rgba(250,204,21,0.55)" strokeWidth="2.5" />
-                  <circle cx="100" cy="100" r="22" fill="url(#cbCoreGrad)" />
-                  <path
-                    d="M100 88c2.8 4.4 7 6.8 7 12.2a7 7 0 1 1-14 0c0-2.6 1.1-4.8 2.4-6.4.4 2 1.6 3.1 2.8 3.1-.5-3.4.3-6.4 1.8-8.9z"
-                    fill="#ffffff"
-                  />
-                </svg>
-              </div>
+              )}
             </div>
 
-            {/* Logomarca REINO GAMES centralizada na parte superior do Console */}
-            <div className="cb-deck-brand">
-              <ReinoGamesLogo size={54} />
-            </div>
-
-            <div className="cb-action-cluster">
-              <button
-                type="button"
-                className={`cb-act-btn power ${btnPressed.action ? 'pressed' : ''}`}
-                {...bindActionBtn('action')}
+            {/* Console Arcade Deck (Disco Slide-Ring Grande + Logo REINO GAMES Topo + Botões A/B Grandes) */}
+            <div className="cb-console-deck">
+              <div
+                ref={ringZoneRef}
+                className="cb-ring-zone"
+                onPointerDown={handleRingDown}
+                onPointerMove={handleRingMove}
+                onPointerUp={handleRingUp}
+                onPointerCancel={handleRingUp}
+                aria-label="Disco Direcional Contínuo"
               >
-                <span>B</span>
-                <span style={{ fontSize: '0.62rem', opacity: 0.92 }}>PODER</span>
-              </button>
-              <button
-                type="button"
-                className={`cb-act-btn jump ${btnPressed.jump ? 'pressed' : ''}`}
-                {...bindActionBtn('jump')}
-              >
-                <span>A</span>
-                <span style={{ fontSize: '0.62rem', opacity: 0.92 }}>PULAR</span>
-              </button>
-            </div>
-          </div>
+                <div className="cb-ring-disc">
+                  <svg viewBox="0 0 200 200" width="100%" height="100%">
+                    <defs>
+                      <linearGradient id="cbWedgeGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#fde047" />
+                        <stop offset="100%" stopColor="#f97316" />
+                      </linearGradient>
+                      <radialGradient id="cbCoreGrad" cx="38%" cy="32%" r="70%">
+                        <stop offset="0%" stopColor="#fef08a" />
+                        <stop offset="55%" stopColor="#f97316" />
+                        <stop offset="100%" stopColor="#c2410c" />
+                      </radialGradient>
+                    </defs>
 
-          <div className="cb-pc-hint">
-            PC: Setas/WASD movem • Espaço/Z pula ou voa • Shift/X corre, dispara ou gira asas
-          </div>
-        </div>
-      )}
+                    <path d="M 100 100 L 32.1 32.1 A 96 96 0 0 1 167.9 32.1 Z" className={`cb-ring-wedge ${activeDir === 'up' ? 'active' : ''}`} />
+                    <path d="M 100 100 L 167.9 32.1 A 96 96 0 0 1 167.9 167.9 Z" className={`cb-ring-wedge ${activeDir === 'right' ? 'active' : ''}`} />
+                    <path d="M 100 100 L 167.9 167.9 A 96 96 0 0 1 32.1 167.9 Z" className={`cb-ring-wedge ${activeDir === 'down' ? 'active' : ''}`} />
+                    <path d="M 100 100 L 32.1 167.9 A 96 96 0 0 1 32.1 32.1 Z" className={`cb-ring-wedge ${activeDir === 'left' ? 'active' : ''}`} />
+
+                    <polyline points="88 44 100 31 112 44" className="cb-ring-arrow" />
+                    <polyline points="156 88 169 100 156 112" className="cb-ring-arrow" />
+                    <polyline points="88 156 100 169 112 156" className="cb-ring-arrow" />
+                    <polyline points="44 88 31 100 44 112" className="cb-ring-arrow" />
+
+                    <circle cx="100" cy="100" r="28" fill="#0f172a" stroke="rgba(250,204,21,0.55)" strokeWidth="2.5" />
+                    <circle cx="100" cy="100" r="22" fill="url(#cbCoreGrad)" />
+                    <path
+                      d="M100 88c2.8 4.4 7 6.8 7 12.2a7 7 0 1 1-14 0c0-2.6 1.1-4.8 2.4-6.4.4 2 1.6 3.1 2.8 3.1-.5-3.4.3-6.4 1.8-8.9z"
+                      fill="#ffffff"
+                    />
+                  </svg>
+                </div>
+              </div>
+
+              {/* Logomarca REINO GAMES maior e centralizada na parte superior do Console */}
+              <div className="cb-deck-brand">
+                <ReinoGamesLogo size={78} />
+              </div>
+
+              <div className="cb-action-cluster">
+                <button
+                  type="button"
+                  className={`cb-act-btn power ${btnPressed.action ? 'pressed' : ''}`}
+                  {...bindActionBtn('action')}
+                >
+                  <span>B</span>
+                  <span style={{ fontSize: '0.62rem', opacity: 0.92 }}>PODER</span>
+                </button>
+                <button
+                  type="button"
+                  className={`cb-act-btn jump ${btnPressed.jump ? 'pressed' : ''}`}
+                  {...bindActionBtn('jump')}
+                >
+                  <span>A</span>
+                  <span style={{ fontSize: '0.62rem', opacity: 0.92 }}>PULAR</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="cb-pc-hint">
+              PC: Setas/WASD movem • Espaço/Z pula ou voa • Shift/X corre, dispara ou gira asas
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* ════════════ TELA 3: TENDA DA SABEDORIA ════════════ */}
       {screen === 'tent' && (

@@ -237,32 +237,15 @@ export function drawBackground(ctx, w, h, camX, theme, time) {
 
 export function drawTile(ctx, ch, sx, sy, theme, time) {
   if (ch === 'G') {
-    // Bloco de grama e terra em camadas onduladas (estilo gabarito Jardim do Éden)
+    const img = getSprite('tile:grama');
+    if (img) {
+      ctx.drawImage(img, sx, sy - 3, TILE + 1, TILE + 4);
+      return;
+    }
     ctx.fillStyle = '#78350f';
     ctx.fillRect(sx, sy, TILE, TILE);
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(sx, sy + 10, TILE, 14);
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(sx + 2, sy + 12, TILE - 4, 6);
-    // Pedrinhas sutis na terra
-    ctx.fillStyle = 'rgba(254, 215, 170, 0.22)';
-    ctx.fillRect(sx + 6, sy + 24, 5, 3);
-    ctx.fillRect(sx + 22, sy + 19, 6, 3);
-
-    // Grama verde vibrante no topo com tufos pendentes
-    ctx.fillStyle = '#15803d';
-    ctx.fillRect(sx, sy, TILE, 11);
     ctx.fillStyle = '#22c55e';
-    ctx.fillRect(sx, sy, TILE, 7);
-    ctx.fillStyle = '#86efac';
-    ctx.fillRect(sx, sy, TILE, 3);
-    // Recorte ondulado da grama pendendo sobre a terra
-    ctx.fillStyle = '#15803d';
-    ctx.beginPath();
-    ctx.arc(sx + 6, sy + 11, 5, 0, Math.PI);
-    ctx.arc(sx + 18, sy + 11, 6, 0, Math.PI);
-    ctx.arc(sx + 30, sy + 11, 5, 0, Math.PI);
-    ctx.fill();
+    ctx.fillRect(sx, sy, TILE, 9);
     return;
   }
 
@@ -285,86 +268,47 @@ export function drawTile(ctx, ch, sx, sy, theme, time) {
   }
 
   if (ch === 'B') {
-    // Tijolo dourado chanfrado 3D
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(sx, sy, TILE, TILE);
+    const img = getSprite('tile:tijolo');
+    if (img) {
+      ctx.drawImage(img, sx, sy, TILE, TILE);
+      return;
+    }
     ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(sx + 2, sy + 2, TILE - 4, TILE / 2 - 3);
-    ctx.fillRect(sx + 2, sy + TILE / 2 + 1, TILE - 4, TILE / 2 - 3);
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(sx + 2, sy + 2, TILE - 4, 3);
-    ctx.fillRect(sx + 2, sy + TILE / 2 + 1, TILE - 4, 2.5);
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(sx + 0.8, sy + 0.8, TILE - 1.6, TILE - 1.6);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy + TILE / 2);
-    ctx.lineTo(sx + TILE, sy + TILE / 2);
-    ctx.moveTo(sx + TILE / 2, sy);
-    ctx.lineTo(sx + TILE / 2, sy + TILE / 2);
-    ctx.moveTo(sx + TILE / 4, sy + TILE / 2);
-    ctx.lineTo(sx + TILE / 4, sy + TILE);
-    ctx.stroke();
+    ctx.fillRect(sx, sy, TILE, TILE);
     return;
   }
 
   if (ch === '?' || ch === 'P' || ch === 'W' || ch === 'F' || ch === 'S' || ch === 'M') {
-    // Bloco '?' dourado brilhante com rebites nos 4 cantos
     const pulse = Math.sin(time * 6) * 1.4;
-    const grad = ctx.createLinearGradient(sx, sy, sx, sy + TILE);
-    grad.addColorStop(0, '#fef08a');
-    grad.addColorStop(0.5, '#facc15');
-    grad.addColorStop(1, '#eab308');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(sx + 1, sy + 1, TILE - 2, TILE - 2, 5);
-    ctx.fill();
-    ctx.strokeStyle = '#854d0e';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    // 4 Rebites
-    ctx.fillStyle = '#a16207';
-    ctx.fillRect(sx + 4, sy + 4, 3, 3);
-    ctx.fillRect(sx + TILE - 7, sy + 4, 3, 3);
-    ctx.fillRect(sx + 4, sy + TILE - 7, 3, 3);
-    ctx.fillRect(sx + TILE - 7, sy + TILE - 7, 3, 3);
-    // Símbolo '?' com sombra
-    ctx.font = '900 20px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(120, 53, 15, 0.35)';
-    ctx.fillText('?', sx + TILE / 2 + 1.2, sy + TILE / 2 + 2.2 + pulse * 0.4);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('?', sx + TILE / 2, sy + TILE / 2 + 1 + pulse * 0.4);
+    const img = getSprite('tile:bloco_q');
+    if (img) {
+      ctx.drawImage(img, sx, sy + pulse * 0.5, TILE, TILE);
+      return;
+    }
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(sx, sy, TILE, TILE);
     return;
   }
 
   if (ch === 'U') {
+    const img = getSprite('tile:bloco_usado');
+    if (img) {
+      ctx.drawImage(img, sx, sy, TILE, TILE);
+      return;
+    }
     ctx.fillStyle = '#78716c';
-    ctx.beginPath();
-    ctx.roundRect(sx + 1, sy + 1, TILE - 2, TILE - 2, 4);
-    ctx.fill();
-    ctx.strokeStyle = '#44403c';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#57534e';
-    ctx.fillRect(sx + 5, sy + 5, 3, 3);
-    ctx.fillRect(sx + TILE - 8, sy + 5, 3, 3);
+    ctx.fillRect(sx, sy, TILE, TILE);
     return;
   }
 
   if (ch === '=') {
-    // Ponte de madeira com tábuas individuais e pregos
-    ctx.fillStyle = '#92400e';
+    const img = getSprite('tile:ponte');
+    if (img) {
+      ctx.drawImage(img, sx, sy, TILE + 1, 15);
+      return;
+    }
+    ctx.fillStyle = '#b45309';
     ctx.fillRect(sx, sy, TILE, 13);
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(sx + 2, sy + 2, TILE / 2 - 3, 8);
-    ctx.fillRect(sx + TILE / 2 + 1, sy + 2, TILE / 2 - 3, 8);
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(sx + 2, sy + 2, TILE - 4, 2);
-    ctx.strokeStyle = '#451a03';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(sx + 0.5, sy + 0.5, TILE - 1, 12);
     return;
   }
 
@@ -417,43 +361,34 @@ export function drawTile(ctx, ch, sx, sy, theme, time) {
   }
 
   if (ch === '^') {
-    // Trampolim Flor-Cogumelo vibrante
-    ctx.fillStyle = '#fef3c7';
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(sx + 12, sy + 16, 12, 20);
-    ctx.strokeRect(sx + 12, sy + 16, 12, 20);
+    const img = getSprite('tile:trampolim');
+    if (img) {
+      ctx.drawImage(img, sx - 2, sy + 2, TILE + 4, TILE - 2);
+      return;
+    }
     ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.ellipse(sx + TILE / 2, sy + 16, 18, 12, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.strokeStyle = '#7f1d1d';
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(sx + 11, sy + 11, 3.2, 0, Math.PI * 2);
-    ctx.arc(sx + 24, sy + 12, 2.8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(sx, sy + 10, TILE, 26);
     return;
   }
 
   if (ch === 'C') {
-    const spinW = Math.max(4, Math.abs(Math.cos(time * 4.5 + sx * 0.05)) * 12);
+    // Moeda ChaminhaCoin real do gabarito girando suavemente!
+    const img = getSprite('item:moeda');
+    const spinScale = Math.max(0.28, Math.abs(Math.cos(time * 4.2 + sx * 0.05)));
     const cx = sx + TILE / 2;
-    const cy = sy + TILE / 2 + Math.sin(time * 3.5 + sx * 0.05) * 2.5;
+    const cy = sy + TILE / 2 + Math.sin(time * 3.5 + sx * 0.05) * 2.8;
+    if (img) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(spinScale, 1);
+      ctx.drawImage(img, -14, -14, 28, 28);
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = '#eab308';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, spinW, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, spinScale * 12, 12, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    if (spinW > 6) {
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, spinW * 0.55, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
     return;
   }
 
@@ -583,8 +518,12 @@ export function drawEnemy(ctx, enemy, time) {
   let key = `enemy:${enemy.type}`;
   if (enemy.type === 'fagulha' && enemy.squishTimer > 0) key = 'enemy:fagulha_squish';
   if (enemy.type === 'carapaca' && enemy.inShell) key = 'enemy:carapaca_shell';
+  // Troca de pose multi-frame nos vilões (mordida da Planta, giro da Sentinela, ataque do Medo!)
+  if (enemy.type === 'planta' && Math.floor(time * 4.5) % 2 === 1) key = 'enemy:planta_chomp';
+  if (enemy.type === 'sentinela' && Math.abs(enemy.vx) > 65 && Math.floor(time * 7) % 2 === 1) key = 'enemy:sentinela_spin';
+  if (enemy.type === 'medo' && enemy.aiTimer > 1.35) key = 'enemy:medo_attack';
 
-  const img = getSprite(key);
+  const img = getSprite(key) || getSprite(`enemy:${enemy.type}`);
 
   ctx.save();
 
